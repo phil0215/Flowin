@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>随心流 · Flowin</title>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: -apple-system, "HarmonyOS Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: #F5F6F8;
+    color: #1D2129;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  main { text-align: center; padding: 32px; max-width: 420px; }
+  .logo {
+    width: 72px; height: 72px; border-radius: 20px;
+    background: #0A59F7; color: #FFFFFF;
+    font-size: 34px; line-height: 72px; font-weight: 600;
+    margin: 0 auto 20px;
+  }
+  h1 { font-size: 28px; margin: 0 0 6px; font-weight: 600; }
+  p.sub { margin: 0 0 20px; color: #86909C; font-size: 14px; }
+  p.note { margin: 0 0 24px; color: #4E5969; font-size: 14px; line-height: 1.7; }
+  nav { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  a.btn {
+    display: inline-block; padding: 10px 18px; border-radius: 10px;
+    text-decoration: none; font-size: 14px;
+    background: #0A59F7; color: #FFFFFF;
+  }
+  a.btn.ghost { background: #FFFFFF; color: #1D2129; border: 1px solid #E5E6EB; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #1D2129; color: #E5E6EB; }
+    p.sub { color: #8A94A6; }
+    p.note { color: #C9CDD4; }
+    a.btn.ghost { background: #2A2F3A; color: #E5E6EB; border-color: #3A404C; }
+  }
+</style>
+</head>
+<body>
+  <main>
+    <div class="logo">流</div>
+    <h1>随心流</h1>
+    <p class="sub">Flowin · 专注计时与状态调整</p>
+    <p class="note">网页版正在搭建中，之后会在这里上线。</p>
+    <nav>
+      <a class="btn" href="https://github.com/phil0215/Flowin">GitHub 仓库</a>
+      <a class="btn ghost" href="https://github.com/phil0215/Flowin/tree/main/logs">开发日志</a>
+    </nav>
+  </main>
+</body>
+</html>
