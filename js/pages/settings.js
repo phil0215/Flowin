@@ -1,0 +1,288 @@
+/* 随心流 Flowin · 设置页（外观 / 心流 / 时钟 / 数据与备份 / 关于 与 诊断）
+ * 控件全部用 data-* 驱动 + syncControls 从 store 回填，导入备份 / 清空数据后自动刷新。
+ */
+(function (global) {
+  'use strict';
+  var F = (global.FLOWIN = global.FLOWIN || {});
+  var DATA = F.DATA, U = F.util, store = F.store;
+  var NUM_KEYS = { colorMode: 1, progressMode: 1, fontScale: 1, rhythm: 1 };
+
+  function setSetting(key, val) {
+    store.update('settings', function (s) { var o = Object.assign({}, s); o[key] = val; return o; });
+  }
+  function optionList(list, value) {
+    return list.map(function (o) {
+      return '<option value="' + U.esc(String(o.value)) + '"' + (String(o.value) === String(value) ? ' selected' : '') + '>' + U.esc(o.label) + '</option>';
+    }).join('');
+  }
+
+  function template() {
+    return '' +
+      '<div class="page-head"><h1 class="page-title">设置</h1></div>' +
+      '<div class="settings-page">' +
+
+        '<section class="card set-card">' +
+          '<h2 class="section-title">外观</h2>' +
+          '<div class="set-row"><span class="set-label">主题</span>' +
+            '<div class="seg" data-key="colorMode" role="group" aria-label="主题"><button type="button" data-val="0">跟随系统</button><button type="button" data-val="1">浅色</button><button type="button" data-val="2">深色</button></div></div>' +
+          '<div class="set-row"><span class="set-label">字号</span>' +
+            '<div class="seg" data-key="fontScale" role="group" aria-label="字号"><button type="button" data-val="0">标准</button><button type="button" data-val="1">大</button></div></div>' +
+        '</section>' +
+
+        '<section class="card set-card">' +
+          '<h2 class="section-title">心流</h2>' +
+          '<div class="set-row"><span class="set-label">默认专注时长</span>' + stepper('focusMin', 1) + '</div>' +
+          '<div class="set-row"><span class="set-label">默认休息时长</span>' + stepper('restMin', 1) + '</div>' +
+          '<div class="set-row"><span class="set-label">默认睡眠时长</span>' + stepper('sleepMin', 1) + '</div>' +
+          '<div class="set-row"><span class="set-label">每日目标</span>' + stepper('dailyGoal', 15) + '</div>' +
+          '<div class="set-row"><span class="set-label">默认呼吸节奏</span>' +
+            '<select class="input slim" data-select="rhythm" aria-label="默认呼吸节奏">' + optionList(DATA.rhythms.map(function (r, i) { return { value: i, label: r.name }; }), 0) + '</select></div>' +
+          '<div class="set-row"><span class="set-label">进度条样式</span>' +
+            '<div class="seg" data-key="progressMode" role="group" aria-label="进度条样式"><button type="button" data-val="0">逐点</button><button type="button" data-val="1">单点</button><button type="button" data-val="2">尾迹</button></div></div>' +
+          '<div class="set-row"><span class="set-label">完成提示音</span><label class="switch"><input type="checkbox" data-bool="soundEnabled" aria-label="完成提示音"><span class="switch-track"></span></label></div>' +
+          '<div class="set-row"><span class="set-label">震动反馈</span><label class="switch"><input type="checkbox" data-bool="vibrate" aria-label="震动反馈"><span class="switch-track"></span></label></div>' +
+        '</section>' +
+
+        '<section class="card set-card">' +
+          '<h2 class="section-title">时钟</h2>' +
+          '<div class="set-row"><span class="set-label">显示秒</span><label class="switch"><input type="checkbox" data-bool="showSecond" aria-label="显示秒"><span class="switch-track"></span></label></div>' +
+          '<div class="set-row"><span class="set-label">计时器铃声</span>' +
+            '<select class="input slim" data-select="timerRingtone" aria-label="计时器铃声">' + optionList(DATA.ringtones.map(function (r) { return { value: r, label: r }; }), DATA.ringtoneSystem) + '</select></div>' +
+        '</section>' +
+
+        '<section class="card set-card">' +
+          '<h2 class="section-title">数据与备份</h2>' +
+          '<p class="set-desc" id="usageText"></p>' +
+          '<div class="btn-row wrap">' +
+            '<button type="button" class="btn ghost sm" id="btnExport">导出备份</button>' +
+            '<button type="button" class="btn ghost sm" id="btnCopy">复制备份</button>' +
+            '<button type="button" class="btn ghost sm" id="btnImport">导入备份</button>' +
+            '<button type="button" class="btn ghost sm" id="btnClearRecords">清空专注记录</button>' +
+            '<button type="button" class="btn ghost sm" id="btnResetSettings">恢复默认设置</button>' +
+            '<button type="button" class="btn danger-text sm" id="btnClearAll">清空全部数据</button>' +
+          '</div>' +
+          '<input type="file" id="importFile" accept=".json,application/json" class="hidden">' +
+          '<p class="set-desc">备份格式为 JSON（schema ' + DATA.schema + '，v2），包含设置、专注记录、城市、闹钟、稍后提醒与计时器；导入会整体覆盖当前数据。</p>' +
+        '</section>' +
+
+        '<section class="card set-card">' +
+          '<h2 class="section-title">关于</h2>' +
+          '<div class="about-head"><img class="about-logo" src="assets/logo.png" alt="随心流 logo" width="44" height="44"><div>' +
+            '<div class="about-name">随心流 · Flowin</div>' +
+            '<div class="about-desc">' + U.esc(DATA.tagline) + '</div>' +
+            '<div class="about-desc">版本 ' + U.esc(F.VERSION) + ' · 开发者 Flowin Studio</div>' +
+            '<div class="about-desc">© 2024-2026 随心流. All rights reserved.</div>' +
+          '</div></div>' +
+          '<div class="about-shortcuts">' +
+            '<div class="set-row"><span class="set-label">开始 / 暂停</span><kbd>Space</kbd></div>' +
+            '<div class="set-row"><span class="set-label">快速跳转</span><kbd>Ctrl / ⌘ + K</kbd></div>' +
+            '<div class="set-row"><span class="set-label">关闭弹层</span><kbd>Esc</kbd></div>' +
+          '</div>' +
+          '<p class="set-desc" id="swStatus">离线缓存：检测中…</p>' +
+          '<div class="btn-row wrap">' +
+            '<button type="button" class="btn ghost sm hidden" id="btnInstall">安装到桌面</button>' +
+            '<button type="button" class="btn ghost sm" id="btnDiagnostics">诊断信息</button>' +
+          '</div>' +
+        '</section>' +
+
+      '</div>';
+  }
+
+  function stepper(key, size) {
+    return '<div class="stepper sm" data-step="' + key + '" data-step-size="' + size + '">' +
+      '<button type="button" data-delta="-1" aria-label="减少">−</button>' +
+      '<span class="stepper-val" data-val-for="' + key + '"></span>' +
+      '<button type="button" data-delta="1" aria-label="增加">+</button></div>';
+  }
+
+  function openDiagnostics() {
+    var usage = F.storage.usage();
+    var text = F.errors.dump() + '\n\n存储占用: ' + U.bytes(usage.bytes) + '（' + usage.items + ' 项）\n离线缓存: ' + ((F.app && F.app.swState) || 'unknown');
+    F.ui.modal({
+      title: '诊断信息', size: 'lg',
+      content: '<pre class="diag-pre" id="diagPre">' + U.esc(text) + '</pre>',
+      footer: '<button type="button" class="btn ghost" data-act="close">关闭</button>' +
+              '<button type="button" class="btn primary" id="btnCopyDiag">复制诊断信息</button>',
+      onMount: function (box, close) {
+        var c = box.querySelector('[data-act="close"]');
+        if (c) c.addEventListener('click', function () { close(); });
+        var cp = box.querySelector('#btnCopyDiag');
+        if (cp) cp.addEventListener('click', function () {
+          U.copyText(text).then(function (ok) { F.ui.toast(ok ? '已复制诊断信息' : '复制失败', { type: ok ? 'ok' : 'warn' }); });
+        });
+      }
+    });
+  }
+
+  function mount(el, ctx) {
+    el.innerHTML = template();
+    var unsubs = [];
+
+    function q(sel) { return el.querySelector(sel); }
+
+    function syncControls() {
+      var s = store.get('settings');
+      U.$$('.seg[data-key]', el).forEach(function (seg) {
+        var k = seg.getAttribute('data-key');
+        U.$$('button[data-val]', seg).forEach(function (b) {
+          b.classList.toggle('active', b.getAttribute('data-val') === String(s[k]));
+        });
+      });
+      U.$$('[data-bool]', el).forEach(function (cb) { cb.checked = s[cb.getAttribute('data-bool')] !== false; });
+      U.$$('[data-select]', el).forEach(function (sel) { sel.value = String(s[sel.getAttribute('data-select')]); });
+      U.$$('[data-val-for]', el).forEach(function (sp) {
+        var k = sp.getAttribute('data-val-for');
+        sp.textContent = s[k] + ' 分钟';
+      });
+      var st = store.state, usage = F.storage.usage();
+      var ut = q('#usageText');
+      if (ut) ut.textContent = '已用 ' + U.bytes(usage.bytes) + '（' + st.records.length + ' 条专注记录 · ' + st.alarms.length + ' 个闹钟 · ' + st.cities.length + ' 个城市 · ' + st.timers.length + ' 个计时器）';
+      var sw = q('#swStatus');
+      if (sw) {
+        var map = {
+          ready: '离线缓存：已启用', registered: '离线缓存：已注册', failed: '离线缓存：注册失败',
+          unsupported: '离线缓存：当前浏览器不支持', dev: '离线缓存：本地调试未启用'
+        };
+        sw.textContent = map[(F.app && F.app.swState) || 'unsupported'] || '离线缓存：未启用';
+      }
+      var inst = q('#btnInstall');
+      if (inst) inst.classList.toggle('hidden', !(F.app && F.app.installPrompt));
+    }
+
+    function handleImportText(text) {
+      var obj;
+      try { obj = JSON.parse(String(text == null ? '' : text)); }
+      catch (e) { F.ui.toast('JSON 解析失败', { type: 'warn' }); return; }
+      var v = F.backup.validate(obj);
+      if (!v.ok) { F.ui.toast(v.error, { type: 'warn' }); return; }
+      F.ui.confirm({ title: '导入备份', body: '导入将覆盖当前的全部数据（设置、专注记录、闹钟、城市、计时器）。确定继续？', okText: '导入', danger: true })
+        .then(function (ok) {
+          if (!ok) return;
+          var res = F.backup.importData(obj);
+          if (res.ok) F.ui.toast('已导入备份：' + res.counts.records + ' 条记录 · ' + res.counts.alarms + ' 个闹钟 · ' + res.counts.cities + ' 个城市', { type: 'ok', duration: 3200 });
+          else F.ui.toast('导入失败：' + res.error, { type: 'warn' });
+        });
+    }
+
+    F.pages.settings._activeImport = handleImportText;
+
+    function onClick(e) {
+      var t = e.target;
+      if (!t.closest) return;
+      var segBtn = t.closest('.seg[data-key] button[data-val]');
+      if (segBtn) {
+        var key = segBtn.closest('.seg').getAttribute('data-key');
+        var raw = segBtn.getAttribute('data-val');
+        setSetting(key, NUM_KEYS[key] ? Number(raw) : raw);
+        return;
+      }
+      var stepBtn = t.closest('[data-step] button[data-delta]');
+      if (stepBtn) {
+        var wrap = stepBtn.closest('[data-step]');
+        var sk = wrap.getAttribute('data-step');
+        var delta = Number(stepBtn.getAttribute('data-delta'));
+        var size = Number(wrap.getAttribute('data-step-size')) || 1;
+        var cur = store.get('settings')[sk];
+        var next = sk === 'dailyGoal'
+          ? U.clamp(cur + delta * size, DATA.dailyGoalRange.min, DATA.dailyGoalRange.max)
+          : F.adjustMinutes(cur, delta);
+        setSetting(sk, next);
+        return;
+      }
+      if (t.closest('#btnExport')) {
+        var ok = F.backup.download();
+        F.ui.toast(ok ? '已导出备份文件' : '导出失败', { type: ok ? 'ok' : 'warn' });
+        return;
+      }
+      if (t.closest('#btnCopy')) {
+        F.backup.copy().then(function (ok) { F.ui.toast(ok ? '已复制备份到剪贴板' : '复制失败，请改用导出备份', { type: ok ? 'ok' : 'warn' }); });
+        return;
+      }
+      if (t.closest('#btnImport')) {
+        var file = q('#importFile');
+        if (file) file.click();
+        return;
+      }
+      if (t.closest('#btnClearRecords')) {
+        F.ui.confirm({ title: '清空专注记录', body: '将删除全部专注记录与统计数据，设置和闹钟不受影响。', okText: '清空', danger: true })
+          .then(function (ok) { if (ok) { store.set('records', []); F.ui.toast('已清空专注记录'); } });
+        return;
+      }
+      if (t.closest('#btnResetSettings')) {
+        F.ui.confirm({ title: '恢复默认设置', body: '外观、心流、时钟等设置会恢复为初始值，记录与闹钟不受影响。', okText: '恢复默认' })
+          .then(function (ok) {
+            if (!ok) return;
+            store.set('settings', U.clone(DATA.defaultSettings));
+            F.ui.toast('已恢复默认设置', { type: 'ok' });
+          });
+        return;
+      }
+      if (t.closest('#btnClearAll')) {
+        F.ui.confirm({ title: '清空全部数据', body: '所有设置、专注记录、闹钟、城市和计时器都会恢复为初始状态，且无法恢复。', okText: '全部清空', danger: true })
+          .then(function (ok) { if (ok) { store.clearAll(); F.ui.toast('已清空全部数据', { type: 'ok' }); } });
+        return;
+      }
+      if (t.closest('#btnDiagnostics')) { openDiagnostics(); return; }
+      if (t.closest('#btnInstall')) {
+        if (!(F.app && F.app.installPrompt)) return;
+        var promptEvent = F.app.installPrompt;
+        F.app.installPrompt = null;
+        try {
+          promptEvent.prompt();
+          if (promptEvent.userChoice && promptEvent.userChoice.then) {
+            promptEvent.userChoice.then(function (c) {
+              F.ui.toast(c && c.outcome === 'accepted' ? '已添加到桌面' : '已取消安装');
+              syncControls();
+            });
+          }
+        } catch (err) { F.ui.toast('安装提示不可用', { type: 'warn' }); }
+        syncControls();
+        return;
+      }
+    }
+
+    function onChange(e) {
+      var t = e.target;
+      if (!t) return;
+      if (t.matches && t.matches('input[data-bool]')) {
+        setSetting(t.getAttribute('data-bool'), !!t.checked);
+        return;
+      }
+      if (t.matches && t.matches('select[data-select]')) {
+        var key = t.getAttribute('data-select');
+        setSetting(key, NUM_KEYS[key] ? Number(t.value) : String(t.value));
+        return;
+      }
+      if (t.id === 'importFile') {
+        var f = t.files && t.files[0];
+        if (!f) return;
+        if (typeof global.FileReader === 'function') {
+          var reader = new global.FileReader();
+          reader.onload = function () { handleImportText(String(reader.result || '')); };
+          reader.onerror = function () { F.ui.toast('文件读取失败', { type: 'warn' }); };
+          reader.readAsText(f);
+        } else {
+          F.ui.toast('当前环境不支持读取文件', { type: 'warn' });
+        }
+        try { t.value = ''; } catch (err) {}
+      }
+    }
+
+    el.addEventListener('click', onClick);
+    el.addEventListener('change', onChange);
+    unsubs.push(store.subscribe('settings', syncControls));
+    unsubs.push(F.bus.on('sw:state', syncControls));
+    unsubs.push(F.bus.on('install:available', syncControls));
+    syncControls();
+
+    return function cleanup() {
+      el.removeEventListener('click', onClick);
+      el.removeEventListener('change', onChange);
+      unsubs.forEach(function (fn) { try { fn(); } catch (e) {} });
+      if (F.pages.settings._activeImport === handleImportText) F.pages.settings._activeImport = null;
+    };
+  }
+
+  F.pages = F.pages || {};
+  F.pages.settings = { mount: mount, _activeImport: null };
+})(window);

@@ -1,0 +1,455 @@
+/* 随心流 Flowin · 页面样式（心流 / 时钟·闹钟 / 世界时钟 / 秒表 / 计时器 / 叶片时钟 / 专注分析 / 设置） */
+
+/* =========================================================
+ * 心流页
+ * ========================================================= */
+.focus-page { display: flex; flex-direction: column; gap: 14px; }
+
+.focus-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+}
+.goal-info { flex: 1 1 200px; min-width: 0; }
+.goal-line { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.goal-label { font-size: 0.875rem; color: var(--text-secondary); }
+.goal-line b { font-size: 1.25rem; font-weight: 700; color: var(--text-primary); }
+.goal-of { font-size: 0.8125rem; color: var(--text-secondary); }
+.goal-bar {
+  height: 8px;
+  margin-top: 8px;
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.goal-bar i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--primary); transition: width 300ms ease; }
+.head-side { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+.streak-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  background: var(--primary-light);
+  color: var(--primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mode-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+.mode-chip {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--card-border);
+  border-radius: var(--r-pill);
+  background: var(--card-bg);
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, border-color var(--dur-fast) ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.mode-chip:hover { color: var(--text-primary); border-color: var(--primary); }
+.mode-chip.active { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); font-weight: 600; }
+
+.focus-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; align-items: start; }
+
+.focus-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 26px 18px 24px;
+}
+.orb-wrap { position: relative; width: 240px; height: 240px; max-width: 100%; display: flex; align-items: center; justify-content: center; }
+.orb-ring { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ring-dot { fill: var(--ring-off); transition: fill var(--dur-fast) linear; }
+.ring-dot.on { fill: var(--ring-on); }
+.ring-dot.lv1 { fill: var(--ring-on-4); }
+.ring-dot.lv2 { fill: var(--ring-on-3); }
+.ring-dot.lv3 { fill: var(--ring-on-2); }
+.ring-dot.lv4 { fill: var(--ring-on); }
+.ring-dot.head { fill: var(--primary); }
+
+.orb {
+  position: relative;
+  width: 168px;
+  height: 168px;
+  border-radius: 50%;
+  background: var(--orb-bg);
+  color: var(--orb-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  will-change: transform;
+  transform: scale(1);
+  transition: background-color var(--dur) ease, color var(--dur) ease;
+}
+
+.flow-time {
+  margin-top: 12px;
+  font-size: clamp(2.25rem, 6vw, 3rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+}
+.flow-status { margin-top: 6px; font-size: 0.875rem; color: var(--text-secondary); }
+.flow-hint { margin-top: 4px; min-height: 1.5em; font-size: 0.8125rem; color: var(--text-secondary); max-width: 30em; }
+.flow-actions { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 18px; }
+
+.focus-side { display: flex; flex-direction: column; gap: 12px; }
+.side-card { padding: 16px; }
+.side-title { font-size: 0.9375rem; font-weight: 600; margin-bottom: 10px; }
+.side-hint { margin-top: 8px; font-size: 0.8125rem; color: var(--text-secondary); line-height: 1.55; }
+.side-hint.inline { display: inline; margin-top: 0; }
+.stepper-row { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 10px; }
+.stepper-btn {
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--card-border);
+  border-radius: 50%;
+  background: var(--card-bg);
+  color: var(--text-primary);
+  font-size: 1.125rem;
+  line-height: 1;
+}
+.stepper-btn:hover { border-color: var(--primary); color: var(--primary); }
+.vol-row { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 0.8125rem; color: var(--text-secondary); }
+.vol-row input[type="range"] { flex: 1 1 auto; accent-color: var(--primary); }
+
+/* =========================================================
+ * 秒表
+ * ========================================================= */
+.stopwatch-card { text-align: center; padding: 26px 18px; }
+.stopwatch-time { font-size: clamp(2.4rem, 9vw, 3.75rem); font-weight: 700; line-height: 1.15; letter-spacing: 0.01em; }
+.stopwatch-actions { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+
+.lap-list { display: flex; flex-direction: column; gap: 6px; }
+.lap-row {
+  display: grid;
+  grid-template-columns: 72px 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 14px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: var(--r-md);
+  font-size: 0.8125rem;
+}
+.lap-n { color: var(--text-secondary); }
+.lap-seg, .lap-total { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+.lap-total { color: var(--text-secondary); }
+.lap-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: var(--r-pill);
+  font-style: normal;
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+.lap-badge.best { background: var(--ok-light); color: var(--ok); }
+.lap-badge.worst { background: var(--accent-red-light); color: var(--accent-red); }
+
+/* =========================================================
+ * 时钟外壳 + 闹钟
+ * ========================================================= */
+.clock-host { display: block; }
+.clock-pane { display: block; }
+.alarm-hero { text-align: center; padding: 22px 18px 18px; }
+.alarm-now { font-size: clamp(2.6rem, 10vw, 3.5rem); font-weight: 700; line-height: 1.1; }
+.alarm-sec { font-size: 0.5em; font-weight: 500; color: var(--text-secondary); margin-left: 2px; }
+.alarm-date { margin-top: 4px; font-size: 0.875rem; color: var(--text-secondary); }
+.alarm-next-text { margin-top: 8px; font-size: 0.875rem; color: var(--primary); font-weight: 500; }
+.alarm-hero .btn { margin-top: 12px; }
+
+.alarm-list { display: flex; flex-direction: column; gap: 10px; }
+.alarm-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) ease;
+}
+.alarm-item:hover { border-color: var(--primary); }
+.alarm-main { min-width: 0; flex: 1 1 auto; }
+.alarm-time { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 1.75rem; font-weight: 700; line-height: 1.15; }
+.alarm-item:not(.on) .alarm-time { color: var(--text-secondary); }
+.alarm-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+.alarm-label { font-size: 0.875rem; font-weight: 500; }
+.alarm-repeat { font-size: 0.8125rem; color: var(--text-secondary); }
+.alarm-when { margin-top: 2px; font-size: 0.75rem; color: var(--text-secondary); min-height: 1.2em; }
+
+/* =========================================================
+ * 世界时钟 + 模拟表盘
+ * ========================================================= */
+.analog { position: relative; flex: 0 0 auto; }
+.analog-svg { width: 100%; height: 100%; }
+.analog-tick { stroke: var(--tick); }
+.analog-hand { stroke: var(--text-primary); }
+.analog-hand.second { stroke: var(--primary); }
+.analog-pin { fill: var(--primary); }
+
+.world-hero { display: flex; align-items: center; gap: 18px; padding: 18px; }
+.world-analog { width: 176px; height: 176px; flex: 0 0 auto; }
+.world-info { min-width: 0; flex: 1 1 auto; }
+.world-name-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.world-name { font-size: 1.25rem; font-weight: 700; }
+.world-region { margin-top: 2px; font-size: 0.8125rem; color: var(--text-secondary); word-break: break-word; }
+.world-digital { margin-top: 8px; font-size: clamp(2rem, 6vw, 2.5rem); font-weight: 700; line-height: 1.15; }
+.world-date, .world-diff { font-size: 0.8125rem; color: var(--text-secondary); }
+
+.city-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.city-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 40px 14px 14px;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) ease;
+}
+.city-card:hover { border-color: var(--primary); }
+.city-analog { width: 46px; height: 46px; flex: 0 0 auto; }
+.city-info { min-width: 0; flex: 1 1 auto; }
+.city-name { font-size: 0.9375rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.city-region { font-size: 0.75rem; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.city-digital { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 1rem; font-weight: 600; }
+.city-diff { font-size: 0.75rem; color: var(--text-secondary); }
+.city-del { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; font-size: 0.75rem; }
+
+.city-results { margin-top: 10px; max-height: 330px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.city-group-title { margin-bottom: 4px; font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); }
+.city-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 12px;
+  margin-bottom: 4px;
+  border: none;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  text-align: left;
+}
+.city-row:hover { background: var(--primary-light); }
+.city-row-name { font-size: 0.875rem; font-weight: 500; }
+.city-row-meta { font-size: 0.75rem; color: var(--text-secondary); white-space: nowrap; }
+
+/* =========================================================
+ * 计时器
+ * ========================================================= */
+.timer-picker { display: flex; flex-direction: column; gap: 12px; }
+.timer-inputs { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.timer-input { display: flex; align-items: baseline; gap: 4px; font-size: 0.8125rem; color: var(--text-secondary); }
+.timer-input .input.num { width: 72px; }
+.timer-list { display: flex; flex-direction: column; gap: 10px; }
+.timer-item { display: flex; flex-direction: column; gap: 8px; }
+.timer-main { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.timer-time { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 1.6rem; font-weight: 700; line-height: 1.2; }
+.timer-total { font-size: 0.75rem; color: var(--text-secondary); white-space: nowrap; }
+.timer-bar { height: 6px; border-radius: var(--r-pill); background: var(--surface-2); overflow: hidden; }
+.timer-fill { display: block; height: 100%; border-radius: var(--r-pill); background: var(--primary); transition: width 240ms linear; }
+.timer-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* =========================================================
+ * 叶片时钟
+ * ========================================================= */
+.flip-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 26px 0 8px;
+}
+.flip-clock { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; }
+.flip-row { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.flip-card {
+  display: inline-block;
+  background: var(--flip-bg);
+  color: var(--flip-ink);
+  border-radius: var(--r-sm);
+  perspective: 420px;
+  overflow: hidden;
+}
+.flip-time .flip-card { width: clamp(38px, 9vw, 74px); height: clamp(58px, 13vw, 106px); }
+.flip-date .flip-card { width: clamp(22px, 5vw, 36px); height: clamp(32px, 7vw, 52px); border-radius: var(--r-xs); }
+.flip-face { display: flex; align-items: center; justify-content: center; height: 100%; transform-origin: center; }
+.flip-num { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-weight: 700; line-height: 1; }
+.flip-time .flip-num { font-size: clamp(1.6rem, 5vw, 3rem); }
+.flip-date .flip-num { font-size: clamp(0.75rem, 2vw, 1.1rem); }
+.flip-sep { font-family: var(--font-num); font-weight: 700; color: var(--text-secondary); font-size: clamp(1.4rem, 4.5vw, 2.6rem); line-height: 1; }
+.flip-row.flip-date .flip-sep { font-size: clamp(0.7rem, 2vw, 1.1rem); color: var(--text-tertiary); }
+.flip-card.flipping .flip-face { animation: flip-turn 300ms ease; }
+@keyframes flip-turn {
+  0% { transform: rotateX(0deg); }
+  45% { transform: rotateX(-72deg); }
+  55% { transform: rotateX(72deg); }
+  100% { transform: rotateX(0deg); }
+}
+.flip-sub { display: flex; align-items: center; gap: 8px; font-size: 0.9375rem; color: var(--text-secondary); }
+.flip-dot { color: var(--text-tertiary); }
+.flip-tools { display: flex; align-items: center; gap: 10px; }
+.flip-hint { font-size: 0.75rem; color: var(--text-tertiary); }
+
+/* =========================================================
+ * 专注分析
+ * ========================================================= */
+.stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.stat-card { display: flex; flex-direction: column; gap: 4px; padding: 16px; }
+.stat-label { font-size: 0.8125rem; color: var(--text-secondary); }
+.stat-num { font-size: 0.875rem; color: var(--text-secondary); }
+.stat-num b { font-size: 1.75rem; font-weight: 700; color: var(--text-primary); margin-right: 2px; }
+.stat-sub { font-size: 0.75rem; color: var(--text-secondary); }
+.stat-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+.stat-two > .card { margin-bottom: 0; }
+.app-main > .card { margin-bottom: 14px; }
+
+.goal-line.small { display: flex; flex-direction: column; gap: 4px; font-size: 0.75rem; color: var(--text-secondary); }
+.goal-line.small .goal-bar { margin-top: 0; width: 100%; }
+
+/* 7 天柱状图 */
+.bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; align-items: end; }
+.bar-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; min-width: 0; }
+.bar-val { min-height: 1em; font-size: 0.6875rem; color: var(--text-secondary); font-family: var(--font-num); }
+.bar-track {
+  width: 100%;
+  max-width: 34px;
+  height: 112px;
+  display: flex;
+  align-items: flex-end;
+  border-radius: var(--r-xs);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.bar-fill { width: 100%; border-radius: var(--r-xs) var(--r-xs) 0 0; background: var(--ring-on-2); opacity: 0.65; }
+.bar-col.today .bar-fill { background: var(--primary); opacity: 1; }
+.bar-label { font-size: 0.75rem; color: var(--text-secondary); white-space: nowrap; }
+.bar-col.today .bar-label { color: var(--primary); font-weight: 600; }
+
+/* 84 天热力图 */
+.heat-wrap { display: grid; grid-template-columns: 16px 1fr; gap: 6px 8px; align-items: start; }
+.heat-weekdays { display: grid; grid-template-rows: repeat(7, 14px); gap: 4px; font-size: 0.625rem; color: var(--text-secondary); }
+.heat-weekdays span { grid-column: 1; line-height: 14px; text-align: center; }
+.heat-grid { display: grid; grid-template-rows: repeat(7, 14px); grid-auto-flow: column; grid-auto-columns: 14px; gap: 4px; }
+.heat-cell { display: inline-block; width: 14px; height: 14px; border-radius: 4px; background: var(--heat-0); }
+.heat-lv0 { background: var(--heat-0); }
+.heat-lv1 { background: var(--heat-1); }
+.heat-lv2 { background: var(--heat-2); }
+.heat-lv3 { background: var(--heat-3); }
+.heat-lv4 { background: var(--heat-4); }
+.heat-future { background: transparent; border: 1px dashed var(--divider); }
+.heat-legend { grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 0.6875rem; color: var(--text-secondary); }
+.heat-legend .heat-cell { width: 12px; height: 12px; }
+
+/* 分布条 */
+.dist-list { display: flex; flex-direction: column; gap: 8px; }
+.dist-row { display: grid; grid-template-columns: 78px 1fr 138px; gap: 10px; align-items: center; font-size: 0.8125rem; }
+.dist-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dist-bar { display: block; height: 8px; border-radius: var(--r-pill); background: var(--surface-2); overflow: hidden; }
+.dist-fill { display: block; height: 100%; border-radius: var(--r-pill); background: var(--primary); }
+.dist-fill.fill-hour { background: var(--ring-on-2); }
+.dist-fill.fill-tag { background: var(--ring-on-2); opacity: 0.72; }
+.dist-val { font-family: var(--font-num); font-size: 0.75rem; color: var(--text-secondary); text-align: right; white-space: nowrap; }
+
+/* 最近记录 */
+.rec-list { display: flex; flex-direction: column; }
+.rec-row {
+  display: grid;
+  grid-template-columns: 92px 52px 72px 1fr 32px;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 2px;
+  border-bottom: 1px solid var(--divider);
+  font-size: 0.8125rem;
+}
+.rec-row:last-child { border-bottom: none; }
+.rec-when { font-family: var(--font-num); font-size: 0.75rem; color: var(--text-secondary); }
+.rec-mode { font-weight: 600; }
+.rec-min { font-family: var(--font-num); }
+.rec-tag { color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-del { width: 28px; height: 28px; font-size: 0.75rem; justify-self: end; }
+.insight-text { font-size: 0.875rem; color: var(--text-secondary); line-height: 1.7; }
+
+/* =========================================================
+ * 设置
+ * ========================================================= */
+.settings-page { display: flex; flex-direction: column; gap: 14px; max-width: 860px; }
+.set-card { display: flex; flex-direction: column; gap: 2px; }
+.set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--divider);
+}
+.set-row:last-child { border-bottom: none; }
+.set-label { font-size: 0.9375rem; color: var(--text-primary); }
+.set-desc { font-size: 0.8125rem; color: var(--text-secondary); line-height: 1.6; padding: 4px 0; }
+.set-card .btn-row { padding-top: 8px; }
+
+.about-head { display: flex; align-items: flex-start; gap: 12px; padding: 6px 0 10px; }
+.about-logo { width: 44px; height: 44px; border-radius: var(--r-sm); object-fit: cover; flex: 0 0 auto; }
+.about-name { font-size: 1rem; font-weight: 700; }
+.about-desc { font-size: 0.8125rem; color: var(--text-secondary); }
+.about-shortcuts { border-top: 1px solid var(--divider); }
+.about-shortcuts .set-row { padding: 8px 0; }
+kbd {
+  font-family: var(--font-num);
+  font-size: 0.75rem;
+  padding: 2px 8px;
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text-secondary);
+}
+.diag-pre {
+  margin: 0;
+  padding: 12px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.75rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 50vh;
+  overflow: auto;
+}
+
+/* =========================================================
+ * 响应式
+ * ========================================================= */
+@media (max-width: 960px) {
+  .focus-grid { grid-template-columns: 1fr; }
+  .focus-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 620px) {
+  .focus-side { grid-template-columns: 1fr; }
+  .stat-two { grid-template-columns: 1fr; }
+  .orb-wrap { width: 220px; height: 220px; }
+  .orb { width: 152px; height: 152px; }
+  .world-hero { gap: 12px; padding: 14px; }
+  .world-analog { width: 140px; height: 140px; overflow: hidden; }
+  .world-analog .analog { transform: scale(0.795); transform-origin: top left; }
+  .city-grid { grid-template-columns: 1fr; }
+  .rec-row { grid-template-columns: 76px 44px 64px 1fr 30px; gap: 6px; }
+  .dist-row { grid-template-columns: 64px 1fr auto; }
+  .lap-row { grid-template-columns: 56px 1fr auto; font-size: 0.75rem; }
+  .flow-actions .btn.lg { padding: 0 24px; }
+  .stopwatch-actions .btn.lg { padding: 0 20px; }
+}

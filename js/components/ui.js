@@ -1,0 +1,202 @@
+/* 随心流 Flowin · 通用 UI 组件层（toast / 模态框 / 确认框 / 全屏浮层 / 命令面板）
+ * 所有页面共用，不直接操作业务状态。
+ */
+(function (global) {
+  'use strict';
+  var F = (global.FLOWIN = global.FLOWIN || {});
+  var U = F.util;
+  var modals = [];
+  var overlays = {};
+
+  /* ---------------- Toast ---------------- */
+  function toast(msg, opts) {
+    opts = opts || {};
+    var host = document.getElementById('toasts');
+    if (!host) return null;
+    var el = document.createElement('div');
+    el.className = 'toast' + (opts.type ? ' toast-' + opts.type : '');
+    el.setAttribute('role', 'status');
+    el.textContent = String(msg == null ? '' : msg);
+    host.appendChild(el);
+    while (host.children.length > 3) host.removeChild(host.firstChild);
+    var dur = opts.duration == null ? 2200 : opts.duration;
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, dur);
+    return el;
+  }
+
+  /* ---------------- 模态框 ---------------- */
+  function modal(opts) {
+    opts = opts || {};
+    var root = document.getElementById('modalRoot') || document.body;
+    var lastFocus = document.activeElement;
+    var wrap = document.createElement('div');
+    wrap.className = 'modal-backdrop';
+    var sizeCls = opts.size ? ' modal-' + opts.size : '';
+    wrap.innerHTML =
+      '<div class="modal' + sizeCls + '" role="dialog" aria-modal="true" aria-label="' + U.esc(opts.title || '对话框') + '">' +
+        '<div class="modal-head"><h3 class="modal-title">' + U.esc(opts.title || '') + '</h3>' +
+          (opts.dismissible === false ? '' : '<button type="button" class="icon-btn modal-close" aria-label="关闭">✕</button>') +
+        '</div>' +
+        '<div class="modal-body"></div>' +
+        (opts.footer ? '<div class="modal-foot"></div>' : '') +
+      '</div>';
+    var box = wrap.querySelector('.modal');
+    var body = wrap.querySelector('.modal-body');
+    if (typeof opts.content === 'string') body.innerHTML = opts.content;
+    else if (opts.content) body.appendChild(opts.content);
+    if (opts.footer) {
+      var foot = wrap.querySelector('.modal-foot');
+      if (typeof opts.footer === 'string') foot.innerHTML = opts.footer;
+      else foot.appendChild(opts.footer);
+    }
+
+    var entry = { wrap: wrap, box: box, opts: opts, close: close };
+    function close(result) {
+      var i = modals.indexOf(entry);
+      if (i < 0) return;
+      modals.splice(i, 1);
+      if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+      if (typeof opts.onClose === 'function') { try { opts.onClose(result); } catch (e) {} }
+      try { if (lastFocus && lastFocus.focus && document.contains(lastFocus)) lastFocus.focus(); } catch (e) {}
+    }
+    wrap.addEventListener('mousedown', function (e) { if (e.target === wrap && opts.dismissible !== false) close(); });
+    var closeBtn = wrap.querySelector('.modal-close');
+    if (closeBtn) closeBtn.addEventListener('click', function () { close(); });
+    root.appendChild(wrap);
+    modals.push(entry);
+    if (typeof opts.onMount === 'function') {
+      try { opts.onMount(box, close, entry); }
+      catch (e) { F.errors && F.errors.push('err', 'modal onMount: ' + ((e && e.message) || e), '', 0); }
+    }
+    try {
+      var first = box.querySelector('input:not([type=hidden]):not([disabled]), select, textarea, button:not(.modal-close)');
+      if (first && first.focus) first.focus();
+    } catch (e) {}
+    return entry;
+  }
+
+  /* ---------------- 确认框（Promise<boolean>） ---------------- */
+  function confirmDialog(opts) {
+    opts = opts || {};
+    return new Promise(function (resolve) {
+      var settled = false;
+      var m = modal({
+        title: opts.title || '请确认', size: 'sm', dismissible: true,
+        content: '<p class="confirm-text">' + U.esc(opts.body || '') + '</p>',
+        footer: '<button type="button" class="btn ghost" data-act="cancel">' + U.esc(opts.cancelText || '取消') + '</button>' +
+                '<button type="button" class="btn ' + (opts.danger ? 'danger' : 'primary') + '" data-act="ok">' + U.esc(opts.okText || '确定') + '</button>',
+        onClose: function () { if (!settled) { settled = true; resolve(false); } }
+      });
+      var ok = m.wrap.querySelector('[data-act="ok"]');
+      var cancel = m.wrap.querySelector('[data-act="cancel"]');
+      if (ok) ok.addEventListener('click', function () { settled = true; m.close(true); resolve(true); });
+      if (cancel) cancel.addEventListener('click', function () { m.close(); });
+    });
+  }
+
+  /* ---------------- 全屏浮层（闹钟响铃 / 计时器结束，可跨页面存在） ---------------- */
+  function overlay(id, html, onMount) {
+    overlayClose(id);
+    var host = document.getElementById('overlays');
+    if (!host) return null;
+    var el = document.createElement('div');
+    el.id = id;
+    el.className = 'overlay-layer';
+    el.innerHTML = html;
+    host.appendChild(el);
+    overlays[id] = el;
+    if (typeof onMount === 'function') {
+      try { onMount(el, function () { overlayClose(id); }); }
+      catch (e) { F.errors && F.errors.push('err', 'overlay ' + id + ': ' + ((e && e.message) || e), '', 0); }
+    }
+    return el;
+  }
+  function overlayClose(id) {
+    var el = overlays[id];
+    if (!el) { el = document.getElementById(id); if (el && el.parentNode) el.parentNode.removeChild(el); return; }
+    if (el.parentNode) el.parentNode.removeChild(el);
+    delete overlays[id];
+  }
+  function overlayGet(id) { return overlays[id] || document.getElementById(id); }
+  function overlayCloseAll() {
+    Object.keys(overlays).forEach(function (k) { overlayClose(k); });
+  }
+
+  /* ---------------- 命令面板（Ctrl/⌘ + K） ---------------- */
+  function palette() {
+    var mode = (F.store ? F.store.get('settings').colorMode : 1);
+    var items = [
+      { label: '心流', hint: '专注 · 呼吸 · 休息', icon: '◎', path: 'focus' },
+      { label: '闹钟', hint: '时钟 · 闹钟', icon: '◷', path: 'clock/alarm' },
+      { label: '世界时钟', hint: '时钟 · 283 个城市', icon: '◍', path: 'clock/world' },
+      { label: '秒表', hint: '时钟 · 计次', icon: '⏱', path: 'clock/stopwatch' },
+      { label: '计时器', hint: '时钟 · 多计时器', icon: '⧗', path: 'clock/timer' },
+      { label: '叶片时钟', hint: '翻页时钟', icon: '▦', path: 'flip' },
+      { label: '专注分析', hint: '统计 · 热力图 · 记录', icon: '▤', path: 'analytics' },
+      { label: '设置', hint: '外观 · 数据 · 关于', icon: '⚙', path: 'settings' },
+      { label: mode === 2 ? '切换为浅色模式' : '切换为深色模式', hint: '外观', icon: '◐', action: function () { F.theme.setMode(mode === 2 ? 1 : 2); } },
+      { label: '跟随系统外观', hint: '外观', icon: '◑', action: function () { F.theme.setMode(0); } }
+    ];
+    return modal({
+      title: '快速跳转', size: 'sm',
+      content: '<input id="paletteInput" class="input" type="text" placeholder="搜索页面或操作…" autocomplete="off" spellcheck="false">' +
+               '<ul id="paletteList" class="palette-list"></ul>',
+      onMount: function (box, close) {
+        var input = box.querySelector('#paletteInput');
+        var list = box.querySelector('#paletteList');
+        var sel = 0, view = [];
+        function render() {
+          var q = String(input.value || '').trim().toLowerCase();
+          view = items.filter(function (it) {
+            if (!q) return true;
+            return (it.label + ' ' + (it.hint || '')).toLowerCase().indexOf(q) >= 0;
+          });
+          if (sel >= view.length) sel = Math.max(0, view.length - 1);
+          if (!view.length) { list.innerHTML = '<li class="palette-empty">没有匹配项</li>'; return; }
+          list.innerHTML = view.map(function (it, i) {
+            return '<li class="palette-item' + (i === sel ? ' active' : '') + '" data-i="' + i + '" role="option">' +
+              '<span class="palette-ico">' + it.icon + '</span><span class="palette-label">' + U.esc(it.label) + '</span>' +
+              '<span class="palette-hint">' + U.esc(it.hint || '') + '</span></li>';
+          }).join('');
+        }
+        function run(it) {
+          if (!it) return;
+          close();
+          if (typeof it.action === 'function') it.action();
+          else if (it.path && F.router) F.router.navigate(it.path);
+        }
+        input.addEventListener('input', function () { sel = 0; render(); });
+        input.addEventListener('keydown', function (e) {
+          if (e.key === 'ArrowDown') { sel = Math.min(view.length - 1, sel + 1); render(); if (e.preventDefault) e.preventDefault(); }
+          else if (e.key === 'ArrowUp') { sel = Math.max(0, sel - 1); render(); if (e.preventDefault) e.preventDefault(); }
+          else if (e.key === 'Enter') { if (view[sel]) { if (e.preventDefault) e.preventDefault(); run(view[sel]); } }
+        });
+        list.addEventListener('click', function (e) {
+          var li = e.target && e.target.closest ? e.target.closest('[data-i]') : null;
+          if (li) run(view[Number(li.getAttribute('data-i'))]);
+        });
+        render();
+      }
+    });
+  }
+
+  function init() {
+    if (init._done) return;
+    init._done = true;
+    global.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' && e.key !== 'Esc') return;
+      if (!modals.length) return;
+      var top = modals[modals.length - 1];
+      if (top.opts && top.opts.dismissible === false) return;
+      top.close();
+    });
+  }
+
+  F.ui = {
+    toast: toast, modal: modal, confirm: confirmDialog,
+    overlay: overlay, overlayClose: overlayClose, overlayGet: overlayGet, overlayCloseAll: overlayCloseAll,
+    palette: palette, init: init,
+    modalCount: function () { return modals.length; },
+    _done: false
+  };
+})(window);

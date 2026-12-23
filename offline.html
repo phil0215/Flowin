@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>离线 · 随心流 Flowin</title>
+  <style>
+    :root { color-scheme: light dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      padding: 24px; background: #F5F6F8; color: #1D2129;
+      font-family: "HarmonyOS Sans SC", -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+      text-align: center;
+    }
+    .box { max-width: 340px; }
+    img { width: 56px; height: 56px; border-radius: 14px; margin: 0 auto 14px; display: block; }
+    h1 { margin: 0 0 8px; font-size: 20px; }
+    p { margin: 0 0 18px; font-size: 14px; color: #6B7280; line-height: 1.7; }
+    a, button {
+      display: inline-block; min-height: 40px; padding: 0 22px; line-height: 40px;
+      border: none; border-radius: 999px; background: #0A59F7; color: #fff;
+      font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer;
+      font-family: inherit;
+    }
+    @media (prefers-color-scheme: dark) {
+      body { background: #1D2129; color: #E5E6EB; }
+      p { color: #A6A9B0; }
+      a, button { background: #4A90FF; }
+    }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <img src="assets/logo.png" alt="随心流 Flowin">
+    <h1>当前处于离线状态</h1>
+    <p>随心流需要网络加载一次最新页面。已缓存的页面会优先从本机读取；恢复网络后点击下方按钮即可继续。</p>
+    <button type="button" onclick="location.href='./index.html'">重新加载</button>
+  </div>
+</body>
+</html>

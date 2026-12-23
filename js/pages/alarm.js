@@ -1,0 +1,493 @@
+/* 随心流 Flowin · 闹钟（增删改 / 五种重复 / 自定义星期 / 标签 / 铃声 / 稍后提醒间隔与次数 / 秒级到点判定 / 响铃浮层 / 稍后提醒队列持久化）
+ * 口径与鸿蒙端 Flowin Alarm 对齐：单次今天已过 → 明天；单次响后自动关闭；稍后提醒队列按 fireAt 升序持久化。
+ */
+(function (global) {
+  'use strict';
+  var F = (global.FLOWIN = global.FLOWIN || {});
+  var DATA = F.DATA, U = F.util, store = F.store;
+
+  var ringing = null;      // { alarm, left }
+  var pending = [];        // [{ alarm, left }] 同一分钟多个闹钟时排队
+  var lastMinuteKey = '';
+  var view = null;
+  var tickTimer = 0;
+  var nowFn = function () { return Date.now(); };
+
+  function dayKey(d) { return U.fmt.ymd(d); }
+  function hm(a) { return U.fmt.hm(a.hour, a.minute); }
+  function findAlarm(id) {
+    var list = store.get('alarms') || [];
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+
+  function alarmMatchesDate(a, date) {
+    var dow = date.getDay(), key = dayKey(date);
+    if (a.repeatMode === 0) return a.date ? key === a.date : true;
+    if (a.repeatMode === 1) return true;
+    if (a.repeatMode === 2) return dow >= 1 && dow <= 5;
+    if (a.repeatMode === 3) return dow === 0 || dow === 6;
+    if (a.repeatMode === 4) return (a.repeatDays || []).indexOf(dow) >= 0;
+    return false;
+  }
+
+  /* 下一次响铃时间戳（找不到返回 null）
+   * 单次：指定日期在未来 → 该日期；今天且时刻已过（或日期为空/已过期）→ 今天该时刻未过则今天，否则明天。
+   * 周期：从今天起最多向后找 370 天，命中第一条匹配规则的日期。 */
+  function nextRingAt(a, fromTs) {
+    if (!a || !a.enabled) return null;
+    var baseTs = fromTs == null ? nowFn() : fromTs;
+    var base = new Date(baseTs);
+    if (a.repeatMode === 0) {
+      var todayKey = dayKey(base);
+      if (a.date && a.date > todayKey) {
+        var p = String(a.date).split('-');
+        var target = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), a.hour, a.minute, 0, 0).getTime();
+        return target > baseTs ? target : null;
+      }
+      var todayAt = new Date(base.getFullYear(), base.getMonth(), base.getDate(), a.hour, a.minute, 0, 0).getTime();
+      if (todayAt > baseTs) return todayAt;
+      return new Date(base.getFullYear(), base.getMonth(), base.getDate() + 1, a.hour, a.minute, 0, 0).getTime();
+    }
+    for (var d = 0; d < 370; d++) {
+      var day = new Date(base.getFullYear(), base.getMonth(), base.getDate() + d);
+      var at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), a.hour, a.minute, 0, 0).getTime();
+      if (at <= baseTs) continue;
+      if (alarmMatchesDate(a, day)) return at;
+    }
+    return null;
+  }
+
+  function nextDesc(a, fromTs) {
+    var baseTs = fromTs == null ? nowFn() : fromTs;
+    var at = nextRingAt(a, baseTs);
+    if (!at) return '';
+    var now = new Date(baseTs), d = new Date(at);
+    var dayDiff = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86400000);
+    var dayTxt = dayDiff === 0 ? '今天' : dayDiff === 1 ? '明天' : (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日';
+    return dayTxt + ' ' + hm(a) + ' · 还有 ' + U.fmt.humanLeft(at - baseTs);
+  }
+
+  function nextAlarmSummary(fromTs) {
+    var list = store.get('alarms') || [];
+    var best = null, bestA = null;
+    for (var i = 0; i < list.length; i++) {
+      var a = list[i];
+      if (!a.enabled) continue;
+      var at = nextRingAt(a, fromTs);
+      if (at !== null && (best === null || at < best)) { best = at; bestA = a; }
+    }
+    if (best === null) return '暂无开启的闹钟';
+    var now = new Date(fromTs), d = new Date(best);
+    var dayDiff = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86400000);
+    var dayTxt = dayDiff === 0 ? '今天' : dayDiff === 1 ? '明天' : (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日';
+    return '下次闹钟：' + dayTxt + ' ' + hm(bestA) + ' · 还有 ' + U.fmt.humanLeft(best - fromTs);
+  }
+
+  /* ---------------- 响铃 / 稍后提醒 / 停止 ---------------- */
+  function startRinging(alarm, left) {
+    if (!alarm) return;
+    ringing = { alarm: U.clone(alarm), left: left == null ? alarm.snoozeTimes : left };
+    if (ringing.alarm.ringtone !== DATA.ringtoneSilent) F.audio.startAlarmLoop();
+    F.notify.vibrate([200, 100, 200, 100, 200]);
+    F.notify.show('闹钟', hm(alarm) + ' · ' + alarm.label, { tag: 'flowin-alarm-' + alarm.id });
+    renderRingOverlay();
+  }
+
+  function renderRingOverlay() {
+    if (!ringing) { F.ui.overlayClose('alarmRingOverlay'); return; }
+    var a = ringing.alarm;
+    var now = new Date(nowFn());
+    var canSnooze = ringing.left > 0 && a.snoozeMinutes > 0;
+    var html = '<div class="ring-screen" role="alertdialog" aria-label="闹钟响铃">' +
+      '<div class="ring-clock">' + hm(a) + '</div>' +
+      '<div class="ring-label">' + U.esc(a.label) + ' · ' + U.esc(U.fmt.repeatText(a.repeatMode, a.repeatDays)) + '</div>' +
+      '<div class="ring-date">' + U.esc(U.fmt.dateCN(now) + ' ' + U.fmt.weekday(now)) + '</div>' +
+      '<div class="ring-actions">' +
+        (canSnooze ? '<button type="button" class="btn ghost lg" id="ringSnooze">稍后提醒（' + a.snoozeMinutes + ' 分钟 · 剩 ' + ringing.left + ' 次）</button>' : '') +
+        '<button type="button" class="btn primary lg" id="ringStop">停止</button>' +
+      '</div></div>';
+    F.ui.overlay('alarmRingOverlay', html, function (el) {
+      var s = el.querySelector('#ringSnooze'); if (s) s.addEventListener('click', snoozeRing);
+      var st = el.querySelector('#ringStop'); if (st) st.addEventListener('click', stopRing);
+    });
+  }
+
+  function dropSnoozeForAlarm(id) {
+    var q = (store.get('snooze') || []).filter(function (x) { return x.alarmId !== id; });
+    store.set('snooze', q);
+    pending = pending.filter(function (p) { return p.alarm.id !== id; });
+  }
+
+  function snoozeRing() {
+    if (!ringing || ringing.left <= 0) return;
+    var r = ringing;
+    var fireAt = nowFn() + Math.max(1, r.alarm.snoozeMinutes) * 60000;
+    var q = (store.get('snooze') || []).slice();
+    q.push({ fireAt: fireAt, alarmId: r.alarm.id, left: r.left - 1 });
+    q.sort(function (a, b) { return a.fireAt - b.fireAt; });
+    store.set('snooze', q);
+    F.audio.stopAlarmLoop();
+    F.ui.overlayClose('alarmRingOverlay');
+    ringing = null;
+    drainRings(nowFn());
+    refreshPage();
+  }
+
+  function stopRing() {
+    if (!ringing) return;
+    var r = ringing;
+    F.audio.stopAlarmLoop();
+    F.ui.overlayClose('alarmRingOverlay');
+    ringing = null;
+    var q = (store.get('snooze') || []).filter(function (x) { return x.alarmId !== r.alarm.id; });
+    store.set('snooze', q);
+    pending = pending.filter(function (p) { return p.alarm.id !== r.alarm.id; });
+    if (r.alarm.repeatMode === 0) setAlarmEnabled(r.alarm.id, false);
+    drainRings(nowFn());
+    refreshPage();
+  }
+
+  function drainRings(nowTs) {
+    if (ringing) return;
+    if (pending.length) {
+      var p = pending.shift();
+      var alive = findAlarm(p.alarm.id);
+      if (!alive || !alive.enabled) { drainRings(nowTs); return; }
+      startRinging(alive, p.left);
+      return;
+    }
+    var q = (store.get('snooze') || []).slice();
+    if (q.length && q[0].fireAt <= nowTs) {
+      var entry = q[0];
+      store.set('snooze', q.slice(1));
+      var alarm = findAlarm(entry.alarmId);
+      if (alarm && alarm.enabled) startRinging(alarm, entry.left);
+      else drainRings(nowTs);
+    }
+  }
+
+  function minuteKeyOf(d) { return dayKey(d) + ' ' + U.fmt.hm(d.getHours(), d.getMinutes()); }
+
+  function checkAlarms(now) {
+    now = now || new Date(nowFn());
+    var key = minuteKeyOf(now);
+    if (key !== lastMinuteKey) {
+      lastMinuteKey = key;
+      var list = store.get('alarms') || [];
+      for (var i = 0; i < list.length; i++) {
+        var a = list[i];
+        if (!a.enabled) continue;
+        if (a.hour !== now.getHours() || a.minute !== now.getMinutes()) continue;
+        if (!alarmMatchesDate(a, now)) continue;
+        if (ringing || pending.length) pending.push({ alarm: U.clone(a), left: a.snoozeTimes });
+        else startRinging(a, a.snoozeTimes);
+      }
+    }
+    drainRings(now.getTime());
+  }
+
+  function setAlarmEnabled(id, enabled) {
+    store.update('alarms', function (list) {
+      return (list || []).map(function (a) { return a.id === id ? Object.assign({}, a, { enabled: !!enabled }) : a; });
+    });
+    if (!enabled) dropSnoozeForAlarm(id);
+  }
+
+  function toggleAlarm(id, enabled) {
+    var a = findAlarm(id);
+    if (!a) return;
+    if (!enabled) { setAlarmEnabled(id, false); return; }
+    var next = Object.assign({}, a, { enabled: true });
+    if (a.repeatMode === 0) {
+      var at = nextRingAt(next, nowFn());
+      next.date = at ? dayKey(new Date(at)) : dayKey(new Date(nowFn() + 86400000));
+    }
+    store.update('alarms', function (list) {
+      return (list || []).map(function (x) { return x.id === id ? next : x; });
+    });
+  }
+
+  /* ---------------- 页面 ---------------- */
+  function q(id) { return view.el.querySelector('#' + id); }
+
+  function updateWhen() {
+    if (!view || !view.mounted) return;
+    var nowTs = nowFn();
+    U.$$('.alarm-when', view.el).forEach(function (el) {
+      var a = findAlarm(Number(el.getAttribute('data-when')));
+      if (!a) { el.textContent = ''; return; }
+      el.textContent = a.enabled ? '下次 ' + nextDesc(a, nowTs) : '已关闭';
+    });
+  }
+
+  function refreshPage() {
+    if (!view || !view.mounted) return;
+    var s = store.get('settings');
+    var now = new Date(nowFn());
+    var nowEl = q('alarmNow'); if (nowEl) nowEl.textContent = U.fmt.hm(now.getHours(), now.getMinutes());
+    var secEl = q('alarmNowSec');
+    if (secEl) { secEl.textContent = ':' + U.pad(now.getSeconds()); secEl.classList.toggle('hidden', s.showSecond === false); }
+    var dateEl = q('alarmDate'); if (dateEl) dateEl.textContent = U.fmt.dateCN(now) + ' ' + U.fmt.weekday(now);
+    var nextEl = q('alarmNextText'); if (nextEl) nextEl.textContent = nextAlarmSummary(now.getTime());
+    updateWhen();
+    var btn = q('btnNotify');
+    if (btn) btn.classList.toggle('hidden', !(F.notify.supported && F.notify.permission() === 'default'));
+  }
+
+  function renderList() {
+    if (!view || !view.mounted) return;
+    var list = store.get('alarms') || [];
+    var host = q('alarmList');
+    if (!host) return;
+    if (!list.length) {
+      host.innerHTML = '<div class="card empty-state small"><p class="empty-hint">还没有闹钟，点「添加闹钟」创建</p></div>';
+      return;
+    }
+    host.innerHTML = list.map(function (a) {
+      return '<div class="card alarm-item' + (a.enabled ? ' on' : '') + '" data-id="' + a.id + '" role="button" tabindex="0" aria-label="编辑闹钟 ' + hm(a) + '">' +
+        '<div class="alarm-main">' +
+          '<div class="alarm-time">' + hm(a) + '</div>' +
+          '<div class="alarm-meta"><span class="alarm-label">' + U.esc(a.label) + '</span><span class="alarm-repeat">' + U.esc(U.fmt.repeatText(a.repeatMode, a.repeatDays)) + '</span></div>' +
+          '<div class="alarm-when" data-when="' + a.id + '"></div>' +
+        '</div>' +
+        '<label class="switch" title="开启 / 关闭"><input type="checkbox" class="alarm-toggle" data-id="' + a.id + '"' + (a.enabled ? ' checked' : '') + ' aria-label="开关闹钟"><span class="switch-track"></span></label>' +
+      '</div>';
+    }).join('');
+    updateWhen();
+  }
+
+  function options(list, value) {
+    return list.map(function (o) {
+      return '<option value="' + U.esc(String(o.value)) + '"' + (String(o.value) === String(value) ? ' selected' : '') + '>' + U.esc(o.label) + '</option>';
+    }).join('');
+  }
+
+  function defaultSingleDate(hour, minute) {
+    var now = new Date(nowFn());
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    if (hour * 60 + minute <= now.getHours() * 60 + now.getMinutes()) today.setDate(today.getDate() + 1);
+    return dayKey(today);
+  }
+
+  function openEditor(alarm) {
+    var editing = !!alarm;
+    var initHour = editing ? alarm.hour : 7, initMin = editing ? alarm.minute : 0;
+    var initRepeat = editing ? alarm.repeatMode : 0;
+    var initDays = editing ? (alarm.repeatDays || []) : [];
+    var initDate = editing && alarm.date ? alarm.date : defaultSingleDate(initHour, initMin);
+    var initLabel = editing ? (alarm.label || '') : '闹钟';
+    var initRing = editing ? alarm.ringtone : DATA.ringtoneSystem;
+    var initSm = editing ? alarm.snoozeMinutes : 10;
+    var initSt = editing ? alarm.snoozeTimes : 3;
+
+    var content =
+      '<form id="alarmForm" class="form" autocomplete="off" novalidate>' +
+        '<label class="field"><span class="field-label">时间</span><input class="input" type="time" id="aeTime" value="' + U.fmt.hm(initHour, initMin) + '" required></label>' +
+        '<label class="field"><span class="field-label">重复</span><select class="input" id="aeRepeat">' +
+          options(DATA.repeatModes.map(function (r) { return { value: r.id, label: r.name }; }), initRepeat) +
+        '</select></label>' +
+        '<div class="field hidden" id="aeDaysField"><span class="field-label">每周</span><div class="day-picker" id="aeDays">' +
+          DATA.dayLabels.map(function (lb, d) {
+            return '<button type="button" class="day-btn' + (initDays.indexOf(d) >= 0 ? ' active' : '') + '" data-day="' + d + '" aria-pressed="' + (initDays.indexOf(d) >= 0) + '">' + lb + '</button>';
+          }).join('') +
+        '</div></div>' +
+        '<label class="field hidden" id="aeDateField"><span class="field-label">日期</span><input class="input" type="date" id="aeDate" value="' + U.esc(initDate) + '"></label>' +
+        '<label class="field"><span class="field-label">标签</span><input class="input" type="text" id="aeLabel" maxlength="20" placeholder="闹钟" value="' + U.esc(initLabel) + '"></label>' +
+        '<label class="field"><span class="field-label">铃声</span><select class="input" id="aeRingtone">' +
+          options(DATA.ringtones.map(function (r) { return { value: r, label: r }; }), initRing) +
+        '</select></label>' +
+        '<div class="field-row">' +
+          '<label class="field"><span class="field-label">稍后提醒间隔</span><select class="input" id="aeSnoozeMin">' +
+            options(DATA.snoozeMinOptions.map(function (m) { return { value: m, label: m + ' 分钟' }; }), initSm) +
+          '</select></label>' +
+          '<label class="field"><span class="field-label">稍后提醒次数</span><select class="input" id="aeSnoozeTimes">' +
+            options(DATA.snoozeTimesOptions.map(function (n) { return { value: n, label: n + ' 次' }; }), initSt) +
+          '</select></label>' +
+        '</div>' +
+      '</form>';
+
+    var footer = (editing ? '<button type="button" class="btn danger-text" id="aeDelete">删除</button>' : '') +
+      '<span class="spacer"></span>' +
+      '<button type="button" class="btn ghost" id="aeCancel">取消</button>' +
+      '<button type="button" class="btn primary" id="aeSave">保存</button>';
+
+    F.ui.modal({
+      title: editing ? '编辑闹钟' : '添加闹钟', size: 'lg', content: content, footer: footer,
+      onMount: function (box, close) {
+        function syncFields() {
+          var mode = Number(box.querySelector('#aeRepeat').value);
+          box.querySelector('#aeDaysField').classList.toggle('hidden', mode !== 4);
+          box.querySelector('#aeDateField').classList.toggle('hidden', mode !== 0);
+        }
+        box.querySelector('#aeRepeat').addEventListener('change', syncFields);
+        box.querySelector('#aeDays').addEventListener('click', function (e) {
+          var b = e.target.closest ? e.target.closest('[data-day]') : null;
+          if (!b) return;
+          var on = !b.classList.contains('active');
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-pressed', String(on));
+        });
+        syncFields();
+
+        function save() {
+          var time = String(box.querySelector('#aeTime').value || '');
+          var m = /^(\d{1,2}):(\d{2})/.exec(time);
+          if (!m) { F.ui.toast('请选择时间', { type: 'warn' }); return; }
+          var hour = U.clampInt(m[1], 0, 23), minute = U.clampInt(m[2], 0, 59);
+          var repeatMode = U.clampInt(box.querySelector('#aeRepeat').value, 0, 4);
+          var days = [];
+          if (repeatMode === 4) {
+            U.$$('.day-btn.active', box).forEach(function (b) { days.push(Number(b.getAttribute('data-day'))); });
+            if (!days.length) { F.ui.toast('请至少选择一天', { type: 'warn' }); return; }
+          }
+          var date = '';
+          if (repeatMode === 0) {
+            date = String(box.querySelector('#aeDate').value || '');
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { F.ui.toast('请选择日期', { type: 'warn' }); return; }
+            var now = new Date(nowFn());
+            var today = dayKey(now);
+            if (date < today) { F.ui.toast('请选择今天或之后的日期', { type: 'warn' }); return; }
+            if (date === today && hour * 60 + minute <= now.getHours() * 60 + now.getMinutes()) {
+              var tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+              date = dayKey(tomorrow); // 单次今天已过 → 明天
+            }
+          }
+          var label = String(box.querySelector('#aeLabel').value || '').trim().slice(0, 20) || '闹钟';
+          var ringtone = box.querySelector('#aeRingtone').value === DATA.ringtoneSilent ? DATA.ringtoneSilent : DATA.ringtoneSystem;
+          var snoozeMinutes = U.clampInt(box.querySelector('#aeSnoozeMin').value, 1, 30);
+          var snoozeTimes = U.clampInt(box.querySelector('#aeSnoozeTimes').value, 0, 10);
+          var base = { hour: hour, minute: minute, repeatMode: repeatMode, repeatDays: days, label: label, ringtone: ringtone, snoozeMinutes: snoozeMinutes, snoozeTimes: snoozeTimes, date: date };
+          if (editing) {
+            var existing = findAlarm(alarm.id);
+            if (!existing) { close(); return; }
+            var updated = Object.assign({}, existing, base);
+            if (repeatMode !== 0 && existing.repeatMode === 0 && alarm.date) { /* 单次改周期：清掉 date */ }
+            if (repeatMode !== 0) updated.date = '';
+            store.update('alarms', function (list) { return (list || []).map(function (x) { return x.id === alarm.id ? updated : x; }); });
+            F.ui.toast('已保存', { type: 'ok' });
+          } else {
+            var list = (store.get('alarms') || []).slice();
+            var maxId = 0; list.forEach(function (x) { if (x.id > maxId) maxId = x.id; });
+            var created = Object.assign({ id: maxId + 1, enabled: true }, base);
+            list.push(created);
+            store.set('alarms', list);
+            F.ui.toast('已添加闹钟 ' + U.fmt.hm(hour, minute), { type: 'ok' });
+          }
+          close();
+          renderList();
+          refreshPage();
+        }
+
+        box.querySelector('#aeSave').addEventListener('click', save);
+        box.querySelector('#aeCancel').addEventListener('click', function () { close(); });
+        var del = box.querySelector('#aeDelete');
+        if (del) del.addEventListener('click', function () {
+          if (!editing) return;
+          dropSnoozeForAlarm(alarm.id);
+          store.update('alarms', function (list) { return (list || []).filter(function (x) { return x.id !== alarm.id; }); });
+          F.ui.toast('已删除');
+          close();
+          renderList();
+          refreshPage();
+        });
+        var form = box.querySelector('#alarmForm');
+        if (form) form.addEventListener('submit', function (e) { if (e.preventDefault) e.preventDefault(); save(); });
+      }
+    });
+  }
+
+  function onListClick(e) {
+    var t = e.target;
+    if (t.closest && t.closest('.switch')) return; // 交给 change 处理开关
+    var item = t.closest ? t.closest('.alarm-item[data-id]') : null;
+    if (!item) return;
+    var a = findAlarm(Number(item.getAttribute('data-id')));
+    if (a) openEditor(a);
+  }
+  function onListChange(e) {
+    var t = e.target;
+    if (!t || !t.classList || !t.classList.contains('alarm-toggle')) return;
+    toggleAlarm(Number(t.getAttribute('data-id')), !!t.checked);
+    renderList();
+    refreshPage();
+  }
+  function onListKeyDown(e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var item = e.target && e.target.closest ? e.target.closest('.alarm-item[data-id]') : null;
+    if (!item || (e.target && e.target.classList && e.target.classList.contains('alarm-toggle'))) return;
+    if (e.preventDefault) e.preventDefault();
+    var a = findAlarm(Number(item.getAttribute('data-id')));
+    if (a) openEditor(a);
+  }
+
+  function mount(el, ctx) {
+    el.innerHTML =
+      '<section class="clock-pane alarm-pane">' +
+        '<div class="card alarm-hero">' +
+          '<div class="alarm-now"><span id="alarmNow">--:--</span><span id="alarmNowSec" class="alarm-sec"></span></div>' +
+          '<div id="alarmDate" class="alarm-date"></div>' +
+          '<div id="alarmNextText" class="alarm-next-text"></div>' +
+          '<button type="button" id="btnNotify" class="btn ghost sm hidden">开启通知提醒</button>' +
+        '</div>' +
+        '<div class="section-bar"><h2 class="section-title">闹钟</h2>' +
+          '<button type="button" id="btnAddAlarm" class="btn primary sm">＋ 添加闹钟</button></div>' +
+        '<div id="alarmList" class="alarm-list"></div>' +
+      '</section>';
+
+    view = { el: el, mounted: true, unsubs: [] };
+    var listEl = q('alarmList');
+    listEl.addEventListener('click', onListClick);
+    listEl.addEventListener('change', onListChange);
+    listEl.addEventListener('keydown', onListKeyDown);
+    q('btnAddAlarm').addEventListener('click', function () { openEditor(null); });
+    var nb = q('btnNotify');
+    if (nb) nb.addEventListener('click', function () {
+      F.notify.request().then(function () {
+        if (F.notify.permission() === 'granted') F.ui.toast('已开启通知提醒', { type: 'ok' });
+        else F.ui.toast('未获得通知权限', { type: 'warn' });
+        refreshPage();
+      });
+    });
+
+    view.unsubs.push(store.subscribe('alarms', function () { renderList(); refreshPage(); }));
+    view.unsubs.push(store.subscribe('settings', function () { refreshPage(); }));
+
+    renderList();
+    refreshPage();
+
+    return function cleanup() {
+      if (!view) return;
+      view.mounted = false;
+      listEl.removeEventListener('click', onListClick);
+      listEl.removeEventListener('change', onListChange);
+      listEl.removeEventListener('keydown', onListKeyDown);
+      view.unsubs.forEach(function (fn) { try { fn(); } catch (e) {} });
+      view = null;
+    };
+  }
+
+  function tick() {
+    var now = new Date(nowFn());
+    checkAlarms(now);
+    refreshPage();
+  }
+
+  function init() {
+    if (tickTimer) return;
+    tickTimer = setInterval(tick, 1000);
+  }
+
+  F.pages = F.pages || {};
+  F.pages.alarm = {
+    mount: mount, init: init, tick: tick, refresh: refreshPage,
+    _test: {
+      checkAlarms: checkAlarms, nextRingAt: nextRingAt, nextDesc: nextDesc, nextAlarmSummary: nextAlarmSummary,
+      alarmMatchesDate: alarmMatchesDate, toggleAlarm: toggleAlarm, startRinging: startRinging,
+      snoozeRing: snoozeRing, stopRing: stopRing,
+      ringing: function () { return ringing; },
+      pending: function () { return pending.slice(); },
+      reset: function () { ringing = null; pending = []; lastMinuteKey = ''; }
+    }
+  };
+})(window);

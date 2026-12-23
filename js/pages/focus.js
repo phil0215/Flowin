@@ -1,0 +1,468 @@
+/* 随心流 Flowin · 心流页（六模式 / 呼吸节奏 / 情绪 / 情绪提示 / 时长档位 / 60 点进度环 / 环境音 / 标签 / 每日目标）
+ * 计时与呼吸算法与鸿蒙端 FlowModels 对齐；运行态放在模块级，切换页面不丢。
+ */
+(function (global) {
+  'use strict';
+  var F = (global.FLOWIN = global.FLOWIN || {});
+  var DATA = F.DATA, U = F.util, store = F.store;
+  var raf = (global.requestAnimationFrame || function (cb) { return setTimeout(function () { cb(Date.now()); }, 200); }).bind(global);
+  var caf = (global.cancelAnimationFrame || clearTimeout).bind(global);
+
+  var rt = {
+    mode: 0, running: false, elapsedMs: 0, durationMs: 25 * 60000, remainMs: 25 * 60000,
+    breathScale: 1.0, breathText: '准备', cycleProgress: 0, lastTickAt: 0,
+    rhythmIndex: 0, moodIndex: DATA.defaultMoodIndex, tag: '专注', leftAt: 0
+  };
+  var view = null;
+
+  function settings() { return store.get('settings'); }
+  function modeOf(mode) { return DATA.modes[mode] || DATA.modes[0]; }
+  function modeName(mode) { return modeOf(mode).name; }
+
+  function defaultMinutesFor(mode) {
+    var s = settings();
+    if (mode === 0) return U.clampInt(s.focusMin, 1, 120);
+    if (mode === 2) return U.clampInt(s.restMin, 1, 120);
+    if (mode === 4) return U.clampInt(s.sleepMin, 1, 120);
+    return 10;
+  }
+
+  /* 计时型固定 吸 4 · 屏 2 · 呼 6；非计时型用所选节奏（含箱式第二段屏息） */
+  function flowRhythmParams() {
+    if (F.timed(rt.mode)) return DATA.timedRhythm;
+    var i = U.clampInt(rt.rhythmIndex, 0, DATA.rhythms.length - 1);
+    return DATA.rhythms[i];
+  }
+  function rhythmText(p) {
+    p = p || flowRhythmParams();
+    var text = '吸 ' + p.inhale + ' · 屏 ' + p.hold + ' · 呼 ' + p.exhale;
+    if (p.hold2 > 0) text += ' · 屏 ' + p.hold2;
+    return text;
+  }
+  function hintText() {
+    if (rt.mode === 5) {
+      var idx = U.clampInt(rt.moodIndex, 0, DATA.moods.length - 1);
+      return DATA.moods[idx].tip;
+    }
+    return modeOf(rt.mode).subtitle;
+  }
+  function progress() {
+    if (F.timed(rt.mode)) {
+      if (rt.durationMs <= 0) return 0;
+      return U.clamp(1 - rt.remainMs / rt.durationMs, 0, 1);
+    }
+    return U.clamp(rt.cycleProgress, 0, 1);
+  }
+  function timeText() {
+    var timed = F.timed(rt.mode);
+    var total = timed ? Math.ceil(rt.remainMs / 1000) : Math.floor(rt.elapsedMs / 1000);
+    if (total < 0) total = 0;
+    return U.pad(Math.floor(total / 60)) + ':' + U.pad(total % 60);
+  }
+  /* 与鸿蒙端 computeBreath 同款曲线：scale = 0.86 + 0.30 * ease，吸/屏/呼/第二段屏 */
+  function computeBreath(elapsedMs) {
+    var p = flowRhythmParams();
+    var cycleMs = (p.inhale + p.hold + p.exhale + p.hold2) * 1000;
+    var inhaleMs = p.inhale * 1000, holdMs = p.hold * 1000, exhaleMs = p.exhale * 1000;
+    var inCycle = cycleMs === 0 ? 0 : elapsedMs % cycleMs;
+    var scale, text;
+    if (inCycle < inhaleMs) {
+      var a = inhaleMs === 0 ? 0 : inCycle / inhaleMs;
+      var ea = (1 - Math.cos(Math.PI * a)) / 2;
+      scale = 0.86 + 0.30 * ea;
+      text = '吸 气';
+    } else if (inCycle < inhaleMs + holdMs) {
+      scale = 1.16;
+      text = '屏 息';
+    } else if (inCycle < inhaleMs + holdMs + exhaleMs) {
+      var b = exhaleMs === 0 ? 0 : (inCycle - inhaleMs - holdMs) / exhaleMs;
+      var eb = (1 - Math.cos(Math.PI * b)) / 2;
+      scale = 1.16 - 0.30 * eb;
+      text = '呼 气';
+    } else {
+      scale = 0.86;
+      text = '屏 息';
+    }
+    return { breathScale: scale, breathText: text, cycleProgress: cycleMs === 0 ? 0 : inCycle / cycleMs };
+  }
+
+  function statusText() {
+    if (rt.running) return F.timed(rt.mode) ? modeName(rt.mode) + '中 · ' + rhythmText() : '进行中 · ' + rhythmText();
+    if (F.timed(rt.mode) && rt.elapsedMs > 0 && rt.remainMs <= 0) return '已完成';
+    if (rt.elapsedMs > 0) return '已暂停 · ' + rhythmText();
+    return '准备开始 · ' + rhythmText();
+  }
+
+  /* ---------------- 运行 ---------------- */
+  function syncAll() {
+    if (!view || !view.mounted) return;
+    syncPanels();
+    updateFrameUI();
+  }
+
+  function tick(now) {
+    if (!rt.running) return;
+    if (!rt.lastTickAt) { rt.lastTickAt = now; return; }
+    var delta = now - rt.lastTickAt;
+    rt.lastTickAt = now;
+    if (delta <= 0) return;
+    rt.elapsedMs += delta;
+    var b = computeBreath(rt.elapsedMs);
+    rt.breathScale = b.breathScale;
+    rt.breathText = b.breathText;
+    rt.cycleProgress = b.cycleProgress;
+    if (F.timed(rt.mode)) {
+      rt.remainMs = rt.durationMs - rt.elapsedMs;
+      if (rt.remainMs <= 0) {
+        rt.remainMs = 0;
+        complete();
+      }
+    }
+  }
+
+  function complete() {
+    rt.running = false;
+    rt.lastTickAt = 0;
+    rt.remainMs = 0;
+    rt.breathText = '完 成';
+    rt.breathScale = 1;
+    var s = settings();
+    var minutes = Math.max(1, Math.round(rt.durationMs / 60000));
+    var rec = { ts: Date.now(), mode: rt.mode, minutes: minutes, tag: rt.tag || '专注' };
+    store.update('records', function (list) { return [rec].concat(list || []).slice(0, 10000); });
+    F.audio.stopAmbient();
+    F.wake.release();
+    if (s.soundEnabled) F.audio.chime();
+    F.notify.vibrate([60, 40, 60]);
+    F.notify.show('心流完成', modeName(rt.mode) + ' · ' + minutes + ' 分钟', { tag: 'flowin-done' });
+    F.ui.toast('完成一次' + modeName(rt.mode) + ' · ' + minutes + ' 分钟', { type: 'ok' });
+    if (view && view.mounted) renderHead();
+  }
+
+  function startFlow() {
+    if (rt.running) return;
+    if (F.timed(rt.mode) && rt.elapsedMs > 0 && rt.remainMs <= 0) {
+      rt.elapsedMs = 0; rt.remainMs = rt.durationMs;
+      rt.breathText = '准备'; rt.breathScale = 1; rt.cycleProgress = 0;
+    }
+    rt.running = true;
+    rt.lastTickAt = 0;
+    var s = settings();
+    F.audio.unlock();
+    if (s.soundEnabled && s.soundscape !== 'none') F.audio.setAmbient(s.soundscape, s.soundVolume);
+    F.wake.request();
+    syncAll();
+  }
+  function pauseFlow() {
+    if (!rt.running) return;
+    rt.running = false;
+    rt.lastTickAt = 0;
+    F.audio.stopAmbient();
+    F.wake.release();
+    syncAll();
+  }
+  function toggleFlow() { if (rt.running) pauseFlow(); else startFlow(); }
+
+  function resetFlow() {
+    rt.running = false;
+    rt.lastTickAt = 0;
+    rt.elapsedMs = 0;
+    var def = defaultMinutesFor(rt.mode);
+    if (!isFinite(def) || def < 1 || def > 120) def = 25;
+    rt.durationMs = def * 60000;
+    rt.remainMs = rt.durationMs;
+    rt.breathScale = 1.0;
+    rt.breathText = '准备';
+    rt.cycleProgress = 0;
+    F.audio.stopAmbient();
+    F.wake.release();
+    syncAll();
+  }
+  function setMode(mode) {
+    mode = Number(mode);
+    if (!(mode >= 0 && mode < DATA.modes.length) || mode === rt.mode) return;
+    rt.running = false;
+    rt.mode = mode;
+    if (!F.timed(mode)) rt.rhythmIndex = U.clampInt(settings().rhythm, 0, DATA.rhythms.length - 1);
+    resetFlow();
+  }
+  function applyDuration(nextMinutes) {
+    if (rt.running || !F.timed(rt.mode)) return;
+    nextMinutes = U.clampInt(nextMinutes, 1, 120);
+    rt.durationMs = nextMinutes * 60000;
+    rt.remainMs = rt.durationMs;
+    rt.elapsedMs = 0;
+    rt.breathText = '准备';
+    rt.breathScale = 1;
+    rt.cycleProgress = 0;
+    var key = modeOf(rt.mode).minKey;
+    if (key) {
+      store.update('settings', function (s) { var o = Object.assign({}, s); o[key] = nextMinutes; return o; });
+    }
+    syncAll();
+  }
+  function stepDuration(delta) {
+    if (rt.running || !F.timed(rt.mode)) return;
+    applyDuration(F.adjustMinutes(Math.round(rt.durationMs / 60000), delta));
+  }
+  function selectRhythm(i) {
+    if (F.timed(rt.mode)) return;
+    i = U.clampInt(i, 0, DATA.rhythms.length - 1);
+    rt.rhythmIndex = i;
+    if (!rt.running) {
+      rt.elapsedMs = 0; rt.breathText = '准备'; rt.breathScale = 1; rt.cycleProgress = 0;
+    }
+    store.update('settings', function (s) { var o = Object.assign({}, s); o.rhythm = i; return o; });
+    syncAll();
+  }
+
+  /* ---------------- 页面渲染 ---------------- */
+  function renderModes() {
+    var host = q('focusModes');
+    host.innerHTML = DATA.modes.map(function (m) {
+      return '<button type="button" role="tab" class="mode-chip' + (m.id === rt.mode ? ' active' : '') + '" data-mode="' + m.id + '" aria-selected="' + (m.id === rt.mode) + '">' + U.esc(m.name) + '</button>';
+    }).join('');
+  }
+
+  function syncPanels() {
+    var timed = F.timed(rt.mode);
+    var s = settings();
+    var mins = Math.round(rt.durationMs / 60000);
+    toggle(q('panelDuration'), timed);
+    toggle(q('panelRhythm'), rt.mode === 1 || rt.mode === 3); // 呼吸节奏：深呼吸 / 放松
+    toggle(q('panelMood'), rt.mode === 5);
+    toggle(q('panelTag'), timed);
+
+    q('durVal').textContent = mins + ' 分钟';
+    q('durMinus').disabled = rt.running;
+    q('durPlus').disabled = rt.running;
+    q('durPresets').innerHTML = DATA.quickMinutes.map(function (m) {
+      return '<button type="button" class="chip' + (m === mins ? ' active' : '') + '" data-min="' + m + '"' + (rt.running ? ' disabled' : '') + '>' + m + '</button>';
+    }).join('') + '<span class="side-hint inline">' + U.esc('呼吸 ' + rhythmText(DATA.timedRhythm)) + '</span>';
+
+    q('rhythmSeg').innerHTML = DATA.rhythms.map(function (r, i) {
+      return '<button type="button" class="chip' + (i === rt.rhythmIndex ? ' active' : '') + '" data-rhythm="' + i + '">' + U.esc(r.name) + '</button>';
+    }).join('');
+    q('rhythmInfo').textContent = '当前节奏：' + DATA.rhythms[U.clampInt(rt.rhythmIndex, 0, DATA.rhythms.length - 1)].name + '（' + rhythmText() + '）';
+
+    q('moodSeg').innerHTML = DATA.moods.map(function (m, i) {
+      return '<button type="button" class="chip' + (i === rt.moodIndex ? ' active' : '') + '" data-mood="' + i + '">' + U.esc(m.name) + '</button>';
+    }).join('');
+    q('moodTip').textContent = DATA.moods[U.clampInt(rt.moodIndex, 0, DATA.moods.length - 1)].tip;
+
+    q('tagSeg').innerHTML = DATA.tags.map(function (t) {
+      return '<button type="button" class="chip' + (t === rt.tag ? ' active' : '') + '" data-tag="' + U.esc(t) + '">' + U.esc(t) + '</button>';
+    }).join('');
+
+    q('ambSeg').innerHTML = DATA.soundscapes.map(function (sd) {
+      return '<button type="button" class="chip' + (sd.key === s.soundscape ? ' active' : '') + '" data-amb="' + sd.key + '">' + U.esc(sd.name) + '</button>';
+    }).join('');
+    q('ambVol').value = Math.round((s.soundVolume || 0.5) * 100);
+    renderModes();
+  }
+
+  function toggle(el, show) {
+    if (!el) return;
+    el.classList.toggle('hidden', !show);
+  }
+
+  function updateFrameUI() {
+    if (!view || !view.mounted) return;
+    q('flowTime').textContent = timeText();
+    q('breathText').textContent = rt.breathText;
+    q('orb').style.transform = 'scale(' + rt.breathScale.toFixed(3) + ')';
+    q('flowStatus').textContent = statusText();
+    q('hintText').textContent = hintText();
+    var paused = rt.elapsedMs > 0 && (!F.timed(rt.mode) || rt.remainMs > 0);
+    q('btnFlowToggle').textContent = rt.running ? '暂停' : (paused ? '继续' : '开始');
+    F.ring.update(q('orbRing'), progress(), settings().progressMode);
+  }
+
+  function renderHead() {
+    if (!view || !view.mounted) return;
+    var records = store.get('records') || [];
+    var s = settings();
+    var now = Date.now();
+    var today = F.stats.todayMinutes(records, now);
+    var goal = s.dailyGoal || 60;
+    var st = F.stats.streak(records, now);
+    q('fTodayMin').textContent = String(today);
+    q('fGoal').textContent = String(goal);
+    q('fGoalBar').style.width = Math.min(100, Math.round(today / goal * 100)) + '%';
+    q('fStreak').textContent = '连续 ' + st.current + ' 天';
+    q('fOpenAnalytics').textContent = '已完成 ' + records.length + ' 次 ›';
+  }
+
+  function q(id) { return view.el.querySelector('#' + id); }
+
+  function mount(el, ctx) {
+    el.innerHTML =
+      '<div class="focus-page">' +
+        '<div class="card focus-head">' +
+          '<div class="goal-info">' +
+            '<div class="goal-line"><span class="goal-label">今日专注</span> <b id="fTodayMin">0</b> <span class="goal-of">/ <span id="fGoal">60</span> 分钟</span></div>' +
+            '<div class="goal-bar"><i id="fGoalBar" style="width:0%"></i></div>' +
+          '</div>' +
+          '<div class="head-side">' +
+            '<span class="streak-chip" id="fStreak">连续 0 天</span>' +
+            '<button type="button" class="link-btn" id="fOpenAnalytics">已完成 0 次 ›</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="mode-bar" id="focusModes" role="tablist" aria-label="心流模式"></div>' +
+        '<div class="focus-grid">' +
+          '<section class="card focus-stage">' +
+            '<div class="orb-wrap">' +
+              '<svg id="orbRing" class="orb-ring" viewBox="0 0 240 240" aria-hidden="true"></svg>' +
+              '<div id="orb" class="orb"><span id="breathText">准备</span></div>' +
+            '</div>' +
+            '<div id="flowTime" class="flow-time">25:00</div>' +
+            '<div id="flowStatus" class="flow-status">准备开始</div>' +
+            '<div id="hintText" class="flow-hint"></div>' +
+            '<div class="flow-actions">' +
+              '<button type="button" id="btnFlowToggle" class="btn primary lg">开始</button>' +
+              '<button type="button" id="btnFlowReset" class="btn ghost lg">重置</button>' +
+            '</div>' +
+          '</section>' +
+          '<aside class="focus-side">' +
+            '<section class="card side-card" id="panelDuration">' +
+              '<h3 class="side-title">时长</h3>' +
+              '<div class="stepper-row">' +
+                '<button type="button" class="stepper-btn" id="durMinus" aria-label="减少时长">−</button>' +
+                '<span class="stepper-val" id="durVal">25 分钟</span>' +
+                '<button type="button" class="stepper-btn" id="durPlus" aria-label="增加时长">+</button>' +
+              '</div>' +
+              '<div class="chip-row" id="durPresets"></div>' +
+            '</section>' +
+            '<section class="card side-card" id="panelRhythm">' +
+              '<h3 class="side-title">呼吸节奏</h3>' +
+              '<div class="chip-row" id="rhythmSeg"></div>' +
+              '<p class="side-hint" id="rhythmInfo"></p>' +
+            '</section>' +
+            '<section class="card side-card hidden" id="panelMood">' +
+              '<h3 class="side-title">此刻的情绪</h3>' +
+              '<div class="chip-row" id="moodSeg"></div>' +
+              '<p class="side-hint" id="moodTip"></p>' +
+            '</section>' +
+            '<section class="card side-card" id="panelTag">' +
+              '<h3 class="side-title">专注标签</h3>' +
+              '<div class="chip-row" id="tagSeg"></div>' +
+            '</section>' +
+            '<section class="card side-card" id="panelAmbient">' +
+              '<h3 class="side-title">环境音</h3>' +
+              '<div class="chip-row" id="ambSeg"></div>' +
+              '<label class="vol-row"><span>音量</span><input type="range" id="ambVol" min="0" max="100" step="5" value="50" aria-label="环境音音量"></label>' +
+            '</section>' +
+          '</aside>' +
+        '</div>' +
+      '</div>';
+
+    view = { el: el, mounted: true, raf: 0, unsubs: [] };
+
+    // 离开期间仍在运行：把空白时间交给下一次 tick 补算
+    if (rt.running && rt.leftAt) { rt.lastTickAt = rt.leftAt; rt.leftAt = 0; }
+
+    F.ring.build(q('orbRing'));
+
+    q('focusModes').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-mode]') : null;
+      if (b) setMode(Number(b.getAttribute('data-mode')));
+    });
+    q('btnFlowToggle').addEventListener('click', toggleFlow);
+    q('btnFlowReset').addEventListener('click', resetFlow);
+    q('fOpenAnalytics').addEventListener('click', function () { F.router.navigate('analytics'); });
+    q('durMinus').addEventListener('click', function () { stepDuration(-1); });
+    q('durPlus').addEventListener('click', function () { stepDuration(1); });
+    q('durPresets').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-min]') : null;
+      if (b && !rt.running) applyDuration(Number(b.getAttribute('data-min')));
+    });
+    q('rhythmSeg').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-rhythm]') : null;
+      if (b) selectRhythm(Number(b.getAttribute('data-rhythm')));
+    });
+    q('moodSeg').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-mood]') : null;
+      if (!b) return;
+      rt.moodIndex = Number(b.getAttribute('data-mood'));
+      syncPanels(); updateFrameUI();
+    });
+    q('tagSeg').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-tag]') : null;
+      if (!b) return;
+      rt.tag = b.getAttribute('data-tag');
+      syncPanels();
+    });
+    q('ambSeg').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-amb]') : null;
+      if (!b) return;
+      var key = b.getAttribute('data-amb');
+      store.update('settings', function (s) { var o = Object.assign({}, s); o.soundscape = key; return o; });
+      if (rt.running) {
+        if (key === 'none') F.audio.stopAmbient();
+        else F.audio.setAmbient(key, settings().soundVolume);
+      }
+      syncPanels();
+    });
+    q('ambVol').addEventListener('input', function (e) {
+      var v = U.clamp(Number(e.target.value) / 100, 0, 1);
+      store.update('settings', function (s) { var o = Object.assign({}, s); o.soundVolume = v; return o; });
+      if (rt.running && F.audio.currentAmbient() !== 'none') F.audio.setAmbient(F.audio.currentAmbient(), v);
+    });
+
+    view.unsubs.push(store.subscribe('settings', function (s) {
+      if (!view || !view.mounted) return;
+      if (!rt.running && rt.elapsedMs === 0 && F.timed(rt.mode)) {
+        var def = defaultMinutesFor(rt.mode) * 60000;
+        if (def > 0 && def !== rt.durationMs) { rt.durationMs = def; rt.remainMs = def; }
+      }
+      if (!rt.running && rt.elapsedMs === 0 && !F.timed(rt.mode)) {
+        rt.rhythmIndex = U.clampInt(s.rhythm, 0, DATA.rhythms.length - 1);
+      }
+      renderHead();
+      syncPanels();
+      updateFrameUI();
+    }));
+    view.unsubs.push(store.subscribe('records', function () { renderHead(); }));
+    var unKey = F.keys.page('Space', function () { toggleFlow(); return true; });
+
+    renderHead();
+    syncPanels();
+    updateFrameUI();
+
+    function frame() {
+      if (!view || !view.mounted) return;
+      if (rt.running) tick(Date.now());
+      updateFrameUI();
+      view.raf = raf(frame);
+    }
+    view.raf = raf(frame);
+
+    return function cleanup() {
+      if (!view) return;
+      view.mounted = false;
+      try { caf(view.raf); } catch (e) {}
+      view.unsubs.forEach(function (fn) { try { fn(); } catch (e) {} });
+      try { unKey(); } catch (e) {}
+      if (rt.running) rt.leftAt = Date.now();
+      view = null;
+    };
+  }
+
+  F.pages = F.pages || {};
+  F.pages.focus = {
+    mount: mount,
+    _rt: rt,
+    _tick: tick,
+    _computeBreath: computeBreath,
+    _defaultMinutes: defaultMinutesFor,
+    _rhythmParams: flowRhythmParams,
+    _setMode: setMode,
+    _toggle: toggleFlow,
+    _reset: resetFlow,
+    _start: startFlow,
+    _pause: pauseFlow,
+    _stepDuration: stepDuration,
+    _applyDuration: applyDuration,
+    _selectRhythm: selectRhythm
+  };
+})(window);

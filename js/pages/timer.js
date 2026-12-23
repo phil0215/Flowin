@@ -1,0 +1,224 @@
+/* 随心流 Flowin · 计时器（多计时器并行，最多 5 个 / 时分秒输入 + 快捷分钟 / 暂停·继续·取消 / 进度条 / 结束响铃浮层 / 持久化）
+ * 运行态保存在 store.timers：running 时用 endAt 时间戳计算剩余，刷新页面后仍能继续倒计时。
+ */
+(function (global) {
+  'use strict';
+  var F = (global.FLOWIN = global.FLOWIN || {});
+  var DATA = F.DATA, U = F.util, store = F.store;
+
+  var ringing = null;      // { id, totalSec }
+  var pending = [];        // 同时到点的其他计时器
+  var tickTimer = 0;
+  var view = null;
+  var nowFn = function () { return Date.now(); };
+
+  function list() { return store.get('timers') || []; }
+  function findTimer(id) {
+    var arr = list();
+    for (var i = 0; i < arr.length; i++) if (arr[i].id === id) return arr[i];
+    return null;
+  }
+  function remainOf(t, now) {
+    return t.running ? Math.max(0, t.endAt - now) : Math.max(0, t.remainMs);
+  }
+
+  /* ---------------- 响铃 ---------------- */
+  function startRinging(t) {
+    ringing = { id: t.id, totalSec: t.totalSec };
+    var s = store.get('settings');
+    if (s.timerRingtone !== DATA.ringtoneSilent) F.audio.startAlarmLoop();
+    F.notify.vibrate([200, 100, 200]);
+    F.notify.show('计时结束', U.fmt.durationText(t.totalSec), { tag: 'flowin-timer' });
+    F.ui.toast('计时结束', { type: 'ok', duration: 3000 });
+    renderRingOverlay();
+  }
+  function renderRingOverlay() {
+    if (!ringing) { F.ui.overlayClose('timerRingOverlay'); return; }
+    var html = '<div class="ring-screen" role="alertdialog" aria-label="计时结束">' +
+      '<div class="ring-clock">计时结束</div>' +
+      '<div class="ring-label">' + U.esc(U.fmt.durationText(ringing.totalSec)) + '</div>' +
+      '<div class="ring-actions"><button type="button" class="btn primary lg" id="timerRingStop">停止</button></div>' +
+      '</div>';
+    F.ui.overlay('timerRingOverlay', html, function (el) {
+      var b = el.querySelector('#timerRingStop');
+      if (b) b.addEventListener('click', stopRinging);
+    });
+  }
+  function stopRinging() {
+    F.audio.stopAlarmLoop();
+    F.ui.overlayClose('timerRingOverlay');
+    ringing = null;
+    if (pending.length) startRinging(pending.shift());
+  }
+
+  /* ---------------- 计时推进 ---------------- */
+  function tick() {
+    var now = nowFn();
+    var arr = list(), keep = [], finished = [], changed = false;
+    for (var i = 0; i < arr.length; i++) {
+      var t = arr[i];
+      if (t.running && t.endAt <= now) { finished.push(t); changed = true; }
+      else keep.push(t);
+    }
+    if (changed) store.set('timers', keep);
+    for (var j = 0; j < finished.length; j++) {
+      if (ringing) pending.push(finished[j]);
+      else startRinging(finished[j]);
+    }
+    if (view && view.mounted) updateCountdowns(now);
+  }
+  function init() {
+    if (tickTimer) return;
+    tickTimer = setInterval(tick, 250);
+  }
+
+  /* ---------------- 页面 ---------------- */
+  function q(id) { return view.el.querySelector('#' + id); }
+
+  function renderList() {
+    if (!view || !view.mounted) return;
+    var arr = list();
+    var host = q('timerList');
+    if (!host) return;
+    var count = q('timerCount');
+    if (count) count.textContent = arr.length ? '共 ' + arr.length + ' 个' : '';
+    if (!arr.length) {
+      host.innerHTML = '<div class="card empty-state small"><p class="empty-hint">没有正在计时的计时器</p></div>';
+      return;
+    }
+    host.innerHTML = arr.map(function (t) {
+      return '<div class="card timer-item" data-id="' + t.id + '" data-total="' + t.totalSec + '">' +
+        '<div class="timer-main">' +
+          '<div class="timer-time" data-remain="' + t.id + '">' + U.fmt.countdown(remainOf(t, nowFn())) + '</div>' +
+          '<div class="timer-total">共 ' + U.esc(U.fmt.durationText(t.totalSec)) + '</div>' +
+        '</div>' +
+        '<div class="timer-bar"><i class="timer-fill" style="width:0%"></i></div>' +
+        '<div class="timer-actions">' +
+          '<button type="button" class="btn ghost sm" data-act="pause" data-id="' + t.id + '">' + (t.running ? '暂停' : '继续') + '</button>' +
+          '<button type="button" class="btn ghost sm" data-act="cancel" data-id="' + t.id + '">取消</button>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+    updateCountdowns(nowFn());
+  }
+
+  function updateCountdowns(now) {
+    if (!view || !view.mounted) return;
+    U.$$('.timer-item', view.el).forEach(function (item) {
+      var id = Number(item.getAttribute('data-id'));
+      var t = findTimer(id);
+      if (!t) return;
+      var remain = remainOf(t, now);
+      var timeEl = item.querySelector('.timer-time');
+      if (timeEl) timeEl.textContent = U.fmt.countdown(remain);
+      var fill = item.querySelector('.timer-fill');
+      if (fill) {
+        var ratio = t.totalSec > 0 ? remain / (t.totalSec * 1000) : 0;
+        fill.style.width = U.clamp(1 - ratio, 0, 1) * 100 + '%';
+      }
+      var btn = item.querySelector('[data-act="pause"]');
+      if (btn) btn.textContent = t.running ? '暂停' : '继续';
+    });
+  }
+
+  function readPicker() {
+    var h = U.clampInt(q('tmHour').value, 0, 23);
+    var m = U.clampInt(q('tmMin').value, 0, 59);
+    var s = U.clampInt(q('tmSec').value, 0, 59);
+    return { h: h, m: m, s: s, total: h * 3600 + m * 60 + s };
+  }
+
+  function startFromPicker() {
+    var p = readPicker();
+    if (p.total <= 0) { F.ui.toast('请设置计时时长', { type: 'warn' }); return null; }
+    var arr = list().slice();
+    if (arr.length >= DATA.timerMax) { F.ui.toast('最多同时运行 ' + DATA.timerMax + ' 个计时器', { type: 'warn' }); return null; }
+    var maxId = 0; arr.forEach(function (t) { if (t.id > maxId) maxId = t.id; });
+    var now = nowFn();
+    var timer = { id: maxId + 1, totalSec: p.total, remainMs: p.total * 1000, endAt: now + p.total * 1000, running: true };
+    arr.push(timer);
+    store.set('timers', arr);
+    F.audio.unlock();
+    return timer;
+  }
+
+  function toggleTimer(id) {
+    var arr = list().slice(), now = nowFn();
+    for (var i = 0; i < arr.length; i++) {
+      var t = arr[i];
+      if (t.id !== id) continue;
+      if (t.running) {
+        var remain = Math.max(0, t.endAt - now);
+        arr[i] = Object.assign({}, t, { running: false, remainMs: remain, endAt: 0 });
+      } else {
+        arr[i] = Object.assign({}, t, { running: true, endAt: now + Math.max(0, t.remainMs) });
+      }
+      break;
+    }
+    store.set('timers', arr);
+  }
+
+  function cancelTimer(id) {
+    var arr = list().filter(function (t) { return t.id !== id; });
+    pending = pending.filter(function (t) { return t.id !== id; });
+    store.set('timers', arr);
+    if (ringing && ringing.id === id) stopRinging();
+  }
+
+  function onListClick(e) {
+    var b = e.target.closest ? e.target.closest('[data-act]') : null;
+    if (!b) return;
+    var id = Number(b.getAttribute('data-id'));
+    var act = b.getAttribute('data-act');
+    if (act === 'pause') toggleTimer(id);
+    else if (act === 'cancel') cancelTimer(id);
+  }
+
+  function mount(el, ctx) {
+    el.innerHTML =
+      '<section class="card timer-picker" id="timerPicker">' +
+        '<h2 class="section-title">计时器</h2>' +
+        '<div class="timer-inputs">' +
+          '<label class="timer-input"><input id="tmHour" class="input num" type="number" min="0" max="23" value="0" inputmode="numeric" aria-label="小时"><span>时</span></label>' +
+          '<label class="timer-input"><input id="tmMin" class="input num" type="number" min="0" max="59" value="2" inputmode="numeric" aria-label="分钟"><span>分</span></label>' +
+          '<label class="timer-input"><input id="tmSec" class="input num" type="number" min="0" max="59" value="0" inputmode="numeric" aria-label="秒"><span>秒</span></label>' +
+        '</div>' +
+        '<div class="chip-row" id="tmQuick">' + DATA.timerQuickMinutes.map(function (m) {
+          return '<button type="button" class="chip" data-qmin="' + m + '">' + m + ' 分钟</button>';
+        }).join('') + '</div>' +
+        '<button type="button" id="btnTimerStart" class="btn primary lg block">开始计时</button>' +
+      '</section>' +
+      '<div class="section-bar"><h2 class="section-title">正在计时</h2><span id="timerCount" class="section-meta"></span></div>' +
+      '<div id="timerList" class="timer-list"></div>';
+
+    view = { el: el, mounted: true, unsubs: [] };
+    q('btnTimerStart').addEventListener('click', startFromPicker);
+    q('tmQuick').addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-qmin]') : null;
+      if (!b) return;
+      q('tmHour').value = '0';
+      q('tmMin').value = b.getAttribute('data-qmin');
+      q('tmSec').value = '0';
+    });
+    q('timerList').addEventListener('click', onListClick);
+    view.unsubs.push(store.subscribe('timers', function () { renderList(); }));
+    renderList();
+    return function cleanup() {
+      if (!view) return;
+      view.mounted = false;
+      view.unsubs.forEach(function (fn) { try { fn(); } catch (e) {} });
+      view = null;
+    };
+  }
+
+  F.pages = F.pages || {};
+  F.pages.timer = {
+    mount: mount, init: init, tick: tick,
+    _test: {
+      startFromPicker: startFromPicker, toggleTimer: toggleTimer, cancelTimer: cancelTimer,
+      stopRinging: stopRinging, ringing: function () { return ringing; },
+      pending: function () { return pending.slice(); },
+      reset: function () { ringing = null; pending = []; }
+    }
+  };
+})(window);

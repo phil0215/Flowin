@@ -1,276 +1,131 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light" data-font="std">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#F5F6F8">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="随心流">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<title>随心流 · Flowin</title>
-<meta name="description" content="随心流 Flowin 网页版：专注、深呼吸、休息、放松、睡眠、情绪六种心流模式，以及闹钟、世界时钟、秒表、计时器与叶片时钟。">
-<link rel="manifest" href="manifest.json">
-<link rel="icon" href="assets/logo.png">
-<link rel="apple-touch-icon" href="assets/logo.png">
-<link rel="stylesheet" href="css/style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>随心流 Flowin</title>
+  <meta name="description" content="随心流 Flowin —— 专注、呼吸、休息、放松、睡眠、情绪六种心流模式，以及闹钟、世界时钟、秒表、多计时器、叶片时钟与专注分析。">
+  <meta name="theme-color" content="#FFFFFF">
+  <meta name="color-scheme" content="light dark">
+  <meta name="application-name" content="随心流 Flowin">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="随心流">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="assets/logo.png">
+  <link rel="apple-touch-icon" href="assets/logo.png">
+  <!-- 首屏主题预应用：在 CSS 加载前根据存储里的颜色模式 / 跟随系统设置 html[data-theme]，避免深浅色闪烁 -->
+  <script>
+    (function () {
+      try {
+        var mode = 1, font = 0, raw = localStorage.getItem('flowin.v2.settings');
+        if (raw) {
+          var s = JSON.parse(raw);
+          if (s && (Number(s.colorMode) === 0 || Number(s.colorMode) === 2)) mode = Number(s.colorMode);
+          if (s && Number(s.fontScale) === 1) font = 1;
+        }
+        var dark = mode === 2 || (mode === 0 && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        var html = document.documentElement;
+        html.setAttribute('data-theme', dark ? 'dark' : 'light');
+        html.setAttribute('data-font', font ? 'lg' : 'std');
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', dark ? '#1D2129' : '#FFFFFF');
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="css/tokens.css?v=2.0.0">
+  <link rel="stylesheet" href="css/base.css?v=2.0.0">
+  <link rel="stylesheet" href="css/layout.css?v=2.0.0">
+  <link rel="stylesheet" href="css/components.css?v=2.0.0">
+  <link rel="stylesheet" href="css/pages.css?v=2.0.0">
 </head>
 <body>
-<div id="app">
-  <header class="topbar">
-    <div class="topbar-inner">
-      <div class="brand">
-        <img class="brand-logo" src="assets/logo.png" alt="随心流">
+  <a class="skip-link" href="#app">跳到主要内容</a>
+
+  <!-- 首屏骨架屏：app.js 启动完成后移除 -->
+  <div id="bootSkeleton" class="boot-skeleton" aria-hidden="true">
+    <div class="boot-brand">
+      <img src="assets/logo.png" alt="" width="44" height="44">
+      <div class="boot-name">随心流 <span>Flowin</span></div>
+    </div>
+    <div class="boot-lines">
+      <i></i><i></i><i></i>
+    </div>
+  </div>
+
+  <div id="appShell" class="app-shell" hidden>
+    <header class="topbar">
+      <a class="brand" href="#/focus" aria-label="随心流 Flowin">
+        <img class="brand-logo" src="assets/logo.png" alt="" width="26" height="26">
         <span class="brand-name">随心流</span>
-      </div>
-      <nav class="tabs" aria-label="主导航">
-        <button class="tab active" data-section="flow">心流</button>
-        <button class="tab" data-section="clock">时钟</button>
-        <button class="tab" data-section="leaf">叶片时钟</button>
+        <span class="brand-en">Flowin</span>
+      </a>
+      <nav class="top-nav" aria-label="主导航">
+        <a class="nav-link" href="#/focus" data-nav="focus">心流</a>
+        <a class="nav-link" href="#/clock/alarm" data-nav="clock">时钟</a>
+        <a class="nav-link" href="#/flip" data-nav="flip">叶片时钟</a>
+        <a class="nav-link" href="#/analytics" data-nav="analytics">分析</a>
+        <a class="nav-link" href="#/settings" data-nav="settings">设置</a>
       </nav>
-      <button class="icon-btn gear-btn" id="gearBtn" type="button" aria-label="设置" title="设置">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
-      </button>
-    </div>
-  </header>
+      <div class="top-actions">
+        <button type="button" class="icon-btn" id="btnPalette" aria-label="快速跳转" title="快速跳转（Ctrl / ⌘ + K）">⌘</button>
+        <button type="button" class="icon-btn" id="btnTheme" aria-label="切换深浅色" title="切换深浅色">☾</button>
+      </div>
+    </header>
 
-  <main>
-    <!-- ==================== 心流 ==================== -->
-    <section class="section active" id="section-flow" aria-label="心流">
-      <div class="mode-chips" id="modeChips"></div>
-      <div class="flow-head">
-        <h1 id="flowModeName">专注</h1>
-        <p id="flowHint">沉浸当下，一次只做一件事</p>
-      </div>
-      <div class="orb-area">
-        <div class="orb-ring"><svg viewBox="0 0 200 200" id="orbRingSvg" aria-hidden="true"></svg></div>
-        <button class="orb" id="orbBtn" type="button" aria-label="开始或暂停">
-          <img class="orb-logo" id="orbLogo" src="assets/logo.png" alt="">
-          <div class="orb-breath" id="orbBreath">准备</div>
-          <div class="orb-time" id="orbTime">25:00</div>
-        </button>
-      </div>
-      <div class="flow-panel" id="flowPanel"></div>
-      <div class="flow-actions">
-        <button class="btn-primary" id="flowToggle"><span id="flowToggleIcon"></span><span id="flowToggleText">开始</span></button>
-        <button class="btn-ghost" id="flowReset">重置</button>
-      </div>
-      <div class="flow-foot">
-        <div class="foot-text" id="flowRhythm">吸 4 · 屏 2 · 呼 6</div>
-        <button class="link-btn" id="flowCount">已完成 0 次 ›</button>
-      </div>
-    </section>
+    <main id="app" class="app-main" tabindex="-1"></main>
 
-    <!-- ==================== 时钟 ==================== -->
-    <section class="section" id="section-clock" aria-label="时钟">
-      <nav class="subtabs" id="clockTabs" aria-label="时钟功能">
-        <button class="subtab active" data-clock="alarm">闹钟</button>
-        <button class="subtab" data-clock="world">世界时钟</button>
-        <button class="subtab" data-clock="stopwatch">秒表</button>
-        <button class="subtab" data-clock="timer">计时器</button>
-      </nav>
-
-      <!-- 闹钟 -->
-      <div class="clock-pane active" id="pane-alarm">
-        <div class="alarm-hero">
-          <div class="dial" id="alarmDial"></div>
-          <div class="alarm-now-time" id="alarmNowTime">00:00:00</div>
-          <div class="alarm-now-sub" id="alarmNowSub"></div>
-        </div>
-        <div id="alarmList"></div>
-        <button class="pill-add" id="alarmAddBtn">＋ 添加闹钟</button>
-        <button class="notify-btn hidden" id="notifyBtn">开启浏览器通知，页面在后台标签时也能收到提醒</button>
-      </div>
-
-      <!-- 世界时钟 -->
-      <div class="clock-pane" id="pane-world">
-        <div class="world-main" id="worldMain"></div>
-        <div id="cityList"></div>
-        <button class="pill-add" id="cityAddBtn">＋ 添加城市</button>
-      </div>
-
-      <!-- 秒表 -->
-      <div class="clock-pane" id="pane-stopwatch">
-        <div class="dial dial-lg" id="swDial"></div>
-        <div class="big-time" id="swTime">00:00.00</div>
-        <div class="ctrl-row">
-          <button class="ctrl-small" id="swReset">重置</button>
-          <button class="ctrl-main" id="swToggle">开始</button>
-          <button class="ctrl-small" id="swLap" disabled>计次</button>
-        </div>
-        <ul class="lap-list" id="swLaps"></ul>
-      </div>
-
-      <!-- 计时器 -->
-      <div class="clock-pane" id="pane-timer">
-        <div class="dial dial-lg" id="tmDial"></div>
-        <div class="big-time" id="tmTime">00:02:00</div>
-        <div class="tm-state" id="tmState"></div>
-        <div class="ctrl-row">
-          <button class="ctrl-small" id="tmRing" aria-label="铃声" title="铃声">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5S10.5 3.17 10.5 4v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
-          </button>
-          <button class="ctrl-main" id="tmToggle">开始</button>
-          <button class="ctrl-small" id="tmReset">重置</button>
-        </div>
-        <div class="tm-setup" id="tmSetup">
-          <div class="spinner-row">
-            <label class="spin-box"><input class="spin-input" id="tmHourInput" type="number" min="0" max="23" value="0" inputmode="numeric"><span class="spin-label">时</span></label>
-            <label class="spin-box"><input class="spin-input" id="tmMinInput" type="number" min="0" max="59" value="2" inputmode="numeric"><span class="spin-label">分</span></label>
-            <label class="spin-box"><input class="spin-input" id="tmSecInput" type="number" min="0" max="59" value="0" inputmode="numeric"><span class="spin-label">秒</span></label>
-          </div>
-          <div class="quick-grid" id="tmQuick"></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================== 叶片时钟 ==================== -->
-    <section class="section" id="section-leaf" aria-label="叶片时钟">
-      <div class="leaf-wrap">
-        <div class="leaf-week" id="leafWeek">星期三</div>
-        <div class="flip-row time" id="leafTimeRow"></div>
-        <div class="flip-row date" id="leafDateRow"></div>
-        <div class="leaf-date-line" id="leafDateLine"></div>
-      </div>
-    </section>
-  </main>
-</div>
-
-<!-- ==================== 设置面板 ==================== -->
-<div class="overlay hidden" id="settingsOverlay">
-  <div class="sheet" id="settingsSheet" role="dialog" aria-modal="true" aria-label="设置">
-    <div class="sheet-head">
-      <span class="sheet-title">设置</span>
-      <button class="icon-btn" data-close="settingsOverlay" aria-label="关闭">×</button>
-    </div>
-    <div id="settingsBody"></div>
+    <nav class="bottom-nav" aria-label="底部导航">
+      <a class="bottom-link" href="#/focus" data-nav="focus"><span class="bottom-ico" aria-hidden="true">◎</span><span>心流</span></a>
+      <a class="bottom-link" href="#/clock/alarm" data-nav="clock"><span class="bottom-ico" aria-hidden="true">◷</span><span>时钟</span></a>
+      <a class="bottom-link" href="#/flip" data-nav="flip"><span class="bottom-ico" aria-hidden="true">▦</span><span>叶片</span></a>
+      <a class="bottom-link" href="#/analytics" data-nav="analytics"><span class="bottom-ico" aria-hidden="true">▤</span><span>分析</span></a>
+      <a class="bottom-link" href="#/settings" data-nav="settings"><span class="bottom-ico" aria-hidden="true">⚙</span><span>设置</span></a>
+    </nav>
   </div>
-</div>
 
-<!-- ==================== 专注分析页 ==================== -->
-<div class="overlay page hidden" id="analyticsOverlay">
-  <div class="page-panel" role="dialog" aria-modal="true" aria-label="专注分析">
-    <div class="page-head">
-      <button class="icon-btn" data-close="analyticsOverlay" aria-label="返回">
-        <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg>
-      </button>
-      <span class="page-title">专注分析</span>
-    </div>
-    <div id="analyticsBody"></div>
-  </div>
-</div>
+  <div id="toasts" class="toast-host" aria-live="polite" aria-atomic="false"></div>
+  <div id="modalRoot"></div>
+  <div id="overlays"></div>
 
-<!-- ==================== 确认框 ==================== -->
-<div class="overlay center hidden" id="confirmOverlay">
-  <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="confirmMsg">
-    <div class="confirm-msg" id="confirmMsg"></div>
-    <div class="confirm-actions">
-      <button class="btn-ghost" id="confirmCancel">取消</button>
-      <button class="btn-danger-solid" id="confirmOk">确认</button>
-    </div>
-  </div>
-</div>
+  <noscript>
+    <div class="noscript-tip">随心流 Flowin 需要启用 JavaScript 才能运行，请在浏览器设置中开启后刷新页面。</div>
+  </noscript>
 
-<!-- ==================== 添加城市 ==================== -->
-<div class="overlay hidden" id="cityOverlay">
-  <div class="sheet city-sheet" role="dialog" aria-modal="true" aria-label="添加城市">
-    <div class="sheet-head">
-      <span class="sheet-title">添加城市</span>
-      <button class="icon-btn" data-close="cityOverlay" aria-label="关闭">×</button>
-    </div>
-    <input class="city-search" id="citySearch" type="search" placeholder="搜索城市" autocomplete="off">
-    <div class="city-results" id="cityResults"></div>
-  </div>
-</div>
-
-<!-- ==================== 闹钟编辑 ==================== -->
-<div class="overlay center hidden" id="alarmEditorOverlay">
-  <div class="modal" id="alarmEditor" role="dialog" aria-modal="true" aria-labelledby="aeTitle">
-    <div class="ae-head">
-      <button class="text-btn" id="aeCancel">取消</button>
-      <span class="sheet-title" id="aeTitle">添加闹钟</span>
-      <button class="text-btn primary" id="aeSave">保存</button>
-    </div>
-    <div class="ae-time"><input type="time" id="aeTime" value="07:00" step="60" aria-label="时间"></div>
-    <div class="ae-row">
-      <label for="aeRepeat">重复</label>
-      <select id="aeRepeat">
-        <option value="0">单次</option>
-        <option value="1">每天</option>
-        <option value="2">法定工作日</option>
-        <option value="3">周末</option>
-        <option value="4">自定义</option>
-      </select>
-    </div>
-    <div class="ae-row col hidden" id="aeDaysRow">
-      <div class="day-chips" id="aeDays"></div>
-    </div>
-    <div class="ae-row hidden" id="aeDateRow">
-      <label for="aeDate">日期</label>
-      <input type="date" id="aeDate">
-    </div>
-    <div class="ae-row">
-      <label for="aeLabel">标签</label>
-      <input type="text" id="aeLabel" maxlength="20" placeholder="闹钟">
-    </div>
-    <div class="ae-row">
-      <label for="aeRingtone">铃声</label>
-      <select id="aeRingtone">
-        <option value="系统铃声">系统铃声</option>
-        <option value="无铃声">无铃声</option>
-      </select>
-    </div>
-    <div class="ae-row">
-      <label for="aeSnoozeMin">稍后提醒间隔</label>
-      <select id="aeSnoozeMin">
-        <option value="5">5 分钟</option>
-        <option value="10">10 分钟</option>
-        <option value="15">15 分钟</option>
-        <option value="20">20 分钟</option>
-        <option value="30">30 分钟</option>
-      </select>
-    </div>
-    <div class="ae-row">
-      <label for="aeSnoozeTimes">稍后提醒次数</label>
-      <select id="aeSnoozeTimes">
-        <option value="0">不提醒</option>
-        <option value="1">1 次</option>
-        <option value="2">2 次</option>
-        <option value="3">3 次</option>
-        <option value="5">5 次</option>
-        <option value="8">8 次</option>
-        <option value="10">10 次</option>
-      </select>
-    </div>
-    <button class="btn-danger hidden" id="aeDelete">删除闹钟</button>
-  </div>
-</div>
-
-<!-- ==================== 闹钟响铃 ==================== -->
-<div class="overlay center hidden" id="ringOverlay">
-  <div class="modal ring-card" role="alertdialog" aria-modal="true" aria-label="闹钟响铃">
-    <div class="ring-time" id="ringTime">07:00</div>
-    <div class="ring-label" id="ringLabel">闹钟</div>
-    <div class="ring-actions">
-      <button class="btn-primary" id="ringSnooze">稍后提醒</button>
-      <button class="btn-ghost" id="ringStop">停止</button>
-    </div>
-  </div>
-</div>
-
-<div class="overlay center hidden" id="timerDoneOverlay">
-  <div class="modal ring-card" role="alertdialog" aria-modal="true" aria-label="计时结束">
-    <div class="ring-time" id="timerDoneTime">00:00:00</div>
-    <div class="ring-label" id="timerDoneLabel">计时结束</div>
-    <div class="ring-actions">
-      <button class="btn-primary" id="timerDoneStop">停止</button>
-    </div>
-  </div>
-</div>
-
-<div id="toast" role="status" aria-live="polite"></div>
-
-<script src="js/data.js"></script>
-<script src="js/app.js"></script>
+  <!-- 数据层 -->
+  <script src="js/data/cities.js?v=2.0.0"></script>
+  <script src="js/data/config.js?v=2.0.0"></script>
+  <!-- 核心层 -->
+  <script src="js/core/util.js?v=2.0.0"></script>
+  <script src="js/core/bus.js?v=2.0.0"></script>
+  <script src="js/core/errors.js?v=2.0.0"></script>
+  <script src="js/core/storage.js?v=2.0.0"></script>
+  <script src="js/core/store.js?v=2.0.0"></script>
+  <script src="js/core/theme.js?v=2.0.0"></script>
+  <script src="js/core/audio.js?v=2.0.0"></script>
+  <script src="js/core/notify.js?v=2.0.0"></script>
+  <script src="js/core/wake.js?v=2.0.0"></script>
+  <script src="js/core/stats.js?v=2.0.0"></script>
+  <script src="js/core/backup.js?v=2.0.0"></script>
+  <script src="js/core/router.js?v=2.0.0"></script>
+  <script src="js/core/keys.js?v=2.0.0"></script>
+  <!-- 组件层 -->
+  <script src="js/components/ui.js?v=2.0.0"></script>
+  <script src="js/components/ring.js?v=2.0.0"></script>
+  <script src="js/components/analog.js?v=2.0.0"></script>
+  <script src="js/components/flip.js?v=2.0.0"></script>
+  <script src="js/components/charts.js?v=2.0.0"></script>
+  <!-- 页面层 -->
+  <script src="js/pages/focus.js?v=2.0.0"></script>
+  <script src="js/pages/stopwatch.js?v=2.0.0"></script>
+  <script src="js/pages/alarm.js?v=2.0.0"></script>
+  <script src="js/pages/world.js?v=2.0.0"></script>
+  <script src="js/pages/timer.js?v=2.0.0"></script>
+  <script src="js/pages/clock.js?v=2.0.0"></script>
+  <script src="js/pages/flip.js?v=2.0.0"></script>
+  <script src="js/pages/analytics.js?v=2.0.0"></script>
+  <script src="js/pages/settings.js?v=2.0.0"></script>
+  <!-- 启动 -->
+  <script src="js/app.js?v=2.0.0"></script>
 </body>
 </html>

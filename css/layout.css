@@ -1,0 +1,121 @@
+/* 随心流 Flowin · 布局层（应用外壳 / 顶栏 / 主导航 / 内容区 / 移动端底部导航 / 响应式断点） */
+
+.app-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------------- 顶栏 ---------------- */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  height: var(--topbar-h);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 0 max(16px, calc((100% - var(--page-max)) / 2 + 4px));
+  background: var(--card-bg);
+  border-bottom: 1px solid var(--divider);
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  border-radius: var(--r-sm);
+}
+.brand-logo { width: 26px; height: 26px; border-radius: 8px; object-fit: cover; }
+.brand-name { font-size: 1rem; font-weight: 700; letter-spacing: 0.02em; }
+.brand-en { font-size: 0.75rem; color: var(--text-secondary); font-weight: 500; margin-top: 2px; }
+
+.top-nav {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+}
+.nav-link {
+  padding: 7px 14px;
+  border-radius: var(--r-pill);
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+.nav-link:hover { background: var(--surface-2); color: var(--text-primary); }
+.nav-link.active { background: var(--primary-light); color: var(--primary); font-weight: 600; }
+
+.top-actions { display: flex; align-items: center; gap: 4px; flex: 0 0 auto; }
+
+/* ---------------- 内容区 ---------------- */
+.app-main {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 20px var(--page-pad) 44px;
+  outline: none;
+}
+
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.page-title { font-size: 1.375rem; font-weight: 700; line-height: 1.3; }
+
+/* ---------------- 底部导航（仅移动端） ---------------- */
+.bottom-nav { display: none; }
+.bottom-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  color: var(--text-secondary);
+  border-radius: var(--r-sm);
+}
+.bottom-ico { font-size: 1.2rem; line-height: 1.1; }
+.bottom-link.active { color: var(--primary); font-weight: 600; }
+
+/* ---------------- 响应式 ---------------- */
+@media (max-width: 860px) {
+  .topbar { padding: 0 12px; gap: 8px; }
+  .top-nav { display: none; }
+  .brand-en { display: none; }
+  .top-actions { margin-left: auto; }
+
+  .app-main {
+    padding: 14px 14px calc(var(--bottom-h) + 28px + env(safe-area-inset-bottom, 0px));
+  }
+  .page-title { font-size: 1.25rem; }
+
+  .bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    height: calc(var(--bottom-h) + env(safe-area-inset-bottom, 0px));
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: var(--card-bg);
+    border-top: 1px solid var(--divider);
+  }
+}
+
+@media (max-width: 380px) {
+  :root { --page-pad: 12px; }
+  .nav-link { padding: 6px 10px; }
+}

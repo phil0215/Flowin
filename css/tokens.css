@@ -1,0 +1,129 @@
+/* 随心流 Flowin · 设计令牌（浅色 / 深色 / 字号档）
+ * 颜色口径与鸿蒙端 Theme.ets 对齐：浅色 page #F5F6F8 / card #FFFFFF / primary #0A59F7；深色 page #1D2129 / card #2A2E36 / primary #4A90FF。
+ * 规则：纯色背景、无渐变、无装饰、统一圆角，深浅色同步维护。
+ */
+:root {
+  --font-sans: "HarmonyOS Sans SC", "HarmonyOS Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, "Noto Sans CJK SC", sans-serif;
+  --font-num: "HarmonyOS Sans", "DIN Alternate", "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --r-xs: 8px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-pill: 999px;
+
+  --topbar-h: 56px;
+  --bottom-h: 58px;
+  --page-max: 1180px;
+  --page-pad: 20px;
+
+  --dur-fast: 120ms;
+  --dur: 200ms;
+}
+
+:root[data-font="lg"] { font-size: 18px; }
+:root[data-font="std"] { font-size: 16px; }
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --page-bg: #F5F6F8;
+  --card-bg: #FFFFFF;
+  --card-border: #E8EAEE;
+  --surface-2: #F2F3F5;
+  --surface-3: #E5E7EB;
+
+  --primary: #0A59F7;
+  --primary-press: #0846C4;
+  --primary-light: #E8F0FF;
+  --primary-ink: #FFFFFF;
+
+  --accent-red: #F53F3F;
+  --accent-red-light: #FFECE8;
+  --ok: #00A82D;
+  --ok-light: #E8FFEA;
+  --warn: #D25F00;
+  --warn-light: #FFF3E5;
+
+  --text-primary: #1D2129;
+  --text-secondary: #6B7280;
+  --text-tertiary: #A9AEB8;
+  --divider: #EFF0F3;
+  --tick: #C9D2E3;
+
+  --ring-off: #E1E5EC;
+  --ring-on: #0A59F7;
+  --ring-on-2: #5B93FF;
+  --ring-on-3: #9DBFFF;
+  --ring-on-4: #C9DDFF;
+  --orb-bg: #EAF1FF;
+  --orb-ink: #0A59F7;
+
+  --heat-0: #ECEFF3;
+  --heat-1: #C9DDFF;
+  --heat-2: #8FB7FF;
+  --heat-3: #3D80FF;
+  --heat-4: #0A59F7;
+
+  --mask: rgba(29, 33, 41, 0.42);
+  --toast-bg: #1D2129;
+  --toast-ink: #FFFFFF;
+
+  --flip-bg: #1D2129;
+  --flip-ink: #FFFFFF;
+  --flip-seam: #0B0D11;
+  --flip-sub: #86909C;
+
+  --overlay-bg: #12151B;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page-bg: #1D2129;
+  --card-bg: #2A2E36;
+  --card-border: #383C46;
+  --surface-2: #333842;
+  --surface-3: #404652;
+
+  --primary: #4A90FF;
+  --primary-press: #3B7CE0;
+  --primary-light: #1B3355;
+  --primary-ink: #FFFFFF;
+
+  --accent-red: #F76560;
+  --accent-red-light: #3D2426;
+  --ok: #43CF63;
+  --ok-light: #1D3526;
+  --warn: #FFA040;
+  --warn-light: #3C2C1B;
+
+  --text-primary: #E5E6EB;
+  --text-secondary: #A6A9B0;
+  --text-tertiary: #6B7280;
+  --divider: #363A42;
+  --tick: #4A5160;
+
+  --ring-off: #3A404B;
+  --ring-on: #4A90FF;
+  --ring-on-2: #6EA6FF;
+  --ring-on-3: #9CC2FF;
+  --ring-on-4: #C8DCFF;
+  --orb-bg: #1B3355;
+  --orb-ink: #8AB8FF;
+
+  --heat-0: #333842;
+  --heat-1: #1F3A63;
+  --heat-2: #2C5CA8;
+  --heat-3: #3F7DE0;
+  --heat-4: #7FB0FF;
+
+  --mask: rgba(0, 0, 0, 0.58);
+  --toast-bg: #E5E6EB;
+  --toast-ink: #1D2129;
+
+  --flip-bg: #0F1115;
+  --flip-ink: #FFFFFF;
+  --flip-seam: #000000;
+  --flip-sub: #A6A9B0;
+
+  --overlay-bg: #0B0D11;
+}

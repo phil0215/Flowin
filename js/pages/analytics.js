@@ -1,0 +1,127 @@
+/* 随心流 Flowin · 专注分析页（今日/本周/连续/累计 四卡 + 7 天柱状图 + 84 天热力图 + 模式/时段/标签分布 + 最近记录管理 + 小结） */
+(function (global) {
+  'use strict';
+  var F = (global.FLOWIN = global.FLOWIN || {});
+  var DATA = F.DATA, U = F.util, store = F.store;
+
+  function recWhen(ts) {
+    var d = new Date(ts);
+    return U.pad(d.getMonth() + 1) + '-' + U.pad(d.getDate()) + ' ' + U.pad(d.getHours()) + ':' + U.pad(d.getMinutes());
+  }
+  function pctOf(min, total) { return total > 0 ? Math.round(min / total * 100) : 0; }
+
+  function buildHtml() {
+    var records = store.get('records') || [];
+    var s = store.get('settings');
+    var now = Date.now();
+    var sum = F.stats.summary(records, now);
+    var goal = s.dailyGoal || 60;
+    var goalPct = Math.min(100, Math.round(sum.todayMinutes / goal * 100));
+    var total = sum.totalMinutes || 0;
+
+    var modeItems = DATA.modes.map(function (m, i) {
+      var min = sum.modeMinutes[i] || 0, pct = pctOf(min, total);
+      return { name: m.name, minutes: min, pct: pct, text: min + ' 分钟 · ' + pct + '%' };
+    });
+    var hourItems = sum.hours.map(function (h) {
+      var pct = pctOf(h.minutes, total);
+      return { name: h.name, minutes: h.minutes, pct: pct, text: h.minutes + ' 分钟 · ' + pct + '%' };
+    });
+    var tagItems = sum.tags.map(function (t) {
+      var pct = pctOf(t.minutes, total);
+      return { name: t.tag, minutes: t.minutes, pct: pct, text: t.minutes + ' 分钟 · ' + t.count + ' 次 · ' + pct + '%' };
+    });
+
+    var recent = records.slice(0, 20);
+    var recHtml = '';
+    if (!recent.length) {
+      recHtml = '<div class="empty-state small"><p class="empty-hint">还没有专注记录，去心流页开始第一次专注吧</p></div>';
+    } else {
+      recHtml = '<div class="rec-list">' + recent.map(function (r, i) {
+        var m = DATA.modes[r.mode] || DATA.modes[0];
+        return '<div class="rec-row">' +
+          '<span class="rec-when">' + recWhen(r.ts) + '</span>' +
+          '<span class="rec-mode">' + U.esc(m.name) + '</span>' +
+          '<span class="rec-min">' + r.minutes + ' 分钟</span>' +
+          '<span class="rec-tag">' + U.esc(r.tag || '专注') + '</span>' +
+          '<button type="button" class="icon-btn rec-del" data-i="' + i + '" aria-label="删除这条记录">✕</button>' +
+        '</div>';
+      }).join('') + '</div>';
+    }
+
+    var busyText = sum.busiest ? sum.busiest.name : '暂无';
+    var insight = records.length
+      ? '累计完成 ' + sum.count + ' 次专注，共 ' + sum.totalMinutes + ' 分钟；平均每次 ' + sum.avgMinutes + ' 分钟，最常专注时段：' + busyText + '；当前连续 ' + sum.streak.current + ' 天，历史最长 ' + sum.streak.longest + ' 天。'
+      : '还没有记录。完成一次计时型心流（专注 / 休息 / 睡眠）后，这里会自动生成统计。';
+
+    return '' +
+      '<div class="page-head"><h1 class="page-title">专注分析</h1></div>' +
+      '<div class="stat-grid">' +
+        '<div class="card stat-card">' +
+          '<div class="stat-label">今日专注</div>' +
+          '<div class="stat-num"><b>' + sum.todayMinutes + '</b> 分钟</div>' +
+          '<div class="goal-line small"><div class="goal-bar"><i style="width:' + goalPct + '%"></i></div><span>目标 ' + goal + ' 分钟 · ' + goalPct + '%</span></div>' +
+        '</div>' +
+        '<div class="card stat-card"><div class="stat-label">本周专注</div><div class="stat-num"><b>' + sum.weekMinutes + '</b> 分钟</div><div class="stat-sub">本周 ' + sum.weekCount + ' 次</div></div>' +
+        '<div class="card stat-card"><div class="stat-label">连续天数</div><div class="stat-num"><b>' + sum.streak.current + '</b> 天</div><div class="stat-sub">最长 ' + sum.streak.longest + ' 天</div></div>' +
+        '<div class="card stat-card"><div class="stat-label">累计</div><div class="stat-num"><b>' + sum.count + '</b> 次</div><div class="stat-sub">共 ' + sum.totalMinutes + ' 分钟 · 平均 ' + sum.avgMinutes + ' 分钟</div></div>' +
+      '</div>' +
+      '<div class="card"><h2 class="section-title">近 7 天</h2>' + F.charts.barChart(sum.days) + '</div>' +
+      '<div class="card"><h2 class="section-title">近 84 天</h2>' + F.charts.heatmap(sum.heatmap) + '</div>' +
+      '<div class="stat-two">' +
+        '<div class="card"><h2 class="section-title">模式分布</h2>' + F.charts.distBars(modeItems, 'fill-focus') + '</div>' +
+        '<div class="card"><h2 class="section-title">时段分布</h2>' + F.charts.distBars(hourItems, 'fill-hour') + '</div>' +
+      '</div>' +
+      '<div class="card"><h2 class="section-title">标签分布</h2>' + F.charts.distBars(tagItems, 'fill-tag') + '</div>' +
+      '<div class="card"><h2 class="section-title">小结</h2><p class="insight-text">' + U.esc(insight) + '</p></div>' +
+      '<div class="card">' +
+        '<div class="section-bar"><h2 class="section-title">最近记录</h2>' +
+          (records.length ? '<button type="button" id="btnClearRecords" class="btn danger-text sm">清空全部</button>' : '') +
+        '</div>' + recHtml +
+      '</div>';
+  }
+
+  function mount(el, ctx) {
+    var unsubs = [];
+    var cleared = false;
+
+    function render() { el.innerHTML = buildHtml(); }
+    function recordCount() { return (store.get('records') || []).length; }
+
+    function onClick(e) {
+      var t = e.target;
+      if (!t.closest) return;
+      var del = t.closest('.rec-del');
+      if (del) {
+        var idx = Number(del.getAttribute('data-i'));
+        store.update('records', function (list) { return (list || []).filter(function (_, i) { return i !== idx; }); });
+        F.ui.toast('已删除该条记录');
+        return;
+      }
+      if (t.closest('#btnClearRecords')) {
+        if (cleared) return;
+        cleared = true;
+        F.ui.confirm({ title: '清空全部专注记录', body: '删除后无法恢复，所有专注统计都会归零。', okText: '清空', danger: true })
+          .then(function (ok) {
+            cleared = false;
+            if (!ok) return;
+            store.set('records', []);
+            F.ui.toast('已清空专注记录');
+          });
+      }
+    }
+
+    el.addEventListener('click', onClick);
+    unsubs.push(store.subscribe('records', render));
+    unsubs.push(store.subscribe('settings', render));
+    render();
+
+    return function cleanup() {
+      el.removeEventListener('click', onClick);
+      unsubs.forEach(function (fn) { try { fn(); } catch (e) {} });
+    };
+  }
+
+  F.pages = F.pages || {};
+  F.pages.analytics = { mount: mount, _buildHtml: buildHtml };
+})(window);

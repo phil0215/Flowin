@@ -1,0 +1,215 @@
+/* 随心流 Flowin · 统计计算层（纯函数，不碰 DOM，方便单测）
+ * 输入 records: [{ts, mode, minutes, tag}]，输出分析页 / 首页目标进度所需全部指标。
+ */
+(function (global) {
+  'use strict';
+  var F = (global.FLOWIN = global.FLOWIN || {});
+  var U = F.util, DATA = F.DATA;
+
+  function startOfDay(ts) {
+    var d = new Date(ts);
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  }
+  function addDays(ts, n) {
+    var d = new Date(ts);
+    d.setDate(d.getDate() + n);
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  }
+  function ymd(ts) {
+    var d = new Date(ts);
+    return d.getFullYear() + '-' + U.pad(d.getMonth() + 1) + '-' + U.pad(d.getDate());
+  }
+  function parseYmd(key) {
+    var p = String(key).split('-');
+    return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getTime();
+  }
+  function dayMap(records) {
+    var m = {};
+    for (var i = 0; i < records.length; i++) {
+      var r = records[i];
+      if (!r || !isFinite(r.ts) || !isFinite(r.minutes)) continue;
+      var k = ymd(r.ts);
+      var o = m[k] || (m[k] = { minutes: 0, count: 0 });
+      o.minutes += r.minutes;
+      o.count++;
+    }
+    return m;
+  }
+
+  function totalMinutes(records) {
+    var sum = 0;
+    for (var i = 0; i < records.length; i++) sum += records[i].minutes || 0;
+    return sum;
+  }
+  function todayMinutes(records, now) {
+    var k = ymd(now), sum = 0;
+    for (var i = 0; i < records.length; i++) if (ymd(records[i].ts) === k) sum += records[i].minutes;
+    return sum;
+  }
+  function weekMinutes(records, now) {
+    // 周一为一周开始
+    var today = startOfDay(now);
+    var dow = (new Date(today).getDay() + 6) % 7;
+    var mon = addDays(today, -dow);
+    var next = addDays(mon, 7);
+    var sum = 0;
+    for (var i = 0; i < records.length; i++) {
+      var ts = records[i].ts;
+      if (ts >= mon && ts < next) sum += records[i].minutes;
+    }
+    return sum;
+  }
+  function weekCount(records, now) {
+    var today = startOfDay(now);
+    var dow = (new Date(today).getDay() + 6) % 7;
+    var mon = addDays(today, -dow), next = addDays(mon, 7), n = 0;
+    for (var i = 0; i < records.length; i++) if (records[i].ts >= mon && records[i].ts < next) n++;
+    return n;
+  }
+
+  /* 连续专注天数：current 截止今天（今天没记录则算到昨天），longest 历史最长 */
+  function streak(records, now) {
+    var m = dayMap(records);
+    var today = startOfDay(now);
+    var cur = 0;
+    var d = m[ymd(today)] ? today : addDays(today, -1);
+    while (m[ymd(d)]) { cur++; d = addDays(d, -1); }
+    var keys = Object.keys(m).sort();
+    var longest = 0, run = 0, prev = null;
+    for (var i = 0; i < keys.length; i++) {
+      var dayTs = parseYmd(keys[i]);
+      if (prev !== null && Math.round((dayTs - prev) / 86400000) === 1) run++;
+      else run = 1;
+      if (run > longest) longest = run;
+      prev = dayTs;
+    }
+    if (cur > longest) longest = cur;
+    return { current: cur, longest: longest, todayDone: !!m[ymd(today)] };
+  }
+
+  /* 近 7 天（旧 → 新） */
+  function last7Days(records, now) {
+    var m = dayMap(records);
+    var today = startOfDay(now);
+    var out = [];
+    for (var i = 6; i >= 0; i--) {
+      var ts = addDays(today, -i);
+      var k = ymd(ts), o = m[k] || { minutes: 0, count: 0 };
+      var d = new Date(ts);
+      var wd = '日一二三四五六'.charAt(d.getDay());
+      out.push({
+        date: k, ts: ts, minutes: o.minutes, count: o.count, isToday: i === 0,
+        weekShort: wd, label: i === 0 ? '今天' : '周' + wd, weekday: DATA.weekdays[d.getDay()]
+      });
+    }
+    return out;
+  }
+
+  function levelOf(min) {
+    if (min <= 0) return 0;
+    if (min < 15) return 1;
+    if (min < 30) return 2;
+    if (min < 60) return 3;
+    return 4;
+  }
+
+  /* 热力图：行 = 周一..周日，列 = 周，共 weeks 列，最后一天为今天（之后为 future） */
+  function heatmap(records, now, weeks) {
+    weeks = weeks || 12;
+    var m = dayMap(records);
+    var today = startOfDay(now);
+    var dow = (new Date(today).getDay() + 6) % 7; // 周一=0
+    var thisMon = addDays(today, -dow);
+    var start = addDays(thisMon, -(weeks - 1) * 7);
+    var days = [];
+    for (var i = 0; i < weeks * 7; i++) {
+      var ts = addDays(start, i), k = ymd(ts);
+      var o = m[k] || { minutes: 0, count: 0 };
+      var future = ts > today;
+      days.push({ date: k, ts: ts, minutes: o.minutes, count: o.count, future: future, level: future ? -1 : levelOf(o.minutes) });
+    }
+    return { weeks: weeks, days: days, start: start, end: today };
+  }
+
+  /* 6 模式分钟分布（对应鸿蒙端 AnalyticsStore.modeMinutes） */
+  function modeMinutes(records) {
+    var out = [0, 0, 0, 0, 0, 0];
+    for (var i = 0; i < records.length; i++) {
+      var r = records[i];
+      if (r.mode >= 0 && r.mode < 6) out[r.mode] += r.minutes || 0;
+    }
+    return out;
+  }
+
+  function tagMinutes(records) {
+    var map = {}, out = [];
+    for (var i = 0; i < records.length; i++) {
+      var r = records[i];
+      var tag = r.tag || '专注';
+      if (!map[tag]) { map[tag] = { tag: tag, minutes: 0, count: 0 }; out.push(map[tag]); }
+      map[tag].minutes += r.minutes || 0;
+      map[tag].count++;
+    }
+    out.sort(function (a, b) { return b.minutes - a.minutes || b.count - a.count; });
+    return out;
+  }
+
+  /* 时段分布：深夜 0–5 / 上午 6–11 / 下午 12–17 / 晚间 18–23 */
+  function hourBuckets(records) {
+    var buckets = [
+      { key: 'night', name: '深夜 0–5 时', minutes: 0, count: 0 },
+      { key: 'morning', name: '上午 6–11 时', minutes: 0, count: 0 },
+      { key: 'afternoon', name: '下午 12–17 时', minutes: 0, count: 0 },
+      { key: 'evening', name: '晚间 18–23 时', minutes: 0, count: 0 }
+    ];
+    for (var i = 0; i < records.length; i++) {
+      var r = records[i];
+      var h = new Date(r.ts).getHours();
+      var idx = h < 6 ? 0 : h < 12 ? 1 : h < 18 ? 2 : 3;
+      buckets[idx].minutes += r.minutes || 0;
+      buckets[idx].count++;
+    }
+    return buckets;
+  }
+
+  function summary(records, now) {
+    now = now || Date.now();
+    records = Array.isArray(records) ? records : [];
+    var totalMin = totalMinutes(records);
+    var mm = modeMinutes(records);
+    var tags = tagMinutes(records);
+    var hours = hourBuckets(records);
+    var busiest = null;
+    for (var i = 0; i < hours.length; i++) {
+      if (hours[i].minutes > 0 && (!busiest || hours[i].minutes > busiest.minutes)) busiest = hours[i];
+    }
+    var focusRecords = records.filter(function (r) { return r.mode === 0; });
+    var focusTotal = 0;
+    for (var j = 0; j < focusRecords.length; j++) focusTotal += focusRecords[j].minutes;
+    return {
+      totalMinutes: totalMin,
+      count: records.length,
+      todayMinutes: todayMinutes(records, now),
+      weekMinutes: weekMinutes(records, now),
+      weekCount: weekCount(records, now),
+      streak: streak(records, now),
+      modeMinutes: mm,
+      tags: tags,
+      hours: hours,
+      busiest: busiest,
+      avgMinutes: records.length ? Math.round(totalMin / records.length) : 0,
+      avgFocus: focusRecords.length ? Math.round(focusTotal / focusRecords.length) : 0,
+      days: last7Days(records, now),
+      heatmap: heatmap(records, now, 12)
+    };
+  }
+
+  F.stats = {
+    startOfDay: startOfDay, addDays: addDays, ymd: ymd, dayMap: dayMap,
+    totalMinutes: totalMinutes, todayMinutes: todayMinutes, weekMinutes: weekMinutes,
+    streak: streak, last7Days: last7Days, levelOf: levelOf, heatmap: heatmap,
+    modeMinutes: modeMinutes, tagMinutes: tagMinutes, hourBuckets: hourBuckets, summary: summary
+  };
+})(window);

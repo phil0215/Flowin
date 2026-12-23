@@ -1,0 +1,121 @@
+/* 随心流 Flowin · 秒表（mm:ss.cs / 计次 / 最快最慢标记 / Space 快捷键；运行态跨页面保留） */
+(function (global) {
+  'use strict';
+  var F = (global.FLOWIN = global.FLOWIN || {});
+  var U = F.util;
+  var raf = (global.requestAnimationFrame || function (cb) { return setTimeout(function () { cb(Date.now()); }, 100); }).bind(global);
+  var caf = (global.cancelAnimationFrame || clearTimeout).bind(global);
+
+  var sw = { running: false, startedAt: 0, elapsedMs: 0, laps: [], lapStart: 0 };
+  var view = null;
+
+  function elapsed(now) {
+    now = now || Date.now();
+    return sw.running ? sw.elapsedMs + Math.max(0, now - sw.startedAt) : sw.elapsedMs;
+  }
+
+  function toggle() {
+    if (sw.running) {
+      sw.elapsedMs = elapsed();
+      sw.running = false;
+      sw.startedAt = 0;
+    } else {
+      sw.startedAt = Date.now();
+      sw.running = true;
+    }
+    syncButtons();
+  }
+  function lap() {
+    if (!sw.running) return;
+    var total = elapsed();
+    sw.laps.push({ n: sw.laps.length + 1, lapMs: Math.max(0, total - sw.lapStart), totalMs: total });
+    sw.lapStart = total;
+    renderLaps();
+    syncButtons();
+  }
+  function reset() {
+    sw.running = false;
+    sw.startedAt = 0;
+    sw.elapsedMs = 0;
+    sw.laps = [];
+    sw.lapStart = 0;
+    if (view && view.mounted) {
+      view.el.querySelector('#swTime').textContent = U.fmt.stopwatch(0);
+      renderLaps();
+      syncButtons();
+    }
+  }
+
+  function q(id) { return view.el.querySelector('#' + id); }
+
+  function syncButtons() {
+    if (!view || !view.mounted) return;
+    var t = q('swToggle'), l = q('swLap'), r = q('swReset');
+    t.textContent = sw.running ? '暂停' : (sw.elapsedMs > 0 ? '继续' : '开始');
+    l.disabled = !sw.running;
+    r.disabled = !sw.running && sw.elapsedMs === 0 && sw.laps.length === 0;
+    q('swLapCount').textContent = sw.laps.length ? '共 ' + sw.laps.length + ' 次' : '';
+  }
+
+  function renderLaps() {
+    if (!view || !view.mounted) return;
+    var host = q('swLaps');
+    if (!sw.laps.length) { host.innerHTML = '<p class="empty-hint">点「计次」记录分段</p>'; return; }
+    var minMs = Infinity, maxMs = -Infinity;
+    sw.laps.forEach(function (l) { if (l.lapMs < minMs) minMs = l.lapMs; if (l.lapMs > maxMs) maxMs = l.lapMs; });
+    var many = sw.laps.length >= 2 && maxMs > minMs;
+    var html = '';
+    for (var i = sw.laps.length - 1; i >= 0; i--) {
+      var l = sw.laps[i];
+      var badge = '';
+      if (many && l.lapMs === minMs) badge = '<em class="lap-badge best">最快</em>';
+      else if (many && l.lapMs === maxMs) badge = '<em class="lap-badge worst">最慢</em>';
+      html += '<div class="lap-row"><span class="lap-n">计次 ' + l.n + '</span>' +
+        '<span class="lap-seg">单段 ' + U.fmt.stopwatch(l.lapMs) + badge + '</span>' +
+        '<span class="lap-total">总计 ' + U.fmt.stopwatch(l.totalMs) + '</span></div>';
+    }
+    host.innerHTML = html;
+  }
+
+  function mount(el, ctx) {
+    el.innerHTML =
+      '<section class="card stopwatch-card">' +
+        '<div id="swTime" class="stopwatch-time">' + U.fmt.stopwatch(elapsed()) + '</div>' +
+        '<div class="stopwatch-actions">' +
+          '<button type="button" id="swToggle" class="btn primary lg">开始</button>' +
+          '<button type="button" id="swLap" class="btn ghost lg" disabled>计次</button>' +
+          '<button type="button" id="swReset" class="btn ghost lg" disabled>重置</button>' +
+        '</div>' +
+      '</section>' +
+      '<div class="section-bar"><h2 class="section-title">计次</h2><span id="swLapCount" class="section-meta"></span></div>' +
+      '<div id="swLaps" class="lap-list"></div>';
+
+    view = { el: el, mounted: true, raf: 0 };
+    q('swToggle').addEventListener('click', toggle);
+    q('swLap').addEventListener('click', lap);
+    q('swReset').addEventListener('click', reset);
+    var unKey = F.keys.page('Space', function () { toggle(); return true; });
+    syncButtons();
+    renderLaps();
+
+    function frame() {
+      if (!view || !view.mounted) return;
+      var t = q('swTime');
+      var text = U.fmt.stopwatch(elapsed());
+      if (t && t.textContent !== text) t.textContent = text;
+      view.raf = raf(frame);
+    }
+    view.raf = raf(frame);
+
+    return function cleanup() {
+      if (!view) return;
+      view.mounted = false;
+      try { caf(view.raf); } catch (e) {}
+      try { unKey(); } catch (e) {}
+      view = null;
+    };
+  }
+
+  F.pages = F.pages || {};
+  F.pages.stopwatch = { mount: mount, _state: sw, _elapsed: elapsed, _toggle: toggle, _lap: lap, _reset: reset };
+})(window);

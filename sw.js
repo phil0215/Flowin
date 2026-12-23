@@ -1,0 +1,91 @@
+/* 随心流 Flowin · Service Worker
+ * - install：读取 offline-manifest.json 预缓存全部静态资源（含页面 / 样式 / 脚本 / 图标）
+ * - fetch：同源 GET 请求；页面导航走「网络优先 → 缓存 → offline.html」，静态资源走「缓存优先 → 网络并回填」
+ * - activate：清理旧版本缓存并立即接管
+ * 注意：本文件位于仓库根目录，scope 为 ./，可在 /Flowin/ 子路径下正常工作。
+ */
+'use strict';
+
+var CACHE_VERSION = 'flowin-v2.0.0';
+var ASSET_MANIFEST = 'offline-manifest.json';
+var FALLBACK_ASSETS = ['index.html', 'offline.html', 'manifest.webmanifest', 'assets/logo.png'];
+
+function absUrls(list) {
+  var base = self.registration.scope;
+  return list.map(function (p) { return new URL(String(p).replace(/^\.?\//, ''), base).href; });
+}
+
+self.addEventListener('install', function (event) {
+  event.waitUntil(
+    caches.open(CACHE_VERSION).then(function (cache) {
+      return fetch(ASSET_MANIFEST, { cache: 'no-store' }).then(function (res) {
+        if (!res.ok) throw new Error('manifest ' + res.status);
+        return res.json();
+      }).then(function (json) {
+        var assets = (json && Array.isArray(json.assets) && json.assets.length) ? json.assets : FALLBACK_ASSETS;
+        return cache.addAll(absUrls(assets));
+      }).catch(function () {
+        return cache.addAll(absUrls(FALLBACK_ASSETS)).catch(function () {});
+      });
+    }).then(function () { return self.skipWaiting(); })
+  );
+});
+
+self.addEventListener('activate', function (event) {
+  event.waitUntil(
+    caches.keys().then(function (keys) {
+      return Promise.all(keys.filter(function (k) { return k.indexOf('flowin-') === 0 && k !== CACHE_VERSION; })
+        .map(function (k) { return caches.delete(k); }));
+    }).then(function () { return self.clients.claim(); })
+  );
+});
+
+self.addEventListener('fetch', function (event) {
+  var req = event.request;
+  if (req.method !== 'GET') return;
+  var url;
+  try { url = new URL(req.url); } catch (e) { return; }
+  if (url.origin !== self.location.origin) return;
+  if (url.href.indexOf(self.registration.scope) !== 0) return;
+
+  var isNavigate = req.mode === 'navigate' || (req.headers.get('accept') || '').indexOf('text/html') >= 0;
+  if (isNavigate) {
+    event.respondWith(
+      fetch(req).then(function (res) {
+        if (res && res.ok) {
+          var copy = res.clone();
+          caches.open(CACHE_VERSION).then(function (cache) { cache.put(req, copy).catch(function () {}); });
+        }
+        return res;
+      }).catch(function () {
+        return caches.match(req, { ignoreSearch: true }).then(function (hit) {
+          return hit || caches.match(new URL('index.html', self.registration.scope).href, { ignoreSearch: true }).then(function (idx) {
+            return idx || caches.match(new URL('offline.html', self.registration.scope).href);
+          });
+        });
+      })
+    );
+    return;
+  }
+
+  event.respondWith(
+    caches.match(req, { ignoreSearch: true }).then(function (hit) {
+      if (hit) return hit;
+      return fetch(req).then(function (res) {
+        if (res && res.ok && (res.type === 'basic' || res.type === 'default')) {
+          var copy = res.clone();
+          caches.open(CACHE_VERSION).then(function (cache) { cache.put(req, copy).catch(function () {}); });
+        }
+        return res;
+      }).catch(function () {
+        return caches.match(new URL('offline.html', self.registration.scope).href).then(function (off) {
+          return off || new Response('offline', { status: 503, statusText: 'Offline' });
+        });
+      });
+    })
+  );
+});
+
+self.addEventListener('message', function (event) {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+});

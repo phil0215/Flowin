@@ -1,0 +1,17 @@
+{
+  "name": "随心流 Flowin",
+  "short_name": "随心流",
+  "description": "专注、呼吸、休息、放松、睡眠、情绪六种心流模式，以及闹钟、世界时钟、秒表、多计时器、叶片时钟与专注分析。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F5F6F8",
+  "theme_color": "#0A59F7",
+  "icons": [
+    { "src": "assets/logo.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any" },
+    { "src": "assets/logo.png", "sizes": "1024x1024", "type": "image/png", "purpose": "maskable" }
+  ]
+}
