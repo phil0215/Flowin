@@ -76,7 +76,7 @@
             '<div class="about-desc">© 2024-2026 随心流. All rights reserved.</div>' +
           '</div></div>' +
           '<div class="about-shortcuts">' +
-            '<div class="set-row"><span class="set-label">开始 / 暂停</span><kbd>Space</kbd></div>' +
+            '<div class="set-row"><span class="set-label">心流 / 秒表：开始或暂停</span><kbd>Space</kbd></div>' +
             '<div class="set-row"><span class="set-label">快速跳转</span><kbd>Ctrl / ⌘ + K</kbd></div>' +
             '<div class="set-row"><span class="set-label">关闭弹层</span><kbd>Esc</kbd></div>' +
           '</div>' +

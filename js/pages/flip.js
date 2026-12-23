@@ -7,8 +7,9 @@
   function mount(el, ctx) {
     el.innerHTML =
       '<div class="flip-page">' +
-        '<div class="flip-clock" id="flipClock" aria-label="叶片时钟"></div>' +
-        '<div class="flip-sub"><span id="flipWeekday"></span><span class="flip-dot">·</span><span id="flipDateCN"></span></div>' +
+        '<div class="flip-clock" id="flipClock" aria-hidden="true"></div>' +
+        '<div class="flip-sub" aria-hidden="true"><span id="flipWeekday"></span><span class="flip-dot">·</span><span id="flipDateCN"></span></div>' +
+        '<div class="sr-only" id="flipA11y" role="timer" aria-live="off" aria-label="当前时间"></div>' +
         '<div class="flip-tools">' +
           '<button type="button" class="btn ghost sm" id="flipFullscreen" aria-pressed="false">全屏</button>' +
           '<button type="button" class="btn ghost sm" id="flipWake" aria-pressed="false">保持常亮</button>' +
@@ -24,7 +25,16 @@
       var now = new Date(Date.now());
       var t = U.pad(now.getHours()) + U.pad(now.getMinutes()) + U.pad(now.getSeconds());
       var d = String(now.getFullYear()) + U.pad(now.getMonth() + 1) + U.pad(now.getDate());
-      if (t !== lastSec) { F.flip.set(clockEl, 'time', t); lastSec = t; }
+      if (t !== lastSec) {
+        F.flip.set(clockEl, 'time', t);
+        lastSec = t;
+        var a11y = el.querySelector('#flipA11y');
+        if (a11y) {
+          var a11yText = '当前时间 ' + U.pad(now.getHours()) + ' 时 ' + U.pad(now.getMinutes()) + ' 分 ' + U.pad(now.getSeconds()) + ' 秒，' +
+            U.fmt.dateCN(now) + ' ' + DATA.weekdays[now.getDay()];
+          if (a11y.textContent !== a11yText) a11y.textContent = a11yText;
+        }
+      }
       if (d !== lastDate) {
         F.flip.set(clockEl, 'date', d);
         lastDate = d;

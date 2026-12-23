@@ -357,7 +357,8 @@ select.input { appearance: auto; }
   cursor: pointer;
 }
 .palette-item:hover, .palette-item.active { background: var(--primary-light); }
-.palette-ico { width: 24px; text-align: center; color: var(--primary); font-size: 1rem; }
+.palette-ico { width: 24px; height: 24px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; color: var(--primary); font-size: 1rem; }
+.palette-ico .ico-svg { width: 18px; height: 18px; display: block; }
 .palette-label { flex: 1 1 auto; font-size: 0.9375rem; font-weight: 500; }
 .palette-hint { font-size: 0.75rem; color: var(--text-secondary); white-space: nowrap; }
 .palette-empty { padding: 14px 6px; text-align: center; color: var(--text-secondary); font-size: 0.875rem; }

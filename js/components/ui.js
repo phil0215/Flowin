@@ -173,17 +173,19 @@
     var mode = (F.store ? F.store.get('settings').colorMode : 1);
     var dark = (F.theme && F.theme.resolved) ? F.theme.resolved() === 'dark' : mode === 2;
     var themeLabel = dark ? '切换为浅色模式' : '切换为深色模式';
+    var SVG_OPEN = '<svg class="ico-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+    function ico(body) { return SVG_OPEN + body + '</svg>'; }
     var items = [
-      { label: '心流', hint: '专注 · 呼吸 · 休息', icon: '◎', path: 'focus' },
-      { label: '闹钟', hint: '时钟 · 闹钟', icon: '◷', path: 'clock/alarm' },
-      { label: '世界时钟', hint: '时钟 · 283 个城市', icon: '◍', path: 'clock/world' },
-      { label: '秒表', hint: '时钟 · 计次', icon: '⏱', path: 'clock/stopwatch' },
-      { label: '计时器', hint: '时钟 · 多计时器', icon: '⧗', path: 'clock/timer' },
-      { label: '叶片时钟', hint: '翻页时钟', icon: '▦', path: 'flip' },
-      { label: '专注分析', hint: '统计 · 热力图 · 记录', icon: '▤', path: 'analytics' },
-      { label: '设置', hint: '外观 · 数据 · 关于', icon: '⚙', path: 'settings' },
-      { label: themeLabel, hint: '外观', icon: '◐', action: function () { F.theme.setMode(dark ? 1 : 2); } },
-      { label: '跟随系统外观', hint: '外观', icon: '◑', action: function () { F.theme.setMode(0); } }
+      { label: '心流', hint: '专注 · 呼吸 · 休息', icon: ico('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>'), path: 'focus' },
+      { label: '闹钟', hint: '时钟 · 闹钟', icon: ico('<circle cx="12" cy="13" r="7"/><path d="M12 9v4l2.5 1.5M5 3.5 7.5 6M19 3.5 16.5 6"/>'), path: 'clock/alarm' },
+      { label: '世界时钟', hint: '时钟 · 283 个城市', icon: ico('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.4 3.8 5.2 3.8 8.5s-1.3 6.1-3.8 8.5M12 3.5C9.5 5.9 8.2 8.7 8.2 12s1.3 6.1 3.8 8.5"/>'), path: 'clock/world' },
+      { label: '秒表', hint: '时钟 · 计次', icon: ico('<circle cx="12" cy="13" r="7"/><path d="M12 9.5V13l2.5 1.5M9.5 2.5h5M12 2.5V6M18.5 6.5 20 5"/>'), path: 'clock/stopwatch' },
+      { label: '计时器', hint: '时钟 · 多计时器', icon: ico('<path d="M6 3.5h12M6 20.5h12M7 3.5c0 5 5 5.5 5 8.5s-5 3.5-5 8.5M17 3.5c0 5-5 5.5-5 8.5s5 3.5 5 8.5"/>'), path: 'clock/timer' },
+      { label: '叶片时钟', hint: '翻页时钟', icon: ico('<rect x="4" y="3.5" width="16" height="17" rx="2.5"/><path d="M4 10h16M4 14h16M12 3.5v17"/>'), path: 'flip' },
+      { label: '专注分析', hint: '统计 · 热力图 · 记录', icon: ico('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'), path: 'analytics' },
+      { label: '设置', hint: '外观 · 数据 · 关于', icon: ico('<path d="M4 7h10M18 7h2M4 12h2M10 12h10M4 17h7M15 17h5"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="13" cy="17" r="2"/>'), path: 'settings' },
+      { label: themeLabel, hint: '外观', icon: ico(dark ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2.2M12 19.8V22M2 12h2.2M19.8 12H22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/>' : '<path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/>'), action: function () { F.theme.setMode(dark ? 1 : 2); } },
+      { label: '跟随系统外观', hint: '外观', icon: ico('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'), action: function () { F.theme.setMode(0); } }
     ];
     return modal({
       title: '快速跳转', size: 'sm',
@@ -203,7 +205,7 @@
           if (!view.length) { list.innerHTML = '<li class="palette-empty">没有匹配项</li>'; input.removeAttribute('aria-activedescendant'); return; }
           list.innerHTML = view.map(function (it, i) {
             return '<li id="palette-opt-' + i + '" class="palette-item' + (i === sel ? ' active' : '') + '" data-i="' + i + '" role="option" aria-selected="' + (i === sel ? 'true' : 'false') + '">' +
-              '<span class="palette-ico">' + it.icon + '</span><span class="palette-label">' + U.esc(it.label) + '</span>' +
+              '<span class="palette-ico" aria-hidden="true">' + it.icon + '</span><span class="palette-label">' + U.esc(it.label) + '</span>' +
               '<span class="palette-hint">' + U.esc(it.hint || '') + '</span></li>';
           }).join('');
           input.setAttribute('aria-activedescendant', 'palette-opt-' + sel);

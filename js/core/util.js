@@ -265,17 +265,25 @@
     return Promise.resolve(fallbackCopy(text));
   };
   function fallbackCopy(text) {
+    var prev = document.activeElement;
     try {
       var ta = document.createElement('textarea');
       ta.value = String(text);
       ta.setAttribute('readonly', 'readonly');
       ta.style.position = 'fixed'; ta.style.left = '-9999px'; ta.style.top = '0';
       document.body.appendChild(ta);
+      try { ta.focus({ preventScroll: true }); } catch (e0) { try { ta.focus(); } catch (e00) {} }
       ta.select();
+      try { if (ta.setSelectionRange) ta.setSelectionRange(0, ta.value.length); } catch (eSel) {}
       var ok = false;
       try { ok = document.execCommand && document.execCommand('copy'); } catch (e) { ok = false; }
       document.body.removeChild(ta);
       return !!ok;
     } catch (e) { return false; }
+    finally {
+      // 兜底复制借用了临时 textarea 的焦点；移除后把焦点还给触发复制的按钮，键盘/读屏不被甩回 body
+      try { if (prev && prev.focus && document.contains(prev)) prev.focus({ preventScroll: true }); }
+      catch (eR) { try { if (prev && prev.focus && document.contains(prev)) prev.focus(); } catch (eR2) {} }
+    }
   }
 })(window);

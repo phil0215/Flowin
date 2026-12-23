@@ -31,7 +31,7 @@
       // 第十轮：空 data / 乱结构不能算合法备份。旧实现只看 typeof data === 'object'，
       // 一个 {"app":"Flowin","schema":2,"data":{}} 或 {foo:1} 会被导入并把整套数据清空。
       var d = obj.data;
-      var hasCore = ['settings', 'records', 'cities', 'alarms', 'timers'].some(function (k) {
+      var hasCore = ['settings', 'records', 'cities', 'mainCityId', 'alarms', 'snooze', 'timers'].some(function (k) {
         return Object.prototype.hasOwnProperty.call(d, k);
       });
       if (!hasCore) return { ok: false, error: '备份不包含可导入的数据' };

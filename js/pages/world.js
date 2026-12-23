@@ -190,7 +190,9 @@
           var first = host.querySelector('.city-row:not(.added)');
           if (first) { first.click(); return; }
           var added = host.querySelector('.city-row.added');
-          if (added) F.ui.toast('已添加过 ' + added.getAttribute('data-name'), { type: 'warn' });
+          if (added) { F.ui.toast('已添加过 ' + added.getAttribute('data-name'), { type: 'warn' }); return; }
+          // 搜不到任何城市时按回车以前完全静默：用户以为键盘/搜索坏了
+          F.ui.toast('没有匹配的城市', { type: 'warn' });
         });
         host.addEventListener('click', function (e) {
           var row = e.target.closest ? e.target.closest('[data-name]') : null;

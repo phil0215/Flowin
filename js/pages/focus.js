@@ -569,6 +569,9 @@
     if (!view || !view.mounted) return;
     // rAF 每帧都会进来：只在文案/变换真的变了才写 DOM，暂停或未开始时不再空写 6 个节点
     setText(q('flowTime'), timeText());
+    var ft = q('flowTime');
+    var ftLabel = F.timed(rt.mode) ? '心流剩余时间' : '心流已用时间';
+    if (ft && ft.getAttribute('aria-label') !== ftLabel) ft.setAttribute('aria-label', ftLabel);
     setText(q('breathText'), rt.breathText);
     var orb = q('orb');
     var tf = 'scale(' + rt.breathScale.toFixed(3) + ')';
@@ -622,7 +625,7 @@
               '<svg id="orbRing" class="orb-ring" viewBox="0 0 240 240" aria-hidden="true"></svg>' +
               '<div id="orb" class="orb"><span id="breathText">准备</span></div>' +
             '</div>' +
-            '<div id="flowTime" class="flow-time">25:00</div>' +
+            '<div id="flowTime" class="flow-time" role="timer" aria-live="off" aria-label="' + (F.timed(rt.mode) ? '心流剩余时间' : '心流已用时间') + '">25:00</div>' +
             '<div id="flowStatus" class="flow-status">准备开始</div>' +
             '<div id="hintText" class="flow-hint"></div>' +
             '<div class="flow-actions">' +

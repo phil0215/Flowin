@@ -189,7 +189,7 @@
     el.innerHTML =
       '<div class="sw-layout">' +
         '<section class="card stopwatch-card">' +
-          '<div id="swTime" class="stopwatch-time">' + U.fmt.stopwatch(elapsed()) + '</div>' +
+          '<div id="swTime" class="stopwatch-time" role="timer" aria-live="off" aria-label="秒表用时">' + U.fmt.stopwatch(elapsed()) + '</div>' +
           '<div class="stopwatch-actions">' +
             '<button type="button" id="swToggle" class="btn primary lg">开始</button>' +
             '<button type="button" id="swLap" class="btn ghost lg" disabled>计次</button>' +

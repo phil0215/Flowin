@@ -370,6 +370,17 @@
       if (!a.enabled) continue;
       if (a.hour !== minuteDate.getHours() || a.minute !== minuteDate.getMinutes()) continue;
       if (!alarmMatchesDate(a, minuteDate)) continue;
+      // 旧版「单次」闹钟可能没有 date：nextRingAt 只给它排下一次今天/明天，但旧实现到点后不锚定日期，
+      // 导致忽略响铃/关闭页面后第二天、第三天继续每天响；这里首次命中即把日期固定为当天，后续按过期规则收口。
+      if (a.repeatMode === 0 && !a.date) {
+        var firedDate = dayKey(minuteDate);
+        a = Object.assign({}, a, { date: firedDate });
+        store.update('alarms', function (arr) {
+          return (arr || []).map(function (x) {
+            return x.id === a.id && x.repeatMode === 0 && !x.date ? Object.assign({}, x, { date: firedDate }) : x;
+          });
+        });
+      }
       if (ringing || pending.length) pending.push({ alarm: U.clone(a), left: a.snoozeTimes });
       else startRinging(a, a.snoozeTimes);
     }

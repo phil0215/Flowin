@@ -246,12 +246,12 @@ async function run() {
   {
     const c = createApp();
     const F = c.F;
-    eq(F.VERSION, '2.6.9.10', '6 F.VERSION = 2.6.9.10');
-    ok(HTML.indexOf('?v=2.6.9.10') >= 0 && HTML.indexOf('?v=2.4.1') < 0, '6 index.html 全部资源 ?v=2.6.9.10');
+    eq(F.VERSION, '2.6.9.11', '6 F.VERSION = 2.6.9.11');
+    ok(HTML.indexOf('?v=2.6.9.11') >= 0 && HTML.indexOf('?v=2.4.1') < 0, '6 index.html 全部资源 ?v=2.6.9.11');
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.10'") >= 0, '6 sw.js 缓存版本 flowin-v2.6.9.10');
+    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.11'") >= 0, '6 sw.js 缓存版本 flowin-v2.6.9.11');
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(manifest.version, '2.6.9.10', '6 offline-manifest 版本 2.6.9.10');
+    eq(manifest.version, '2.6.9.11', '6 offline-manifest 版本 2.6.9.11');
     eq(manifest.assets.length, 40, '6 offline-manifest 40 个资源');
     ok(c.pageErrors.length === 0, '6 无页面错误 ' + c.pageErrors.join('|'));
   }
