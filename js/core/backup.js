@@ -49,7 +49,11 @@
       try {
         F.store.applyData(obj.data);
         var st = F.store.state;
-        return { ok: true, counts: { records: st.records.length, alarms: st.alarms.length, cities: st.cities.length } };
+        var applied = [];
+        ['settings', 'records', 'cities', 'mainCityId', 'alarms', 'snooze', 'timers'].forEach(function (k) {
+          if (obj.data[k] !== undefined) applied.push(k);
+        });
+        return { ok: true, applied: applied, counts: { records: st.records.length, alarms: st.alarms.length, cities: st.cities.length } };
       } catch (e) {
         return { ok: false, error: String((e && e.message) || e) };
       }

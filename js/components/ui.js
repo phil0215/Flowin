@@ -216,6 +216,7 @@
         }
         input.addEventListener('input', function () { sel = 0; render(); });
         input.addEventListener('keydown', function (e) {
+          if (e.isComposing || e.keyCode === 229) return;
           if (e.key === 'ArrowDown') { if (view.length) sel = Math.min(view.length - 1, sel + 1); render(); if (e.preventDefault) e.preventDefault(); }
           else if (e.key === 'ArrowUp') { if (view.length) sel = Math.max(0, sel - 1); render(); if (e.preventDefault) e.preventDefault(); }
           else if (e.key === 'Enter') { if (view[sel]) { if (e.preventDefault) e.preventDefault(); run(view[sel]); } }
@@ -270,6 +271,7 @@
     if (init._done) return;
     init._done = true;
     global.addEventListener('keydown', function (e) {
+      if (e.isComposing || e.keyCode === 229) return;
       // 全屏浮层（响铃）z-index 800 高于模态框 200，键盘焦点陷阱与 Esc 必须先作用于最上层浮层；
       // 否则弹层下还开着确认框时闹钟/计时器响起，Tab 会把焦点抢到浮层底下，Esc 关掉的是被遮住的模态框。
       var ov = topOverlayEl();

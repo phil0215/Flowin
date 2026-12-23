@@ -1,6 +1,6 @@
 'use strict';
-/* 随心流 Flowin v2 · 后勤第十四轮独立复检（云主机网页端，v2.6.7 → v2.6.9.4；与并行 round12_logistics 同版互补）
- * 每条都先在 v2.6.7 代码上跑探针复现「修复前必败」（/tmp/probe14.js → /tmp/probe14.before.json），再对最终合流的 v2.6.9.4 实现固化：
+/* 随心流 Flowin v2 · 后勤第十四轮独立复检（云主机网页端，v2.6.7 → v2.6.9.5；与并行 round12_logistics 同版互补）
+ * 每条都先在 v2.6.7 代码上跑探针复现「修复前必败」（/tmp/probe14.js → /tmp/probe14.before.json），再对最终合流的 v2.6.9.5 实现固化：
  *  1 环境音音量拖到 0 不再被 `|| 0.5` 回弹到 50（设置回填 / input 事件 / 重进页面都守住 0）
  *  2 心流完成后切模式不再弹「还有进度…会清零」确认（暂停中 / 运行中仍拦，防误清进度）
  *  3 刷新 / 崩溃恢复为运行中的心流重新申请屏幕常亮（暂停 / 已完成恢复不申请）
@@ -8,7 +8,7 @@
  *  5 专注分析页挂着跨午夜：今日 / 本周 / 连续自动重算（15s 日键检查，卸载清定时器）
  *  6 计时器响铃快照只剩 pending 时提升队首恢复响铃，不再整份丢弃清 key
  *  7 世界时钟添加城市：回车添加首个未添加的匹配城市；空查询回车不误加；已添加城市回车不重复加；普通按键不触发
- *  8 版本 2.6.9.4 与资源清单一致；断点与脚本数量口径不变
+ *  8 版本 2.6.9.5 与资源清单一致；断点与脚本数量口径不变
  * 运行：NODE_PATH=<jsdom 所在 node_modules> node tests/round14.test.js
  */
 const fs = require('fs');
@@ -301,16 +301,16 @@ async function run() {
     eq(c.pageErrors.length, 0, '7 无页面错误 ' + c.pageErrors.join('|'));
   }
 
-  /* 8. 版本 2.6.9.4 与资源清单一致；断点与脚本数量口径不变 */
+  /* 8. 版本 2.6.9.5 与资源清单一致；断点与脚本数量口径不变 */
   {
     const c = createApp();
     const F = c.F;
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(F.VERSION, '2.6.9.4', '8 F.VERSION = 2.6.9.4');
-    ok(HTML.indexOf('?v=2.6.9.4') >= 0 && HTML.indexOf('?v=2.6.7') < 0, '8 index.html 全部资源 ?v=2.6.9.4');
-    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.4'") >= 0, '8 sw.js 缓存版本 flowin-v2.6.9.4');
-    eq(manifest.version, '2.6.9.4', '8 offline-manifest 版本 2.6.9.4');
+    eq(F.VERSION, '2.6.9.5', '8 F.VERSION = 2.6.9.5');
+    ok(HTML.indexOf('?v=2.6.9.5') >= 0 && HTML.indexOf('?v=2.6.7') < 0, '8 index.html 全部资源 ?v=2.6.9.5');
+    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.5'") >= 0, '8 sw.js 缓存版本 flowin-v2.6.9.5');
+    eq(manifest.version, '2.6.9.5', '8 offline-manifest 版本 2.6.9.5');
     ok(Array.isArray(manifest.assets) && manifest.assets.length >= 40, '8 offline-manifest 资源数量 >= 40');
     eq((HTML.match(/<script\s+src=/g) || []).length, 30, '8 index.html 外部脚本 30 个');
     const layout = fs.readFileSync(path.join(ROOT, 'css/layout.css'), 'utf8');
@@ -320,7 +320,7 @@ async function run() {
     ok(c.pageErrors.length === 0, '8 无页面错误 ' + c.pageErrors.join('|'));
   }
 
-  console.log('\n后勤第十四轮（网页端 v2.6.9.4）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
+  console.log('\n后勤第十四轮（网页端 v2.6.9.5）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
   process.exit(fail ? 1 : 0);
 }
 

@@ -477,6 +477,12 @@
     toggle(q('panelRhythm'), rt.mode === 1 || rt.mode === 3); // 呼吸节奏：深呼吸 / 放松
     toggle(q('panelMood'), rt.mode === 5);
     toggle(q('panelTag'), timed);
+    // 平板双列侧栏：只有可见卡片为奇数时（3 张）才让环境音卡整行，避免未计时模式 2 张卡时右半边留空洞
+    if (q('focusSide')) {
+      var vis = 0;
+      U.$$('.focus-side > .side-card', view.el).forEach(function (card) { if (!card.classList.contains('hidden')) vis++; });
+      q('focusSide').classList.toggle('side-ambient-wide', vis % 2 === 1);
+    }
 
     q('durVal').textContent = mins + ' 分钟';
     var lockDuration = rt.running || (rt.elapsedMs > 0 && (!timed || rt.remainMs > 0));
@@ -581,7 +587,7 @@
               '<button type="button" id="btnFlowReset" class="btn ghost lg">重置</button>' +
             '</div>' +
           '</section>' +
-          '<aside class="focus-side">' +
+          '<aside class="focus-side" id="focusSide">' +
             '<section class="card side-card" id="panelDuration">' +
               '<h3 class="side-title">时长</h3>' +
               '<div class="stepper-row">' +

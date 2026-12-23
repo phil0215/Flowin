@@ -290,7 +290,17 @@
     bus.emit('store:change', { name: name, value: state[name] });
   }
   function emitAll() { ORDER.forEach(function (n) { emit(n); }); }
-  function persistNow(name) { if (defs[name]) S.set(name, state[name]); }
+  function persistNow(name) {
+    if (!defs[name]) return true;
+    var ok = S.set(name, state[name]);
+    // 配额满时 records 自身写失败：释放旧大数组后同步裁剪内存并重试一次，避免每次写入都失败、刷新后丢记录
+    if (!ok && name === 'records' && Array.isArray(state.records) && state.records.length > 600) {
+      state.records = state.records.slice(0, 600);
+      ok = S.set('records', state.records);
+      if (ok) emit('records');
+    }
+    return ok;
+  }
   function schedulePersist(name) {
     if (timers[name]) clearTimeout(timers[name]);
     timers[name] = setTimeout(function () { delete timers[name]; persistNow(name); }, PERSIST_DELAY);
