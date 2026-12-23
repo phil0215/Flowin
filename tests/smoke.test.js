@@ -146,7 +146,7 @@ async function main() {
   const rt = () => F.pages.focus._rt;
 
   ok(!!F, 'window.FLOWIN 已创建');
-  eq(F.VERSION, '2.6.9.14', '版本号 2.6.9.14');
+  eq(F.VERSION, '2.6.9.14.1', '版本号 2.6.9.14.1');
   ok(F.app.booted === true, 'boot 已执行');
   ok(!doc.getElementById('bootSkeleton'), '骨架屏 #bootSkeleton 已移除');
   ok(!doc.getElementById('appShell').hasAttribute('hidden'), '#appShell 已显示');
@@ -291,7 +291,7 @@ async function main() {
   ok($('#usageText').textContent.indexOf('条心流记录') >= 0, '用量统计文案');
   ok($('.about-name').textContent.indexOf('随心流 · Flowin') >= 0, '关于名称');
   const aboutAll = $$('.about-desc').map((e) => e.textContent).join(' | ');
-  ok(aboutAll.indexOf('2.6.9.14') >= 0 && aboutAll.indexOf('Flowin Studio') >= 0 && aboutAll.indexOf('2024-2026') >= 0, '关于版本 / 开发者 / 版权: ' + aboutAll);
+  ok(aboutAll.indexOf('2.6.9.14.1') >= 0 && aboutAll.indexOf('Flowin Studio') >= 0 && aboutAll.indexOf('2024-2026') >= 0, '关于版本 / 开发者 / 版权: ' + aboutAll);
   eq($('#swStatus').textContent, '离线缓存：当前浏览器不支持', 'SW 状态 unsupported');
 
   click('.seg[data-key="colorMode"] button[data-val="2"]');

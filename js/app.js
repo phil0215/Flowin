@@ -165,7 +165,8 @@
     try { if (F.pages.stopwatch && F.pages.stopwatch._restoreSession) F.pages.stopwatch._restoreSession(); } catch (e) { F.errors.push('err', 'restore stopwatch: ' + ((e && e.message) || e), '', 0); }
 
     // 任意分片变更 → 只立即落盘该分片（第十五轮由 saveNow 全量 7 分片改为 flushOne，拖滑杆不再整库写）
-    store.subscribe('*', function (name) { try { store.flushOne(name); } catch (e) {} });
+    // 第十九轮：deferFlush 的连续输入（滑杆）由 store 的防抖定时器合并写一次，这里不抢跑逐次落盘
+    store.subscribe('*', function (name) { try { if (!store.isDeferred(name)) store.flushOne(name); } catch (e) {} });
     store.subscribe('settings', function () { syncChrome(); });
 
     bindGlobalEvents();

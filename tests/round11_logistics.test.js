@@ -1,12 +1,12 @@
 'use strict';
-/* 随心流 Flowin v2 · 后勤第十一轮（网页端 v2.6.9.14）
+/* 随心流 Flowin v2 · 后勤第十一轮（网页端 v2.6.9.14.1）
  * 覆盖：
  *  1 记录导入/坏顺序统一按 ts 倒序；未来记录不霸占“最近记录”，删除索引仍指向原记录
  *  2 秒表未来 startedAt 夹取继续走、Infinity 坏存档不污染、超长跨度夹到上限
  *  3 心流 Infinity/未来 savedAt 不误判完成；旧 savedAt 完成记录落回真实日期；非计时模式夹上限
  *  4 闹钟响铃/等待队列持久化：刷新后恢复浮层与排队，同分钟不重复入队，停止/过期/坏存档正确清理
  *  5 环境音拖音量只调增益不重建噪声源（不打断正在播的雨声/海浪）
- *  6 版本 2.6.9.14 与资源清单一致
+ *  6 版本 2.6.9.14.1 与资源清单一致
  * 运行：NODE_PATH=/tmp/flowin_test/node_modules node tests/round11.test.js
  */
 const fs = require('fs');
@@ -316,7 +316,7 @@ async function run() {
     eq(c.pageErrors.length, 0, '5 无页面错误 ' + c.pageErrors.join('|'));
   }
 
-  /* 6. 版本 2.6.9.14 与资源清单一致 + 城市行溢出样式守卫 */
+  /* 6. 版本 2.6.9.14.1 与资源清单一致 + 城市行溢出样式守卫 */
   {
     const css = fs.readFileSync(path.join(ROOT, 'css/pages.css'), 'utf8');
     ok(/\.city-row-name\s*\{[^}]*text-overflow:\s*ellipsis/.test(css), '6 城市行名称省略号防溢出样式存在');
@@ -324,14 +324,14 @@ async function run() {
     const F = c.F;
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(F.VERSION, '2.6.9.14', '6 F.VERSION = 2.6.9.14');
-    ok(HTML.indexOf('?v=2.6.9.14') >= 0 && HTML.indexOf('?v=2.6.4') < 0, '6 index.html 全部资源 ?v=2.6.9.14');
-    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14'") >= 0, '6 sw.js 缓存版本 flowin-v2.6.9.14');
-    eq(manifest.version, '2.6.9.14', '6 offline-manifest 版本 2.6.9.14');
+    eq(F.VERSION, '2.6.9.14.1', '6 F.VERSION = 2.6.9.14.1');
+    ok(HTML.indexOf('?v=2.6.9.14.1') >= 0 && HTML.indexOf('?v=2.6.4') < 0, '6 index.html 全部资源 ?v=2.6.9.14.1');
+    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14.1'") >= 0, '6 sw.js 缓存版本 flowin-v2.6.9.14.1');
+    eq(manifest.version, '2.6.9.14.1', '6 offline-manifest 版本 2.6.9.14.1');
     ok(Array.isArray(manifest.assets) && manifest.assets.length >= 40, '6 offline-manifest 资源数量 >= 40');
   }
 
-  console.log('\n后勤第十一轮（网页端 v2.6.9.14）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
+  console.log('\n后勤第十一轮（网页端 v2.6.9.14.1）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
   if (fail) process.exit(1);
 }
 run().catch((e) => { console.error(e); process.exit(1); });

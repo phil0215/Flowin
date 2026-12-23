@@ -771,7 +771,11 @@
     });
     q('ambVol').addEventListener('input', function (e) {
       var v = U.clamp(Number(e.target.value) / 100, 0, 1);
-      store.update('settings', function (s) { var o = Object.assign({}, s); o.soundVolume = v; return o; });
+      // 连续拖动只更新内存与试听音量；localStorage 由 store 防抖合并写一次，松手 change 立即兜底落盘
+      store.update('settings', function (s) { var o = Object.assign({}, s); o.soundVolume = v; return o; }, { deferFlush: true });
+    });
+    q('ambVol').addEventListener('change', function () {
+      if (store.isDeferred('settings')) store.flushOne('settings');
     });
 
     view.unsubs.push(store.subscribe('settings', function (s) {
