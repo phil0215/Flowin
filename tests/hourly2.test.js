@@ -111,7 +111,7 @@ async function run() {
     c.$('#swToggle').click(); c.advance(500); c.flushRaf(); c.$('#swLap').click();
     c.nav('settings');
     const backup = F.backup.exportData();
-    backup.data.records = [{ ts: Date.now(), mode: 0, minutes: 25, tag: '学习' }];
+    backup.data.records = [{ ts: c.window.Date.now(), mode: 0, minutes: 25, tag: '学习' }];
     F.pages.settings._activeImport(JSON.stringify(backup));
     ok(!!c.$('#modalRoot [data-act="ok"]'), '2 导入确认框弹出');
     c.$('#modalRoot [data-act="ok"]').click();
@@ -268,7 +268,7 @@ async function run() {
     ok(c.toastTexts().some((t) => t.indexOf('已复制 2 条计次') >= 0), '6 复制成功 toast');
     // 上限 200
     const sw = SW._state;
-    sw.running = true; sw.startedAt = Date.now(); sw.elapsedMs = 0; sw.lapStart = 0;
+    sw.running = true; sw.startedAt = c.window.Date.now(); sw.elapsedMs = 0; sw.lapStart = 0;
     sw.laps = Array.from({ length: 200 }, (_, i) => ({ n: i + 1, lapMs: 1000, totalMs: (i + 1) * 1000 }));
     SW._lap();
     eq(sw.laps.length, 200, '6 超过 200 条不再追加');

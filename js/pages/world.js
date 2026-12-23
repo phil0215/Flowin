@@ -44,7 +44,7 @@
     var html = '';
     if (main) {
       var mainOff = U.cityOffset(main, Date.now());
-      html += '<div class="card world-hero" data-cid="' + main.id + '">' +
+      html += '<div class="card world-hero" data-cid="' + main.id + '" tabindex="-1" aria-label="主城市 ' + U.esc(main.name) + '">' +
         '<button type="button" class="icon-btn world-del" data-del="' + main.id + '" aria-label="删除主城市 ' + U.esc(main.name) + '">✕</button>' +
         '<div class="world-analog" id="worldMainAnalog"></div>' +
         '<div class="world-info">' +
@@ -185,6 +185,14 @@
     });
   }
 
+  function focusHero() {
+    if (!view || !view.mounted) return;
+    var hero = view.el.querySelector('.world-hero');
+    if (hero && hero.focus) {
+      try { hero.focus({ preventScroll: true }); } catch (e) { try { hero.focus(); } catch (e2) {} }
+    }
+  }
+
   function deleteCity(id) {
     var cities = (store.get('cities') || []).slice();
     var target = null;
@@ -192,6 +200,8 @@
     if (!target) return;
     store.set('cities', next);
     if (store.get('mainCityId') === id) store.set('mainCityId', next.length ? next[0].id : 0);
+    // 删除后原按钮已从 DOM 移除，键盘/读屏焦点不能掉回 body：接到新的主城卡上
+    focusHero();
     F.ui.toast('已删除 ' + target.name);
   }
   function requestDeleteCity(id) {
@@ -209,6 +219,8 @@
   function setMain(id) {
     if (store.get('mainCityId') === id) return;
     store.set('mainCityId', id);
+    // 设为主城会整块重绘世界时钟；焦点从被移除的城市按钮接到新的主城卡，键盘用户不会瞬间丢焦点
+    focusHero();
   }
 
   function onClick(e) {

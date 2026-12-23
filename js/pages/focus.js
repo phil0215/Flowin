@@ -465,8 +465,11 @@
   function renderModes() {
     var host = q('focusModes');
     host.innerHTML = DATA.modes.map(function (m) {
-      return '<button type="button" role="tab" class="mode-chip' + (m.id === rt.mode ? ' active' : '') + '" data-mode="' + m.id + '" aria-selected="' + (m.id === rt.mode) + '">' + U.esc(m.name) + '</button>';
+      var active = m.id === rt.mode;
+      return '<button type="button" role="tab" id="focusMode-' + m.id + '" class="mode-chip' + (active ? ' active' : '') + '" data-mode="' + m.id + '" aria-selected="' + active + '" aria-controls="focusStage" tabindex="' + (active ? '0' : '-1') + '">' + U.esc(m.name) + '</button>';
     }).join('');
+    var stage = q('focusStage');
+    if (stage) stage.setAttribute('aria-labelledby', 'focusMode-' + rt.mode);
   }
 
   function syncPanels() {
@@ -574,7 +577,7 @@
         '</div>' +
         '<div class="mode-bar" id="focusModes" role="tablist" aria-label="心流模式"></div>' +
         '<div class="focus-grid">' +
-          '<section class="card focus-stage">' +
+          '<section class="card focus-stage" id="focusStage" role="tabpanel" aria-labelledby="focusMode-0">' +
             '<div class="orb-wrap">' +
               '<svg id="orbRing" class="orb-ring" viewBox="0 0 240 240" aria-hidden="true"></svg>' +
               '<div id="orb" class="orb"><span id="breathText">准备</span></div>' +
@@ -641,8 +644,40 @@
         okText: '切换', danger: true
       }).then(function (ok) {
         modeSwitchPending = false;
-        if (ok) setMode(next);
+        if (ok) {
+          setMode(next);
+          // 确认框关闭后旧按钮已被重建：把焦点交给新激活的模式页签，键盘用户不再被丢回页面顶部
+          var nb = el.querySelector('#focusModes [data-mode="' + next + '"]');
+          if (nb && nb.focus) nb.focus();
+        }
       });
+    });
+    // 心流模式栏沿用 WAI-ARIA tabs：方向键循环、Home/End 到首尾；有进度时仍走上面的确认框，不绕过业务确认
+    q('focusModes').addEventListener('keydown', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-mode]') : null;
+      if (!b || e.isComposing || e.keyCode === 229) return;
+      var idx = -1;
+      for (var i = 0; i < DATA.modes.length; i++) if (DATA.modes[i].id === rt.mode) { idx = i; break; }
+      if (idx < 0) return;
+      var nextIdx = -1;
+      if (e.key === 'ArrowRight') nextIdx = (idx + 1) % DATA.modes.length;
+      else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + DATA.modes.length) % DATA.modes.length;
+      else if (e.key === 'Home') nextIdx = 0;
+      else if (e.key === 'End') nextIdx = DATA.modes.length - 1;
+      if (nextIdx < 0) return;
+      if (e.preventDefault) e.preventDefault();
+      var nextId = DATA.modes[nextIdx].id;
+      if (nextId === rt.mode) return;
+      var host = q('focusModes');
+      var nextBtn = host && host.querySelector('[data-mode="' + nextId + '"]');
+      if (!nextBtn) return;
+      var modalBefore = F.ui.modalCount();
+      nextBtn.click();
+      // 无进度的直接切换会重建模式栏按钮；把焦点接回新激活页签。弹了确认框时保持弹层自己接管焦点。
+      if (F.ui.modalCount() === modalBefore) {
+        var activeBtn = q('focusModes').querySelector('[data-mode="' + rt.mode + '"]');
+        if (activeBtn && activeBtn.focus) activeBtn.focus();
+      }
     });
     q('btnFlowToggle').addEventListener('click', toggleFlow);
     q('btnFlowReset').addEventListener('click', requestReset);

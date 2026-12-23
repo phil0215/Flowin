@@ -484,8 +484,10 @@
       return;
     }
     host.innerHTML = list.map(function (a) {
-      return '<div class="card alarm-item' + (a.enabled ? ' on' : '') + '" data-id="' + a.id + '" role="button" tabindex="0" aria-label="编辑闹钟 ' + hm(a) + '">' +
-        '<div class="alarm-main">' +
+      // 只有左侧编辑区承担 role=button，右侧开关是独立兄弟控件：避免 role=button 里嵌 checkbox 的非法语义，
+      // 读屏不会把开关吞进整张卡片，键盘也能分别聚焦「编辑」与「开关」。
+      return '<div class="card alarm-item' + (a.enabled ? ' on' : '') + '" data-id="' + a.id + '">' +
+        '<div class="alarm-main" role="button" tabindex="0" data-id="' + a.id + '" aria-label="编辑闹钟 ' + hm(a) + '">' +
           '<div class="alarm-time">' + hm(a) + '</div>' +
           '<div class="alarm-meta"><span class="alarm-label">' + U.esc(a.label) + '</span><span class="alarm-repeat">' + U.esc(U.fmt.repeatText(a.repeatMode, a.repeatDays)) + '</span></div>' +
           '<div class="alarm-when" data-when="' + a.id + '"></div>' +
@@ -691,8 +693,8 @@
   }
   function onListKeyDown(e) {
     if (e.key !== 'Enter' && e.key !== ' ') return;
-    var item = e.target && e.target.closest ? e.target.closest('.alarm-item[data-id]') : null;
-    if (!item || (e.target && e.target.classList && e.target.classList.contains('alarm-toggle'))) return;
+    var item = e.target && e.target.closest ? e.target.closest('.alarm-main[data-id]') : null;
+    if (!item) return;
     if (e.preventDefault) e.preventDefault();
     var a = findAlarm(Number(item.getAttribute('data-id')));
     if (a) openEditor(a);

@@ -1,12 +1,12 @@
 'use strict';
-/* 随心流 Flowin v2 · 云主机第十八轮（网页端 v2.6.9.6）
+/* 随心流 Flowin v2 · 云主机第十八轮（网页端 v2.6.9.7）
  * 本轮只修功能地基，不改颜色 / 模板：
  *  1 坏数据隔离区有界：同键最多留 3 份、全部坏键最多 20 份，配额满时先淘汰最旧坏键，不再反复损坏吃满存储
  *  2 配额满时非 records 分片写入失败：同步裁剪内存记录到 600 条、落盘并重试原分片一次，设置/闹钟不再静默丢写
  *  3 跟随系统的深浅切换：主题层广播 theme:change，顶栏月亮/太阳图标与无障碍标签不再停留在旧系统态
  *  4 世界时钟窄屏日期：星期三不再被拆成孤零零的一个字换行
  *  5 残缺备份仅含城市/主城时不掐断正在运行的专注与秒表；含设置/记录/闹钟/计时器时仍按原逻辑复位
- *  6 版本 2.6.9.6 与资源清单一致
+ *  6 版本 2.6.9.7 与资源清单一致
  */
 const fs = require('fs');
 const path = require('path');
@@ -180,15 +180,15 @@ async function run() {
 
   /* 6. 版本与资源一致 */
   {
-    eq(SCRIPTS.length > 0 && HTML.indexOf('js/app.js?v=2.6.9.6') >= 0, true, '6 index 资源带 v2.6.9.6');
+    eq(SCRIPTS.length > 0 && HTML.indexOf('js/app.js?v=2.6.9.7') >= 0, true, '6 index 资源带 v2.6.9.7');
     const F = createApp().F;
-    eq(F.VERSION, '2.6.9.6', '6.1 F.VERSION=2.6.9.6');
+    eq(F.VERSION, '2.6.9.7', '6.1 F.VERSION=2.6.9.7');
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    ok(sw.indexOf("'flowin-v2.6.9.6'") >= 0, '6.2 sw 缓存版本 flowin-v2.6.9.6');
+    ok(sw.indexOf("'flowin-v2.6.9.7'") >= 0, '6.2 sw 缓存版本 flowin-v2.6.9.7');
     const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(man.version, '2.6.9.6', '6.3 离线清单版本 2.6.9.6');
+    eq(man.version, '2.6.9.7', '6.3 离线清单版本 2.6.9.7');
     const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-    ok(readme.indexOf('2.6.9.6') >= 0 && readme.indexOf('round18.test.js') >= 0, '6.4 README 版本与 round18 说明更新');
+    ok(readme.indexOf('2.6.9.7') >= 0 && readme.indexOf('round18.test.js') >= 0, '6.4 README 版本与 round18 说明更新');
   }
 
   console.log((fail ? 'FAIL' : 'PASS') + ' round18: ' + pass + ' passed, ' + fail + ' failed');

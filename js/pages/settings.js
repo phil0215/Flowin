@@ -63,7 +63,7 @@
             '<button type="button" class="btn ghost sm" id="btnResetSettings">恢复默认设置</button>' +
             '<button type="button" class="btn danger-text sm" id="btnClearAll">清空全部数据</button>' +
           '</div>' +
-          '<input type="file" id="importFile" accept=".json,application/json" class="hidden">' +
+          '<input type="file" id="importFile" accept=".json,application/json" class="hidden" aria-label="选择备份文件">' +
           '<p class="set-desc">备份格式为 JSON（schema ' + DATA.schema + '，v2），包含设置、心流记录、城市、主城、闹钟、稍后提醒与计时器；导入只替换备份中包含的分片，未包含的分片保持当前数据。</p>' +
         '</section>' +
 

@@ -86,7 +86,7 @@
       '<div class="card"><h2 class="section-title">小结</h2><p class="insight-text">' + U.esc(insight) + '</p></div>' +
       '<div class="card">' +
         '<div class="section-bar"><h2 class="section-title">最近记录</h2>' +
-          (records.length ? '<button type="button" id="btnClearRecords" class="btn danger-text sm">清空全部</button>' : '') +
+          (recent.length ? '<button type="button" id="btnClearRecords" class="btn danger-text sm">清空全部</button>' : '') +
         '</div>' + recHtml +
       '</div>';
   }
