@@ -6,6 +6,7 @@
 
   function mount(el, ctx) {
     el.innerHTML =
+      '<h1 class="sr-only" tabindex="-1">叶片时钟</h1>' +
       '<div class="flip-page">' +
         '<div class="flip-clock" id="flipClock" aria-hidden="true"></div>' +
         '<div class="flip-sub" aria-hidden="true"><span id="flipWeekday"></span><span class="flip-dot">·</span><span id="flipDateCN"></span></div>' +

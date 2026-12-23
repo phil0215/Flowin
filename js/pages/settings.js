@@ -18,7 +18,7 @@
 
   function template() {
     return '' +
-      '<div class="page-head"><h1 class="page-title">设置</h1></div>' +
+      '<div class="page-head"><h1 class="page-title" tabindex="-1">设置</h1></div>' +
       '<div class="settings-page"><div class="set-col">' +
 
         '<section class="card set-card">' +
@@ -93,7 +93,7 @@
   function stepper(key, size, label) {
     return '<div class="stepper sm" data-step="' + key + '" data-step-size="' + size + '">' +
       '<button type="button" data-delta="-1" aria-label="' + U.esc('减少' + (label || '')) + '">−</button>' +
-      '<span class="stepper-val" data-val-for="' + key + '"></span>' +
+      '<span class="stepper-val" data-val-for="' + key + '" aria-live="polite" aria-atomic="true"></span>' +
       '<button type="button" data-delta="1" aria-label="' + U.esc('增加' + (label || '')) + '">+</button></div>';
   }
 
@@ -283,6 +283,12 @@
           }
         } catch (err) { F.ui.toast('安装提示不可用', { type: 'warn' }); }
         syncControls();
+        // 安装提示只能使用一次：同步后按钮被隐藏，焦点若留在隐藏按钮上会掉回 body；交给相邻的诊断按钮。
+        var instBtn = q('#btnInstall');
+        if (instBtn && instBtn.classList.contains('hidden')) {
+          var diagBtn = q('#btnDiagnostics');
+          if (diagBtn && diagBtn.focus) { try { diagBtn.focus({ preventScroll: true }); } catch (err2) { try { diagBtn.focus(); } catch (err3) {} } }
+        }
         return;
       }
     }

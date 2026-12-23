@@ -234,6 +234,11 @@
     for (var mi = 0; mi < cities.length; mi++) if (cities[mi].id === mainId) { mainCity = cities[mi]; break; }
     if (!mainCity && cities.length) mainCity = cities[0];
     var wasMain = !!(mainCity && mainCity.id === id);
+    // 删除前在「其他城市」里的位置（不把主城算进去），删除后按同一槽位接住下一张卡，
+    // 不能直接拿完整 cities 下标去索引 others，否则删第一张副城市会跳过紧跟的那张。
+    var othersBefore = cities.filter(function (c) { return !mainCity || c.id !== mainCity.id; });
+    var delPos = -1;
+    for (var oi = 0; oi < othersBefore.length; oi++) if (othersBefore[oi].id === id) { delPos = oi; break; }
     var next = cities.filter(function (c) { return c.id !== id; });
     store.set('cities', next);
     if (wasMain || mainId === id) store.set('mainCityId', next.length ? next[0].id : 0);
@@ -249,7 +254,7 @@
         var mainNow = store.get('mainCityId');
         var others = next.filter(function (c) { return c.id !== mainNow; });
         if (others.length) {
-          var pick = others[Math.min(idx, others.length - 1)];
+          var pick = others[Math.min(delPos < 0 ? 0 : delPos, others.length - 1)];
           if (!focusCityButton(pick.id)) focusCityButton(others[0].id);
         } else focusAddButton();
       } else if (targetId) focusCityButton(targetId);

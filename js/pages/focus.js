@@ -607,6 +607,7 @@
     restoreSession();
     syncIdleDefaults(settings());
     el.innerHTML =
+      '<h1 class="sr-only" tabindex="-1">心流</h1>' +
       '<div class="focus-page">' +
         '<div class="card focus-head">' +
           '<div class="goal-info">' +
@@ -626,7 +627,7 @@
               '<div id="orb" class="orb"><span id="breathText">准备</span></div>' +
             '</div>' +
             '<div id="flowTime" class="flow-time" role="timer" aria-live="off" aria-label="' + (F.timed(rt.mode) ? '心流剩余时间' : '心流已用时间') + '">25:00</div>' +
-            '<div id="flowStatus" class="flow-status">准备开始</div>' +
+            '<div id="flowStatus" class="flow-status" aria-live="polite" aria-atomic="true">准备开始</div>' +
             '<div id="hintText" class="flow-hint"></div>' +
             '<div class="flow-actions">' +
               '<button type="button" id="btnFlowToggle" class="btn primary lg">开始</button>' +
@@ -638,7 +639,7 @@
               '<h3 class="side-title">时长</h3>' +
               '<div class="stepper-row">' +
                 '<button type="button" class="stepper-btn" id="durMinus" aria-label="减少时长">−</button>' +
-                '<span class="stepper-val" id="durVal">25 分钟</span>' +
+                '<span class="stepper-val" id="durVal" aria-live="polite" aria-atomic="true">25 分钟</span>' +
                 '<button type="button" class="stepper-btn" id="durPlus" aria-label="增加时长">+</button>' +
               '</div>' +
               '<div class="chip-row" id="durPresets"></div>' +

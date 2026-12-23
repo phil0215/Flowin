@@ -19,7 +19,7 @@
       return;
     }
     el.innerHTML =
-      '<div class="page-head"><h1 class="page-title">时钟</h1></div>' +
+      '<div class="page-head"><h1 class="page-title" tabindex="-1">时钟</h1></div>' +
       '<div class="tabs" role="tablist" aria-label="时钟功能">' +
         TABS.map(function (t) {
           var active = t.key === tab;

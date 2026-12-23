@@ -34,6 +34,19 @@
     return el;
   }
 
+  function usableFocus(el) {
+    if (!el || typeof el.focus !== 'function' || !document.contains(el)) return false;
+    if (el.disabled) return false;
+    try { if (el.closest && el.closest('.hidden, [hidden]')) return false; } catch (e) {}
+    return true;
+  }
+  function focusPageFallback() {
+    var target = document.querySelector('#app h1[tabindex="-1"]') || document.querySelector('#app .page-title[tabindex="-1"]') || document.getElementById('app');
+    if (!target || typeof target.focus !== 'function') return false;
+    try { target.focus({ preventScroll: true }); } catch (e) { try { target.focus(); } catch (e2) { return false; } }
+    return document.activeElement === target;
+  }
+
   /* ---------------- 模态框 ---------------- */
   function modal(opts) {
     opts = opts || {};
@@ -68,7 +81,15 @@
       if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
       syncBodyLock();
       if (typeof opts.onClose === 'function') { try { opts.onClose(result); } catch (e) {} }
-      try { if (lastFocus && lastFocus.focus && document.contains(lastFocus)) lastFocus.focus(); } catch (e) {}
+      var restored = false;
+      try {
+        if (usableFocus(lastFocus)) {
+          lastFocus.focus();
+          restored = document.activeElement === lastFocus;
+        }
+      } catch (e) {}
+      // 打开弹层时的触发按钮可能已被隐藏（如安装到桌面）或随列表重绘被移除；焦点不能悬空掉回 body。
+      if (!restored && document.activeElement === document.body) focusPageFallback();
     }
     wrap.addEventListener('mousedown', function (e) { if (e.target === wrap && opts.dismissible !== false) close(); });
     var closeBtn = wrap.querySelector('.modal-close');
@@ -85,6 +106,15 @@
       if (first && first.focus) first.focus();
     } catch (e) {}
     return entry;
+  }
+
+  /* 路由切换时统一关闭仍开着的模态框（自顶向下，确认框按 onClose 解析为 false） */
+  function closeModals() {
+    while (modals.length) {
+      var top = modals[modals.length - 1];
+      try { top.close(); } catch (e) { modals.pop(); }
+    }
+    syncBodyLock();
   }
 
   /* ---------------- 确认框（Promise<boolean>） ---------------- */
@@ -311,7 +341,7 @@
   }
 
   F.ui = {
-    toast: toast, modal: modal, confirm: confirmDialog,
+    toast: toast, modal: modal, confirm: confirmDialog, closeModals: closeModals,
     overlay: overlay, overlayClose: overlayClose, overlayGet: overlayGet, overlayCloseAll: overlayCloseAll,
     palette: palette, init: init,
     modalCount: function () { return modals.length; }

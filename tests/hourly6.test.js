@@ -1,5 +1,5 @@
 'use strict';
-/* 随心流 Flowin v2 · 每小时吐槽整改 #6（网页端 v2.6.9.12，基于 v2.6.1）
+/* 随心流 Flowin v2 · 每小时吐槽整改 #6（网页端 v2.6.9.13，基于 v2.6.1）
  * 覆盖：
  *  1 深呼吸暂停中切换节奏：保留已走时间并按新节奏重算呼吸相位（不再无确认清零）
  *  2 屏幕常亮申请失败：不残留持有者、叶片时钟按钮不谎报「常亮已开」，再次点击可重试
@@ -222,11 +222,11 @@ async function run() {
     c.$('.seg[data-key="colorMode"] button[data-val="2"]').click();
     eq(c.$('.seg[data-key="colorMode"] button[data-val="2"]').getAttribute('aria-pressed'), 'true', '6 切深色后 aria-pressed 同步');
     eq(c.$('.seg[data-key="colorMode"] button[data-val="1"]').getAttribute('aria-pressed'), 'false', '6 旧选项 aria-pressed=false');
-    eq(F.VERSION, '2.6.9.12', '6 版本号 2.6.9.12');
+    eq(F.VERSION, '2.6.9.13', '6 版本号 2.6.9.13');
     ok(c.pageErrors.length === 0, '6 无页面错误 ' + c.pageErrors.join('|'));
   }
 
-  console.log('\n每小时吐槽整改 #6（网页端 v2.6.9.12）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
+  console.log('\n每小时吐槽整改 #6（网页端 v2.6.9.13）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
   process.exit(fail ? 1 : 0);
 }
 

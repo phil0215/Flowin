@@ -46,10 +46,18 @@
     return (title ? title + ' · ' : '') + (F.DATA ? F.DATA.appName : '随心流') + ' Flowin';
   }
 
+  function focusRouteHeading() {
+    if (!container) return;
+    var target = container.querySelector('h1[tabindex="-1"]') || container.querySelector('.page-title[tabindex="-1"]') || container;
+    if (!target || typeof target.focus !== 'function') return;
+    try { target.focus({ preventScroll: true }); } catch (e) { try { target.focus(); } catch (e2) {} }
+  }
+
   function render(force) {
     if (!container) return;
     var hash = location.hash || '';
     if (hash === lastHash && !force) return;
+    var hadRoute = lastHash !== null;
     lastHash = hash;
     var info = parse(hash);
     var m = resolve(info.path);
@@ -62,6 +70,11 @@
       lastHash = canon;
     }
 
+    // 浏览器前进/后退或改 hash 切路由时，上一页打开的编辑器/确认框/诊断弹层不能继续悬在新页面上；
+    // 先按正常 close 流程关掉（确认框会 resolve false），再清理旧页，避免旧表单盖着新页面、关闭后焦点掉 body。
+    if (hadRoute && F.ui && typeof F.ui.closeModals === 'function') {
+      try { F.ui.closeModals(); } catch (e) { F.errors && F.errors.push('err', 'route close modals: ' + ((e && e.message) || e), '', 0); }
+    }
     if (typeof cleanup === 'function') {
       try { cleanup(); } catch (e) { F.errors && F.errors.push('err', 'route cleanup: ' + ((e && e.message) || e), '', 0); }
     }
@@ -91,6 +104,9 @@
     if (typeof onChange === 'function') { try { onChange(ctx); } catch (e) {} }
     bus.emit('route:change', ctx);
     try { global.scrollTo(0, 0); } catch (e) {}
+    // 路由切换会移除旧页 DOM，浏览器前进/后退、改 hash、命令面板/按钮跳转后焦点会掉到 body；
+    // 仅当焦点确实丢了才接到新页标题（没有标题的页落 #app），不抢顶栏/子页签等仍然有效的焦点。
+    if (hadRoute && location.hash === mountHash && current === ctx && document.activeElement === document.body) focusRouteHeading();
   }
 
   var router = (F.router = {
