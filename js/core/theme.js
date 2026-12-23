@@ -24,6 +24,8 @@
     html.dataset.font = s.fontScale === 1 ? 'lg' : 'std';
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', t === 'dark' ? '#1D2129' : '#FFFFFF');
+    // 跟随系统时系统深浅切换不会触发 settings 变更，必须由主题层广播，顶栏图标 / 无障碍标签才会同步
+    try { if (F.bus) F.bus.emit('theme:change', t); } catch (e) {}
     return t;
   }
 

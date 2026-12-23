@@ -64,7 +64,7 @@
             '<button type="button" class="btn danger-text sm" id="btnClearAll">清空全部数据</button>' +
           '</div>' +
           '<input type="file" id="importFile" accept=".json,application/json" class="hidden">' +
-          '<p class="set-desc">备份格式为 JSON（schema ' + DATA.schema + '，v2），包含设置、心流记录、城市、闹钟、稍后提醒与计时器；导入只替换备份中包含的分片，未包含的分片保持当前数据。</p>' +
+          '<p class="set-desc">备份格式为 JSON（schema ' + DATA.schema + '，v2），包含设置、心流记录、城市、主城、闹钟、稍后提醒与计时器；导入只替换备份中包含的分片，未包含的分片保持当前数据。</p>' +
         '</section>' +
 
         '<section class="card set-card">' +
@@ -159,16 +159,19 @@
       catch (e) { F.ui.toast('JSON 解析失败', { type: 'warn' }); return; }
       var v = F.backup.validate(obj);
       if (!v.ok) { F.ui.toast(v.error, { type: 'warn' }); return; }
-      F.ui.confirm({ title: '导入备份', body: '导入只覆盖备份中包含的分片（设置、心流记录、闹钟、城市、计时器），未包含的分片保持当前数据。确定继续？', okText: '导入', danger: true })
+      F.ui.confirm({ title: '导入备份', body: '导入只覆盖备份中包含的分片（设置、心流记录、城市、主城、闹钟、稍后提醒、计时器），未包含的分片保持当前数据。确定继续？', okText: '导入', danger: true })
         .then(function (ok) {
           if (!ok) return;
           // 第九轮：先导入、成功后再停止当前运行态并清会话键。
           // 旧顺序无论导入是否成功都先 resetRuntime，导入失败会把正在跑的专注/秒表也一并掐掉。
           var res = F.backup.importData(obj);
           if (res.ok) {
-            F.storage.remove('focusSession');
-            F.storage.remove('swSession');
-            if (F.app && F.app.resetRuntime) F.app.resetRuntime();
+            // 仅导入城市/主城的备份不碰运行会话，避免无谓掐断正在进行的专注与秒表
+            if (res.affectsRuntime !== false) {
+              F.storage.remove('focusSession');
+              F.storage.remove('swSession');
+              if (F.app && F.app.resetRuntime) F.app.resetRuntime();
+            }
             var allShards = ['settings', 'records', 'cities', 'mainCityId', 'alarms', 'snooze', 'timers'];
             var labels = { settings: '设置', records: '心流记录', cities: '城市', mainCityId: '主城', alarms: '闹钟', snooze: '稍后提醒', timers: '计时器' };
             var applied = (res.applied || []).filter(function (k) { return allShards.indexOf(k) >= 0; });

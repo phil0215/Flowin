@@ -83,6 +83,7 @@
       try { if (F.pages && F.pages.focus && F.pages.focus._saveSession) F.pages.focus._saveSession(true); } catch (e) {}
       try { if (F.pages && F.pages.stopwatch && F.pages.stopwatch._saveSession) F.pages.stopwatch._saveSession(true); } catch (e) {}
     }
+    F.bus.on('theme:change', function () { syncChrome(); });
     global.addEventListener('pagehide', flushAll);
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') flushAll();

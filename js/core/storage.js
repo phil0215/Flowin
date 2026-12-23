@@ -11,6 +11,8 @@
   var PREFIX = DATA.storagePrefix || 'flowin.v2.';
   var failures = 0;
   var QUOTA_LIMIT = 5 * 1024 * 1024;
+  var MAX_BAD_TOTAL = 20;
+  var MAX_BAD_SAME = 3;
 
   function ls() { try { return global.localStorage; } catch (e) { return null; } }
 
@@ -46,7 +48,36 @@
     },
     quarantine: function (key, raw) {
       var s = ls(); if (!s) return;
-      try { s.setItem(PREFIX + 'bad.' + key + '.' + Date.now(), String(raw).slice(0, 5000)); } catch (e) {}
+      var prefix = PREFIX + 'bad.' + String(key) + '.';
+      var newKey = prefix + Date.now();
+      var val = String(raw).slice(0, 5000);
+      function badKeys() {
+        var arr = [];
+        try {
+          for (var i = 0; i < s.length; i++) {
+            var k = s.key(i);
+            if (k && k.indexOf(PREFIX + 'bad.') === 0) arr.push(k);
+          }
+        } catch (e) {}
+        return arr.sort();
+      }
+      try {
+        // 隔离区必须有界：同一个键最多留最近 3 份、全部坏数据最多 20 份，避免反复损坏把 localStorage 配额吃满
+        var same = badKeys().filter(function (k) { return k.indexOf(prefix) === 0; });
+        while (same.length >= MAX_BAD_SAME) { var v1 = same.shift(); try { s.removeItem(v1); } catch (e1) {} }
+        var all = badKeys();
+        while (all.length >= MAX_BAD_TOTAL) { var v2 = all.shift(); try { s.removeItem(v2); } catch (e2) {} }
+        s.setItem(newKey, val);
+      } catch (e) {
+        // 配额已满：再淘汰最旧坏数据重试，仍失败则放弃隔离，不阻塞读取回退
+        try {
+          var rest = badKeys();
+          for (var t = 0; t < 3 && rest.length; t++) {
+            try { s.removeItem(rest.shift()); } catch (e3) {}
+            try { s.setItem(newKey, val); return; } catch (e4) {}
+          }
+        } catch (e5) {}
+      }
     },
     legacyHas: function (legacyName) {
       var s = ls(), lk = (DATA.legacyKeys || {})[legacyName];

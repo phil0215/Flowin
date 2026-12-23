@@ -293,11 +293,13 @@
   function persistNow(name) {
     if (!defs[name]) return true;
     var ok = S.set(name, state[name]);
-    // 配额满时 records 自身写失败：释放旧大数组后同步裁剪内存并重试一次，避免每次写入都失败、刷新后丢记录
-    if (!ok && name === 'records' && Array.isArray(state.records) && state.records.length > 600) {
+    // 配额满时：records 裁到最新 600 条腾出空间。records 自身失败则直接重试；设置/闹钟等分片失败则
+    // 释放空间后重试一次原分片，同时把内存记录同步裁剪并刷新 UI，避免「界面已改、刷新回退旧值」
+    if (!ok && Array.isArray(state.records) && state.records.length > 600) {
       state.records = state.records.slice(0, 600);
-      ok = S.set('records', state.records);
-      if (ok) emit('records');
+      var freed = S.set('records', state.records);
+      ok = name === 'records' ? freed : S.set(name, state[name]);
+      emit('records');
     }
     return ok;
   }

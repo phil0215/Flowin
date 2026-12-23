@@ -235,6 +235,7 @@
 .world-region { margin-top: 2px; font-size: 0.8125rem; color: var(--text-secondary); word-break: break-word; }
 .world-digital { margin-top: 8px; font-size: clamp(2.4rem, 4.5vw, 3.25rem); font-weight: 700; line-height: 1.15; }
 .world-date, .world-diff { font-size: 0.8125rem; color: var(--text-secondary); }
+.world-date { word-break: keep-all; }
 
 .city-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
 .city-card {

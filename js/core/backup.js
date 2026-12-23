@@ -53,7 +53,10 @@
         ['settings', 'records', 'cities', 'mainCityId', 'alarms', 'snooze', 'timers'].forEach(function (k) {
           if (obj.data[k] !== undefined) applied.push(k);
         });
-        return { ok: true, applied: applied, counts: { records: st.records.length, alarms: st.alarms.length, cities: st.cities.length } };
+        // 只有导入会影响运行中会话的依赖分片时才需要复位；仅导入城市/主城的残缺备份不应掐断正在跑的专注与秒表
+        var rtKeys = ['settings', 'records', 'alarms', 'snooze', 'timers'];
+        var affectsRuntime = applied.some(function (k) { return rtKeys.indexOf(k) >= 0; });
+        return { ok: true, applied: applied, affectsRuntime: affectsRuntime, counts: { records: st.records.length, alarms: st.alarms.length, cities: st.cities.length } };
       } catch (e) {
         return { ok: false, error: String((e && e.message) || e) };
       }
