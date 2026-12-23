@@ -1,7 +1,7 @@
 {
   "app": "Flowin",
-  "version": "2.4.1",
-  "generatedAt": "2026-12-23T09:43:48Z",
+  "version": "2.5.0",
+  "generatedAt": "2026-12-23T10:23:45Z",
   "assets": [
     "index.html",
     "offline.html",

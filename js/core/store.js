@@ -56,7 +56,10 @@
       if (!isFinite(ts) || !isFinite(minutes)) continue;
       if (!isFinite(mode) || mode < 0 || mode > 5) continue;
       if (minutes < 0 || minutes > 1440) continue;
-      var tag = typeof r.tag === 'string' && r.tag.trim() ? r.tag.trim().slice(0, 8) : '专注';
+      var defTag = mode === 0 ? '专注' : ((DATA.modes[mode] && DATA.modes[mode].name) || '专注');
+      var tag = typeof r.tag === 'string' && r.tag.trim() ? r.tag.trim().slice(0, 8) : defTag;
+      // 旧版本把休息/睡眠记录也标成「专注」：加载/导入时归一为模式名，避免污染标签分布
+      if (mode !== 0 && tag === '专注') tag = defTag;
       out.push({ ts: ts, mode: mode, minutes: minutes, tag: tag });
     }
     return out;

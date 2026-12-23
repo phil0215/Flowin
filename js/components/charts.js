@@ -7,7 +7,7 @@
   function barChart(days) {
     var max = 1;
     for (var i = 0; i < days.length; i++) if (days[i].minutes > max) max = days[i].minutes;
-    var html = '<div class="bars" role="img" aria-label="近 7 天专注分钟">';
+    var html = '<div class="bars" role="img" aria-label="近 7 天心流分钟">';
     for (var j = 0; j < days.length; j++) {
       var d = days[j];
       var h = d.minutes > 0 ? Math.max(8, Math.round(d.minutes / max * 100)) : 0;
@@ -22,7 +22,7 @@
   function heatmap(hm) {
     var html = '<div class="heat-wrap">' +
       '<div class="heat-weekdays"><span style="grid-row:1">一</span><span style="grid-row:3">三</span><span style="grid-row:5">五</span><span style="grid-row:7">日</span></div>' +
-      '<div class="heat-grid" role="img" aria-label="近 ' + hm.days.length + ' 天专注热力图">';
+      '<div class="heat-grid" role="img" aria-label="近 ' + hm.days.length + ' 天心流热力图">';
     for (var i = 0; i < hm.days.length; i++) {
       var d = hm.days[i];
       var cls = d.future ? 'heat-future' : ('heat-lv' + d.level);

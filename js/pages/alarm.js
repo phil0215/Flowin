@@ -146,10 +146,12 @@
     F.ui.toast('已稍后提醒 · ' + U.fmt.hm(nd.getHours(), nd.getMinutes()) + ' 再次响铃（剩 ' + (r.left - 1) + ' 次）', { type: 'ok' });
   }
 
-  /* 错过的单次闹钟自动关闭：目标时刻已过且不在响铃/排队中 → enabled=false 并清掉它的稍后提醒，
-   * 避免「昨天 07:00 的单次闹钟」明天又响，或永远显示「下次 明天 07:00」。 */
+  /* 错过的单次闹钟自动关闭：目标时刻已过且不在响铃/排队/稍后提醒中 → enabled=false 并清掉它的稍后提醒，
+   * 避免「昨天 07:00 的单次闹钟」明天又响，或永远显示「下次 明天 07:00」。
+   * 注意：已经点过「稍后提醒」的单次闹钟仍活跃在 snooze 队列里，不能按原目标时刻判过期。 */
   function expireOnceAlarms(nowTs) {
     var list = store.get('alarms') || [], expired = [];
+    var snoozeQ = store.get('snooze') || [];
     for (var i = 0; i < list.length; i++) {
       var a = list[i];
       if (!a.enabled || a.repeatMode !== 0 || !a.date) continue;
@@ -159,6 +161,15 @@
       var inPending = false;
       for (var j = 0; j < pending.length; j++) if (pending[j].alarm.id === a.id) { inPending = true; break; }
       if (inPending) continue;
+      var hasLiveSnooze = false;
+      for (var k = 0; k < snoozeQ.length; k++) {
+        if (snoozeQ[k].alarmId !== a.id) continue;
+        // 只认挂在原目标时刻之后合理尾巴内的稍后提醒；几天前的陈旧 snooze 不能把过期单次闹钟“续命”
+        var maxTail = (Math.max(1, Number(a.snoozeMinutes) || 1) * Math.max(1, Number(a.snoozeTimes) || 1) + 5) * 60000;
+        var fireAt = Number(snoozeQ[k].fireAt);
+        if (isFinite(fireAt) && fireAt >= target - 60000 && fireAt <= target + maxTail) { hasLiveSnooze = true; break; }
+      }
+      if (hasLiveSnooze) continue;
       expired.push(a.id);
     }
     if (!expired.length) return;

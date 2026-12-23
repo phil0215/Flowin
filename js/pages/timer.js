@@ -13,6 +13,7 @@
   var view = null;
   var nowFn = function () { return Date.now(); };
   var LAST_KEY = 'timerLast';
+  var RING_KEY = 'timerRing';
 
   /* 记住上次设置的计时时长；首次使用默认 5 分钟（不再写死 2:00） */
   function defaultPicker() {
@@ -38,9 +39,48 @@
     return t.running ? Math.max(0, t.endAt - now) : Math.max(0, t.remainMs);
   }
 
+  /* 响铃状态持久化：计时器到点会先从 timers 移除，如果此时刷新/崩溃，浮层与排队会一起丢；
+   * 把正在响的与排队的计时器存到 flowin.v2.timerRing，下次启动恢复浮层，避免「计时结束了但没人告诉我」。 */
+  function saveRingState() {
+    try {
+      if (!F.storage) return;
+      if (!ringing && !pending.length) { F.storage.remove(RING_KEY); return; }
+      F.storage.set(RING_KEY, {
+        ringing: ringing ? { id: ringing.id, totalSec: ringing.totalSec } : null,
+        pending: pending.map(function (t) { return { id: t.id, totalSec: t.totalSec }; }),
+        savedAt: nowFn()
+      });
+    } catch (e) {}
+  }
+  function restoreRingState() {
+    var saved = null;
+    try { saved = F.storage ? F.storage.get(RING_KEY, null) : null; } catch (e) {}
+    if (!saved || typeof saved !== 'object') return;
+    function sanitize(t) {
+      if (!t || typeof t !== 'object') return null;
+      var id = Number(t.id), totalSec = Math.floor(Number(t.totalSec));
+      if (!isFinite(id) || !isFinite(totalSec) || totalSec <= 0) return null;
+      return { id: id, totalSec: totalSec };
+    }
+    var r = sanitize(saved.ringing);
+    if (!r) { try { F.storage.remove(RING_KEY); } catch (e) {} return; }
+    ringing = r;
+    pending = [];
+    if (Array.isArray(saved.pending)) {
+      for (var i = 0; i < saved.pending.length; i++) {
+        var p = sanitize(saved.pending[i]);
+        if (p) pending.push(p);
+      }
+    }
+    var s = store.get('settings');
+    if (s.timerRingtone !== DATA.ringtoneSilent) F.audio.startAlarmLoop();
+    renderRingOverlay();
+  }
+
   /* ---------------- 响铃 ---------------- */
   function startRinging(t) {
     ringing = { id: t.id, totalSec: t.totalSec };
+    saveRingState();
     var s = store.get('settings');
     if (s.timerRingtone !== DATA.ringtoneSilent) F.audio.startAlarmLoop();
     F.notify.vibrate([200, 100, 200]);
@@ -65,6 +105,7 @@
     F.ui.overlayClose('timerRingOverlay');
     ringing = null;
     if (pending.length) startRinging(pending.shift());
+    else saveRingState();
   }
   function resetRuntime() {
     F.audio.stopAlarmLoop();
@@ -72,6 +113,7 @@
     ringing = null;
     pending = [];
     cancelPending = {};
+    try { if (F.storage) F.storage.remove(RING_KEY); } catch (e) {}
   }
 
   /* ---------------- 计时推进 ---------------- */
@@ -88,10 +130,12 @@
       if (ringing) pending.push(finished[j]);
       else startRinging(finished[j]);
     }
+    if (finished.length) saveRingState();
     if (view && view.mounted) updateCountdowns(now);
   }
   function init() {
     if (tickTimer) return;
+    restoreRingState();
     tickTimer = setInterval(tick, 250);
   }
 
@@ -187,6 +231,7 @@
     pending = pending.filter(function (t) { return t.id !== id; });
     store.set('timers', arr);
     if (ringing && ringing.id === id) stopRinging();
+    else saveRingState();
   }
 
   function requestCancelTimer(id) {

@@ -143,11 +143,22 @@
     return out;
   }
 
+  function modeNameOf(mode) {
+    return (DATA.modes[mode] && DATA.modes[mode].name) || '专注';
+  }
+  /* 标签归一：旧版本把休息/睡眠记录也写成「专注」，统计时按模式名回退，与最近记录列保持同一口径 */
+  function normalizedTag(r) {
+    var mode = Number(r.mode);
+    var tag = typeof r.tag === 'string' ? r.tag.trim() : '';
+    if (!tag) return mode === 0 ? '专注' : modeNameOf(mode);
+    if (mode !== 0 && mode >= 0 && mode < DATA.modes.length && tag === '专注') return modeNameOf(mode);
+    return tag;
+  }
   function tagMinutes(records) {
     var map = {}, out = [];
     for (var i = 0; i < records.length; i++) {
       var r = records[i];
-      var tag = r.tag || '专注';
+      var tag = normalizedTag(r);
       if (!map[tag]) { map[tag] = { tag: tag, minutes: 0, count: 0 }; out.push(map[tag]); }
       map[tag].minutes += r.minutes || 0;
       map[tag].count++;

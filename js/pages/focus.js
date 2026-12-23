@@ -41,6 +41,12 @@
     if (typeof tag === 'string' && tag && !(mode !== 0 && tag === '专注')) return tag;
     return mode === 0 ? '专注' : modeName(mode);
   }
+  /* 标签选项：专注模式用原标签表；休息/睡眠把模式名作为默认项显示出来，并去掉会误导的「专注」 */
+  function tagsForMode(mode) {
+    if (mode === 0) return DATA.tags;
+    var def = modeName(mode);
+    return [def].concat(DATA.tags.filter(function (t) { return t !== '专注' && t !== def; }));
+  }
 
   function defaultMinutesFor(mode) {
     var s = settings();
@@ -425,7 +431,9 @@
     }).join('');
     q('moodTip').textContent = DATA.moods[U.clampInt(rt.moodIndex, 0, DATA.moods.length - 1)].tip;
 
-    q('tagSeg').innerHTML = DATA.tags.map(function (t) {
+    var tagTitle = q('tagTitle');
+    if (tagTitle) tagTitle.textContent = rt.mode === 0 ? '专注标签' : '记录标签';
+    q('tagSeg').innerHTML = tagsForMode(rt.mode).map(function (t) {
       return '<button type="button" class="chip' + (t === rt.tag ? ' active' : '') + '" data-tag="' + U.esc(t) + '">' + U.esc(t) + '</button>';
     }).join('');
 
@@ -465,7 +473,7 @@
     q('fGoal').textContent = String(goal);
     q('fGoalBar').style.width = Math.min(100, Math.round(today / goal * 100)) + '%';
     q('fStreak').textContent = '连续 ' + st.current + ' 天';
-    q('fOpenAnalytics').textContent = '已完成 ' + records.length + ' 次 ›';
+    q('fOpenAnalytics').textContent = '已完成 ' + records.length + ' 次心流 ›';
   }
 
   function q(id) { return view.el.querySelector('#' + id); }
@@ -481,7 +489,7 @@
           '</div>' +
           '<div class="head-side">' +
             '<span class="streak-chip" id="fStreak">连续 0 天</span>' +
-            '<button type="button" class="link-btn" id="fOpenAnalytics">已完成 0 次 ›</button>' +
+            '<button type="button" class="link-btn" id="fOpenAnalytics">已完成 0 次心流 ›</button>' +
           '</div>' +
         '</div>' +
         '<div class="mode-bar" id="focusModes" role="tablist" aria-label="心流模式"></div>' +
@@ -521,7 +529,7 @@
               '<p class="side-hint" id="moodTip"></p>' +
             '</section>' +
             '<section class="card side-card" id="panelTag">' +
-              '<h3 class="side-title">专注标签</h3>' +
+              '<h3 class="side-title" id="tagTitle">专注标签</h3>' +
               '<div class="chip-row" id="tagSeg"></div>' +
             '</section>' +
             '<section class="card side-card" id="panelAmbient">' +
