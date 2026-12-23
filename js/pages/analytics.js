@@ -99,6 +99,16 @@
     function render() { el.innerHTML = buildHtml(); }
     function recordCount() { return (store.get('records') || []).length; }
 
+    /* 第十四轮：分析页整个口径都依赖「今天 / 本周 / 连续 N 天」，挂着过 0 点必须自动重算。
+     * 每 30 秒比一次自然日键（开销可忽略），跨日才整页重绘；卸载时清掉定时器。 */
+    var lastDayKey = U.fmt.ymd(new Date(Date.now()));
+    var dayTimer = setInterval(function () {
+      var k = U.fmt.ymd(new Date(Date.now()));
+      if (k === lastDayKey) return;
+      lastDayKey = k;
+      render();
+    }, 30000);
+
     function onClick(e) {
       var t = e.target;
       if (!t.closest) return;
@@ -146,16 +156,9 @@
     unsubs.push(store.subscribe('settings', render));
     render();
 
-    // 跨午夜自动刷新：统计页整夜挂在平板上，过了 0 点「今日 / 本周 / 近 7 天 / 热力图」必须切到新的一天
-    var lastDay = U.fmt.ymd(new Date(Date.now()));
-    var dayTimer = setInterval(function () {
-      var k = U.fmt.ymd(new Date(Date.now()));
-      if (k !== lastDay) { lastDay = k; render(); }
-    }, 15000);
-
     return function cleanup() {
-      clearInterval(dayTimer);
       el.removeEventListener('click', onClick);
+      clearInterval(dayTimer);
       unsubs.forEach(function (fn) { try { fn(); } catch (e) {} });
     };
   }
