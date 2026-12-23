@@ -12,6 +12,9 @@
   var view = null;
   var tickTimer = 0;
   var nowFn = function () { return Date.now(); };
+  var RING_KEY = 'alarmRing';
+  var RING_TTL_MS = 10 * 60 * 1000; // 响铃/排队快照仅 10 分钟内可信：隔夜重开不能把昨天的响铃浮层复活
+  var lastRingSaveAt = 0;
   var CATCHUP_MS = 2 * 60000;               // 被节流跳过的整分钟，只有离它起点 ≤2 分钟才补响（最多迟到约 2 分钟）
   var CATCHUP_MAX_GAP_MS = 30 * 60000;      // 两次判定间隔超过 30 分钟视为切后台/休眠很久，不补响旧闹钟
 
@@ -116,6 +119,73 @@
   }
 
   /* ---------------- 响铃 / 稍后提醒 / 停止 ---------------- */
+  function saveRingState() {
+    if (!F.storage) return;
+    if (!ringing && !pending.length) { lastRingSaveAt = 0; F.storage.remove(RING_KEY); return; }
+    lastRingSaveAt = nowFn();
+    F.storage.set(RING_KEY, {
+      ringing: ringing ? { alarmId: ringing.alarm.id, left: ringing.left } : null,
+      pending: pending.map(function (p) { return { alarmId: p.alarm.id, left: p.left }; }),
+      savedAt: lastRingSaveAt
+    });
+  }
+
+  function clampRingLeft(alarm, raw) {
+    var max = Number(alarm && alarm.snoozeTimes);
+    if (!isFinite(max)) max = 3;
+    max = Math.max(0, Math.min(10, Math.floor(max)));
+    var n = Number(raw);
+    if (!isFinite(n)) return max;
+    return Math.max(0, Math.min(max, Math.floor(n)));
+  }
+
+  /* 刷新/闪退重开后恢复正在响铃的闹钟与同分钟排队：
+   * 以前响铃状态只在内存里，闹钟刚响时误刷新页面 → 浮层消失、铃声停、单次闹钟还可能被当成过期关闭。 */
+  function restoreRingState() {
+    if (!F.storage) return;
+    var saved = F.storage.get(RING_KEY, null);
+    if (!saved || typeof saved !== 'object') return;
+    var nowTs = nowFn();
+    var savedAt = Number(saved.savedAt);
+    if (!isFinite(savedAt) || nowTs - savedAt > RING_TTL_MS || savedAt - nowTs > 60000) {
+      F.storage.remove(RING_KEY);
+      return;
+    }
+    var ringingId = 0;
+    var restoredRinging = null;
+    if (saved.ringing && typeof saved.ringing === 'object') {
+      var ra = findAlarm(Number(saved.ringing.alarmId));
+      if (ra && ra.enabled) {
+        ringingId = ra.id;
+        restoredRinging = { alarm: ra, left: clampRingLeft(ra, saved.ringing.left) };
+      }
+    }
+    var restoredPending = [];
+    if (Array.isArray(saved.pending)) {
+      saved.pending.slice(0, 50).forEach(function (p) {
+        if (!p || typeof p !== 'object') return;
+        var pa = findAlarm(Number(p.alarmId));
+        if (!pa || !pa.enabled || pa.id === ringingId) return;
+        if (restoredPending.some(function (x) { return x.alarm.id === pa.id; })) return;
+        restoredPending.push({ alarm: pa, left: clampRingLeft(pa, p.left) });
+      });
+    }
+    if (restoredRinging) {
+      pending = restoredPending;
+      lastMinuteKey = minuteKeyOf(new Date(nowTs));
+      startRinging(restoredRinging.alarm, restoredRinging.left);
+      return;
+    }
+    if (restoredPending.length) {
+      pending = restoredPending;
+      lastMinuteKey = minuteKeyOf(new Date(nowTs));
+      saveRingState();
+      drainRings(nowTs);
+      return;
+    }
+    F.storage.remove(RING_KEY);
+  }
+
   function startRinging(alarm, left) {
     if (!alarm) return;
     ringing = { alarm: U.clone(alarm), left: left == null ? alarm.snoozeTimes : left };
@@ -123,6 +193,7 @@
     F.notify.vibrate([200, 100, 200, 100, 200]);
     F.notify.show('闹钟', hm(alarm) + ' · ' + alarm.label, { tag: 'flowin-alarm-' + alarm.id });
     renderRingOverlay();
+    saveRingState();
   }
 
   function renderRingOverlay() {
@@ -149,6 +220,7 @@
     var q = (store.get('snooze') || []).filter(function (x) { return x.alarmId !== id; });
     store.set('snooze', q);
     pending = pending.filter(function (p) { return p.alarm.id !== id; });
+    saveRingState();
   }
 
   function snoozeRing() {
@@ -165,6 +237,7 @@
     F.ui.overlayClose('alarmRingOverlay');
     ringing = null;
     drainRings(nowFn());
+    saveRingState();
     refreshPage();
     // 点了稍后提醒后给一个明确的落地反馈：再次响铃的具体时刻 + 剩余次数（浮层已关，不能静默）
     var nd = new Date(fireAt);
@@ -220,6 +293,7 @@
     pending = pending.filter(function (p) { return p.alarm.id !== r.alarm.id; });
     if (r.alarm.repeatMode === 0) setAlarmEnabled(r.alarm.id, false);
     drainRings(nowFn());
+    saveRingState();
     refreshPage();
   }
 
@@ -229,6 +303,8 @@
     ringing = null;
     pending = [];
     lastMinuteKey = '';
+    lastRingSaveAt = 0;
+    if (F.storage) F.storage.remove(RING_KEY);
   }
 
   function drainRings(nowTs) {
@@ -288,9 +364,12 @@
         }
       }
       triggerMinute(now);
+      saveRingState();
     }
     drainRings(now.getTime());
     expireOnceAlarms(now.getTime());
+    // 响铃/排队持续超过 10 分钟时每 30 秒续一次快照时间，避免用户一直看着响铃浮层后刷新被当成过期快照丢掉
+    if ((ringing || pending.length) && now.getTime() - lastRingSaveAt >= 30000) saveRingState();
   }
 
   function setAlarmEnabled(id, enabled) {
@@ -644,6 +723,7 @@
 
   function init() {
     if (tickTimer) return;
+    restoreRingState();
     tickTimer = setInterval(tick, 1000);
   }
 
@@ -657,7 +737,7 @@
       snoozeRing: snoozeRing, stopRing: stopRing, onceTarget: onceTarget, expireOnceAlarms: expireOnceAlarms,
       ringing: function () { return ringing; },
       pending: function () { return pending.slice(); },
-      reset: function () { ringing = null; pending = []; lastMinuteKey = ''; }
+      reset: function () { ringing = null; pending = []; lastMinuteKey = ''; lastRingSaveAt = 0; if (F.storage) F.storage.remove(RING_KEY); }
     }
   };
 })(window);

@@ -146,7 +146,7 @@ async function main() {
   const rt = () => F.pages.focus._rt;
 
   ok(!!F, 'window.FLOWIN 已创建');
-  eq(F.VERSION, '2.6.5', '版本号 2.6.5');
+  eq(F.VERSION, '2.6.6', '版本号 2.6.6');
   ok(F.app.booted === true, 'boot 已执行');
   ok(!doc.getElementById('bootSkeleton'), '骨架屏 #bootSkeleton 已移除');
   ok(!doc.getElementById('appShell').hasAttribute('hidden'), '#appShell 已显示');
@@ -291,7 +291,7 @@ async function main() {
   ok($('#usageText').textContent.indexOf('条心流记录') >= 0, '用量统计文案');
   ok($('.about-name').textContent.indexOf('随心流 · Flowin') >= 0, '关于名称');
   const aboutAll = $$('.about-desc').map((e) => e.textContent).join(' | ');
-  ok(aboutAll.indexOf('2.6.5') >= 0 && aboutAll.indexOf('Flowin Studio') >= 0 && aboutAll.indexOf('2024-2026') >= 0, '关于版本 / 开发者 / 版权: ' + aboutAll);
+  ok(aboutAll.indexOf('2.6.6') >= 0 && aboutAll.indexOf('Flowin Studio') >= 0 && aboutAll.indexOf('2024-2026') >= 0, '关于版本 / 开发者 / 版权: ' + aboutAll);
   eq($('#swStatus').textContent, '离线缓存：当前浏览器不支持', 'SW 状态 unsupported');
 
   click('.seg[data-key="colorMode"] button[data-val="2"]');
@@ -1114,7 +1114,7 @@ async function main() {
   eq(dists[2].querySelectorAll('.dist-name')[0].textContent, '其他', '标签第一 其他');
   eq(dists[2].querySelectorAll('.dist-val')[0].textContent, '40 分钟 · 2 次 · 57%', '标签 其他 40 分钟 2 次 57%');
   eq($$('#app .rec-row').length, 4, '最近记录 4 条');
-  eq($('.rec-row .rec-when').textContent, '12-23 09:00', '最近记录第一条时间');
+  eq($('.rec-row .rec-when').textContent, '12-23 09:30', '最近记录第一条时间（按 ts 倒序）');
   const insight = $('.insight-text').textContent;
   ok(insight.indexOf('累计完成 4 次心流') >= 0 && insight.indexOf('最常心流时段：上午 6–11 时') >= 0, '小结文案: ' + insight);
 
@@ -1128,7 +1128,7 @@ async function main() {
   eq(st.get('records').length, 3, '删除后 3 条');
   eq(lastToast(), '已删除该条记录', '删除记录 toast');
   eq($$('#app .rec-row').length, 3, '重渲染 3 行');
-  eq($$('#app .stat-card .stat-num b').map((e) => e.textContent)[0], '15', '删除后今日 15 分钟');
+  eq($$('#app .stat-card .stat-num b').map((e) => e.textContent)[0], '35', '删除最新一条后今日 35 分钟');
   // 外部变更自动重渲染
   st.set('records', seed);
   eq($$('#app .rec-row').length, 4, '外部改 records 自动重渲染');

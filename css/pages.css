@@ -268,8 +268,8 @@
   text-align: left;
 }
 .city-row:hover { background: var(--primary-light); }
-.city-row-name { font-size: 0.875rem; font-weight: 500; }
-.city-row-meta { font-size: 0.75rem; color: var(--text-secondary); white-space: nowrap; }
+.city-row-name { font-size: 0.875rem; font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.city-row-meta { flex: 0 0 auto; font-size: 0.75rem; color: var(--text-secondary); white-space: nowrap; }
 .city-row.added .city-row-meta { color: var(--primary); }
 
 /* =========================================================

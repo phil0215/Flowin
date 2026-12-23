@@ -66,6 +66,9 @@
       if (mode !== 0 && tag === '专注') tag = defTag;
       out.push({ ts: ts, mode: mode, minutes: minutes, tag: tag });
     }
+    // 后勤第十一轮：导入/旧存档里的记录顺序不可信，统一按时间倒序（新→旧），
+    // 「最近记录」第一屏、单条删除索引与统计页顺序才对得上，不再取决于备份里的排列。
+    out.sort(function (a, b) { return b.ts - a.ts; });
     return out;
   }
 

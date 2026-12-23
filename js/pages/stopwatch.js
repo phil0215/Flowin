@@ -12,12 +12,13 @@
 
   /* 会话持久化（刷新/重开浏览器不丢）：键 flowin.v2.swSession；running 用绝对 startedAt，刷新后按真实时间继续走 */
   var SW_KEY = 'swSession';
+  var MAX_SAVED_MS = 999 * 3600 * 1000; // 存档上限约 41 天：坏 JSON 的 1e308 不能把秒表撑成不可读天文数字
   var lastSaveAt = 0;
   var restored = false;
 
   function saveSession(force) {
     if (!F.storage) return;
-    // 第十轮：同心流页——未恢复过就不得把默认空态写回 swSession，避免在别的页面切后台时冲掉运行中的秒表
+    // 平行第十一轮：未恢复过不得把默认空态写回 swSession，避免在别的页面切后台时冲掉运行中的秒表
     if (!restored) return;
     var now = Date.now();
     if (!force && now - lastSaveAt < 1000) return;
@@ -34,21 +35,30 @@
     if (!F.storage) return;
     var s = F.storage.get(SW_KEY, null);
     if (!s || typeof s !== 'object') return;
+    var now = Date.now();
     var elapsedSaved = Number(s.elapsedMs);
-    sw.elapsedMs = elapsedSaved >= 0 ? elapsedSaved : 0;
+    sw.elapsedMs = (isFinite(elapsedSaved) && elapsedSaved >= 0) ? Math.min(elapsedSaved, MAX_SAVED_MS) : 0;
     sw.running = s.running === true;
     var startedAt = Number(s.startedAt);
-    sw.startedAt = (sw.running && startedAt > 0) ? startedAt : 0;
-    if (sw.running && sw.startedAt <= 0) sw.startedAt = Date.now();
+    sw.startedAt = 0;
+    if (sw.running) {
+      if (isFinite(startedAt) && startedAt > 0) {
+        // 系统时钟回拨/存档里 startedAt 跑到未来：夹到当前时刻，秒表继续走而不是被冻住，
+        // 更不能因为 startedAt 非法就把运行中的秒表悄悄降级成暂停态。
+        sw.startedAt = startedAt > now ? now : startedAt;
+      } else {
+        sw.startedAt = now;
+      }
+    }
     var lapStart = Number(s.lapStart);
-    sw.lapStart = lapStart >= 0 ? lapStart : 0;
+    sw.lapStart = (isFinite(lapStart) && lapStart >= 0) ? Math.min(lapStart, MAX_SAVED_MS) : 0;
     var laps = [];
     if (Array.isArray(s.laps)) {
       s.laps.slice(0, 200).forEach(function (l) {
         if (!l || typeof l !== 'object') return;
         var lapMs = Number(l.lapMs), totalMs = Number(l.totalMs);
-        if (!(lapMs >= 0) || !(totalMs >= 0)) return;
-        laps.push({ n: laps.length + 1, lapMs: lapMs, totalMs: totalMs });
+        if (!isFinite(lapMs) || !isFinite(totalMs) || lapMs < 0 || totalMs < 0) return;
+        laps.push({ n: laps.length + 1, lapMs: Math.min(lapMs, MAX_SAVED_MS), totalMs: Math.min(totalMs, MAX_SAVED_MS) });
       });
     }
     sw.laps = laps;
@@ -56,7 +66,8 @@
 
   function elapsed(now) {
     now = now || Date.now();
-    return sw.running ? sw.elapsedMs + Math.max(0, now - sw.startedAt) : sw.elapsedMs;
+    var v = sw.running ? sw.elapsedMs + Math.max(0, now - sw.startedAt) : sw.elapsedMs;
+    return isFinite(v) && v > 0 ? Math.min(v, MAX_SAVED_MS) : 0;
   }
 
   function toggle() {

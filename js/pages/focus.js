@@ -125,8 +125,7 @@
   /* ---------------- 会话持久化 ---------------- */
   function saveSession(force) {
     if (!F.storage) return;
-    // 第十轮：还没恢复过（用户直接落在别的页面，心流页从未挂载）时，rt 只是默认空态，
-    // 绝不能把它写回 focusSession，否则切后台/关页会把上次运行中的心流会话冲掉。
+    // 平行第十一轮：还没恢复过（直接落在别的页面）时 rt 只是默认空态，绝不能写回 focusSession
     if (!restored) return;
     var now = Date.now();
     if (!force && now - lastSaveAt < 2000) return;
@@ -150,11 +149,15 @@
     var dflt = defaultMinutesFor(mode);
     if (!isFinite(dflt) || dflt < 1 || dflt > 120) dflt = 25;
     if (!(dur >= 60000 && dur <= 120 * 60000)) dur = dflt * 60000;
-    var elapsedSaved = Number(s.elapsedMs);
-    if (!(elapsedSaved >= 0)) elapsedSaved = 0;
+    // 坏存档防线：Infinity/NaN 不能进入计时与完成时刻；先夹到约 41 天上限，防 1e308 撑爆显示/日期。
+    var nowTs = Date.now();
+    var MAX_SAVED_MS = 999 * 3600 * 1000;
+    var rawElapsed = Number(s.elapsedMs);
+    var elapsedSaved = (isFinite(rawElapsed) && rawElapsed >= 0) ? Math.min(rawElapsed, MAX_SAVED_MS) : 0;
     var savedAt = Number(s.savedAt);
-    if (!(savedAt > 0)) savedAt = 0;
-    var away = savedAt > 0 ? Math.max(0, Date.now() - savedAt) : 0;
+    if (!isFinite(savedAt) || savedAt <= 0) savedAt = 0;
+    if (savedAt > nowTs) savedAt = nowTs; // 时钟回拨/未来 savedAt：夹到当前，不能让完成记录落到未来或把离开时长算成 0 锁死
+    var away = savedAt > 0 ? Math.min(MAX_SAVED_MS, Math.max(0, nowTs - savedAt)) : 0;
     rt.mode = mode;
     rt.rhythmIndex = U.clampInt(Number(s.rhythmIndex) || 0, 0, DATA.rhythms.length - 1);
     rt.moodIndex = U.clampInt(Number(s.moodIndex) || 0, 0, DATA.moods.length - 1);
@@ -168,7 +171,7 @@
     rt.cycleProgress = 0;
     if (F.timed(mode)) {
       if (s.running === true) {
-        var elapsed = elapsedSaved + away;
+        var elapsed = Math.min(MAX_SAVED_MS, elapsedSaved + away);
         if (elapsed >= dur) {
           rt.elapsedMs = dur;
           rt.remainMs = 0;
@@ -195,7 +198,7 @@
         rt.breathText = rt.remainMs <= 0 && elapsedSaved >= dur ? '完 成' : '准备';
       }
     } else {
-      var el2 = elapsedSaved + (s.running === true ? away : 0);
+      var el2 = Math.min(MAX_SAVED_MS, elapsedSaved + (s.running === true ? away : 0));
       rt.elapsedMs = el2;
       rt.running = s.running === true;
       rt.remainMs = dur;

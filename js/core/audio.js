@@ -8,7 +8,7 @@
   var AC = global.AudioContext || global.webkitAudioContext || null;
   var ctx = null, master = null;
 
-  var ambient = { want: 'none', playing: false, volume: 0.5, stopFns: [] };
+  var ambient = { want: 'none', playing: false, volume: 0.5, stopFns: [], gain: null, lfoGain: null };
   var alarmTimer = null;
   var alarmOn = false;
 
@@ -68,6 +68,15 @@
     }
     ambient.stopFns = [];
     ambient.playing = false;
+    ambient.gain = null;
+    ambient.lfoGain = null;
+  }
+
+  /* 只调增益，不重建噪声源：拖动音量滑块时不再每次 input 都停止并重造 2.5s 噪声，避免断音/爆音 */
+  function applyAmbientVolume() {
+    var v = Math.max(0.0001, ambient.volume);
+    if (ambient.gain) { try { ambient.gain.gain.value = v * 0.55; } catch (e) {} }
+    if (ambient.lfoGain) { try { ambient.lfoGain.gain.value = Math.max(0.0001, ambient.volume * 0.28); } catch (e) {} }
   }
 
   function buildAmbient(key) {
@@ -78,6 +87,7 @@
     src.loop = true;
     var gain = c.createGain();
     gain.gain.value = Math.max(0.0001, ambient.volume * 0.55);
+    ambient.gain = gain;
     var filter = c.createBiquadFilter();
     if (key === 'rain') { filter.type = 'bandpass'; filter.frequency.value = 1800; filter.Q.value = 0.6; }
     else if (key === 'waves') { filter.type = 'lowpass'; filter.frequency.value = 520; }
@@ -91,6 +101,7 @@
       try {
         var lfo = c.createOscillator(), lg = c.createGain();
         lfo.frequency.value = 0.12; lg.gain.value = Math.max(0.0001, ambient.volume * 0.28);
+        ambient.lfoGain = lg;
         lfo.connect(lg); lg.connect(gain.gain);
         lfo.start(0);
         ambient.stopFns.push(function () { try { lfo.stop(); } catch (e) {} });
@@ -139,16 +150,17 @@
       var valid = key === 'none';
       for (var i = 0; i < F.DATA.soundscapes.length; i++) if (F.DATA.soundscapes[i].key === key) valid = true;
       if (!valid) key = 'none';
+      var prevWant = ambient.want;
       ambient.want = key;
       if (key === 'none') { stopAmbientNodes(); return; }
       if (!AC) { ambient.playing = false; return; }
+      // 同一种环境音正在播：只改增益，不打断正在听的雨声/海浪
+      if (ambient.playing && prevWant === key) { applyAmbientVolume(); return; }
       buildAmbient(key);
     },
     setVolume: function (v) {
       ambient.volume = Math.max(0, Math.min(1, Number(v) || 0));
-      if (ambient.playing && ctx) {
-        if (ambient.want !== 'none') buildAmbient(ambient.want);
-      }
+      if (ambient.playing && ctx && ambient.want !== 'none') applyAmbientVolume();
     },
     stopAmbient: function () { ambient.want = 'none'; stopAmbientNodes(); },
     currentAmbient: function () { return ambient.want; },

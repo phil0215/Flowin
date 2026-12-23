@@ -32,25 +32,33 @@
       return { name: t.tag, minutes: t.minutes, pct: pct, text: t.minutes + ' 分钟 · ' + t.count + ' 次 · ' + pct + '%' };
     });
 
-    var recent = records.slice(0, 20);
+    // 最近记录也必须过滤未来时间戳（与统计口径一致），否则脏数据会霸占第一屏并显示未来日期；
+    // data-i 保留原始数组下标，删除时定位仍准确。
+    var recent = [];
+    for (var ri = 0; ri < records.length && recent.length < 20; ri++) {
+      var rr = records[ri];
+      if (!rr || !isFinite(rr.ts) || rr.ts > now) continue;
+      recent.push({ r: rr, i: ri });
+    }
     var recHtml = '';
     if (!recent.length) {
       recHtml = '<div class="empty-state small"><p class="empty-hint">还没有心流记录，去心流页开始第一次吧</p></div>';
     } else {
-      recHtml = '<div class="rec-list">' + recent.map(function (r, i) {
+      recHtml = '<div class="rec-list">' + recent.map(function (item) {
+        var r = item.r;
         var m = DATA.modes[r.mode] || DATA.modes[0];
         return '<div class="rec-row">' +
           '<span class="rec-when">' + recWhen(r.ts) + '</span>' +
           '<span class="rec-mode">' + U.esc(m.name) + '</span>' +
           '<span class="rec-min">' + r.minutes + ' 分钟</span>' +
           '<span class="rec-tag">' + U.esc(r.mode === 0 ? (r.tag || '专注') : (r.tag && r.tag !== '专注' ? r.tag : m.name)) + '</span>' +
-          '<button type="button" class="icon-btn rec-del" data-i="' + i + '" aria-label="删除这条记录">✕</button>' +
+          '<button type="button" class="icon-btn rec-del" data-i="' + item.i + '" aria-label="删除这条记录">✕</button>' +
         '</div>';
       }).join('') + '</div>';
     }
 
     var busyText = sum.busiest ? sum.busiest.name : '暂无';
-    var insight = records.length
+    var insight = sum.count > 0
       ? '累计完成 ' + sum.count + ' 次心流，共 ' + sum.totalMinutes + ' 分钟；平均每次 ' + sum.avgMinutes + ' 分钟，最常心流时段：' + busyText + '；当前连续 ' + sum.streak.current + ' 天，历史最长 ' + sum.streak.longest + ' 天。'
       : '还没有记录。完成一次计时型心流（专注 / 休息 / 睡眠）后，这里会自动生成统计。';
 
