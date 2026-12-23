@@ -31,11 +31,10 @@
     return false;
   }
 
-  /* 单次闹钟的目标时刻（date@hour:minute）；无 date 或 date 非法返回 null */
+  /* 单次闹钟的目标时刻（date@hour:minute）；无 date、date 非法或不是真实日期返回 null */
   function onceTarget(a) {
-    if (!a || !a.date) return null;
+    if (!a || !U.isValidDateStr(a.date)) return null;
     var p = String(a.date).split('-');
-    if (p.length !== 3) return null;
     var t = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), a.hour, a.minute, 0, 0).getTime();
     return isFinite(t) ? t : null;
   }
@@ -303,8 +302,8 @@
   function q(id) { return view.el.querySelector('#' + id); }
 
   function missedDesc(a) {
-    var p = String(a.date || '').split('-');
-    if (p.length !== 3) return '已错过';
+    if (!U.isValidDateStr(a.date)) return '已错过';
+    var p = String(a.date).split('-');
     return '已错过 · 原定 ' + Number(p[1]) + '-' + Number(p[2]) + ' ' + hm(a);
   }
 
@@ -393,7 +392,7 @@
     var initHour = editing ? alarm.hour : fresh.hour, initMin = editing ? alarm.minute : fresh.minute;
     var initRepeat = editing ? alarm.repeatMode : 0;
     var initDays = editing ? (alarm.repeatDays || []) : [];
-    var initDate = editing && alarm.date ? alarm.date : defaultSingleDate(initHour, initMin);
+    var initDate = editing && U.isValidDateStr(alarm.date) ? alarm.date : defaultSingleDate(initHour, initMin);
     // 已错过的单次闹钟（已自动关闭）再打开编辑时：日期回填为今天未过或明天，避免直接点保存报「请选择今天或之后」
     // 当天已错过的（日期=今天但时刻已过）同样回填到明天同一时刻，免得表单里显示一个已经过去的「今天 07:00」
     if (editing && initRepeat === 0) {
@@ -472,7 +471,7 @@
           var date = '';
           if (repeatMode === 0) {
             date = String(box.querySelector('#aeDate').value || '');
-            if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { F.ui.toast('请选择日期', { type: 'warn' }); return; }
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !U.isValidDateStr(date)) { F.ui.toast('请选择有效日期', { type: 'warn' }); return; }
             var now = new Date(nowFn());
             var today = dayKey(now);
             if (date < today) { F.ui.toast('请选择今天或之后的日期', { type: 'warn' }); return; }

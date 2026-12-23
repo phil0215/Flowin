@@ -44,6 +44,14 @@
     if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
     return (n / 1024 / 1024).toFixed(2) + ' MB';
   };
+  /* 严格日期校验：仅接受真实存在的 YYYY-MM-DD（拒绝 2026-02-31、2026-1a-01 等脏串） */
+  U.isValidDateStr = function (s) {
+    if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+    var y = Number(s.slice(0, 4)), m = Number(s.slice(5, 7)), d = Number(s.slice(8, 10));
+    if (y < 1000 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+    var dt = new Date(y, m - 1, d);
+    return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+  };
 
   /* ---------------- 时间格式化（与鸿蒙端 Fmt 对齐） ---------------- */
   U.fmt = {

@@ -291,6 +291,23 @@
   }
   function toggleFlow() { if (rt.running) pauseFlow(); else startFlow(); }
 
+  /* 运行中心流的环境音必须始终与 settings 一致：
+   * 例如在心流运行时去设置页「恢复默认设置」（soundscape=none）或从后台/别的页面改了设置，
+   * 回到心流后不能出现「界面选着无、耳边还在下雨」；刷新恢复的运行会话也要把已选环境音接上。 */
+  function syncAmbient() {
+    if (!rt.running || !F.audio) return;
+    var s = settings();
+    var want = s.soundscape || 'none';
+    if (want === 'none' || s.soundEnabled === false) {
+      if (F.audio.currentAmbient() !== 'none' || F.audio.isPlaying()) F.audio.stopAmbient();
+      return;
+    }
+    var vol = typeof s.soundVolume === 'number' && isFinite(s.soundVolume) ? s.soundVolume : 0.5;
+    if (F.audio.currentAmbient() !== want || Math.abs(F.audio.volume() - vol) > 0.001) {
+      F.audio.setAmbient(want, vol);
+    }
+  }
+
   function resetFlow() {
     stopHeartbeat();
     rt.running = false;
@@ -426,28 +443,28 @@
     q('durMinus').disabled = lockDuration;
     q('durPlus').disabled = lockDuration;
     q('durPresets').innerHTML = DATA.quickMinutes.map(function (m) {
-      return '<button type="button" class="chip' + (m === mins ? ' active' : '') + '" data-min="' + m + '"' + (lockDuration ? ' disabled' : '') + '>' + m + '</button>';
+      return '<button type="button" class="chip' + (m === mins ? ' active' : '') + '" data-min="' + m + '" aria-pressed="' + (m === mins) + '"' + (lockDuration ? ' disabled' : '') + '>' + m + '</button>';
     }).join('');
     q('durHint').textContent = '呼吸 ' + rhythmText(DATA.timedRhythm);
 
     q('rhythmSeg').innerHTML = DATA.rhythms.map(function (r, i) {
-      return '<button type="button" class="chip' + (i === rt.rhythmIndex ? ' active' : '') + '" data-rhythm="' + i + '">' + U.esc(r.name) + '</button>';
+      return '<button type="button" class="chip' + (i === rt.rhythmIndex ? ' active' : '') + '" data-rhythm="' + i + '" aria-pressed="' + (i === rt.rhythmIndex) + '">' + U.esc(r.name) + '</button>';
     }).join('');
     q('rhythmInfo').textContent = '当前节奏：' + DATA.rhythms[U.clampInt(rt.rhythmIndex, 0, DATA.rhythms.length - 1)].name + '（' + rhythmText() + '）';
 
     q('moodSeg').innerHTML = DATA.moods.map(function (m, i) {
-      return '<button type="button" class="chip' + (i === rt.moodIndex ? ' active' : '') + '" data-mood="' + i + '">' + U.esc(m.name) + '</button>';
+      return '<button type="button" class="chip' + (i === rt.moodIndex ? ' active' : '') + '" data-mood="' + i + '" aria-pressed="' + (i === rt.moodIndex) + '">' + U.esc(m.name) + '</button>';
     }).join('');
     q('moodTip').textContent = DATA.moods[U.clampInt(rt.moodIndex, 0, DATA.moods.length - 1)].tip;
 
     var tagTitle = q('tagTitle');
     if (tagTitle) tagTitle.textContent = rt.mode === 0 ? '专注标签' : '记录标签';
     q('tagSeg').innerHTML = tagsForMode(rt.mode).map(function (t) {
-      return '<button type="button" class="chip' + (t === rt.tag ? ' active' : '') + '" data-tag="' + U.esc(t) + '">' + U.esc(t) + '</button>';
+      return '<button type="button" class="chip' + (t === rt.tag ? ' active' : '') + '" data-tag="' + U.esc(t) + '" aria-pressed="' + (t === rt.tag) + '">' + U.esc(t) + '</button>';
     }).join('');
 
     q('ambSeg').innerHTML = DATA.soundscapes.map(function (sd) {
-      return '<button type="button" class="chip' + (sd.key === s.soundscape ? ' active' : '') + '" data-amb="' + sd.key + '">' + U.esc(sd.name) + '</button>';
+      return '<button type="button" class="chip' + (sd.key === s.soundscape ? ' active' : '') + '" data-amb="' + sd.key + '" aria-pressed="' + (sd.key === s.soundscape) + '">' + U.esc(sd.name) + '</button>';
     }).join('');
     q('ambVol').value = Math.round((s.soundVolume || 0.5) * 100);
     renderModes();
@@ -604,16 +621,11 @@
       if (!b) return;
       var key = b.getAttribute('data-amb');
       store.update('settings', function (s) { var o = Object.assign({}, s); o.soundscape = key; return o; });
-      if (rt.running) {
-        if (key === 'none') F.audio.stopAmbient();
-        else F.audio.setAmbient(key, settings().soundVolume);
-      }
       syncPanels();
     });
     q('ambVol').addEventListener('input', function (e) {
       var v = U.clamp(Number(e.target.value) / 100, 0, 1);
       store.update('settings', function (s) { var o = Object.assign({}, s); o.soundVolume = v; return o; });
-      if (rt.running && F.audio.currentAmbient() !== 'none') F.audio.setAmbient(F.audio.currentAmbient(), v);
     });
 
     view.unsubs.push(store.subscribe('settings', function (s) {
@@ -625,6 +637,7 @@
       if (!rt.running && rt.elapsedMs === 0 && !F.timed(rt.mode)) {
         rt.rhythmIndex = U.clampInt(s.rhythm, 0, DATA.rhythms.length - 1);
       }
+      syncAmbient();
       renderHead();
       syncPanels();
       updateFrameUI();
@@ -633,6 +646,7 @@
     var unKey = F.keys.page('Space', function () { toggleFlow(); return true; });
 
     renderHead();
+    syncAmbient();
     syncPanels();
     updateFrameUI();
 

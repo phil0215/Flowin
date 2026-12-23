@@ -153,11 +153,14 @@
           }
           keys.sort();
           if (!keys.length) { host.innerHTML = '<p class="empty-hint">没有匹配的城市</p>'; return; }
+          var addedNames = {};
+          (store.get('cities') || []).forEach(function (c) { addedNames[c.name] = true; });
           host.innerHTML = keys.map(function (k) {
             return '<div class="city-group"><div class="city-group-title">' + U.esc(k) + '</div>' + groups[k].map(function (c) {
-              return '<button type="button" class="city-row" data-name="' + U.esc(c.name) + '">' +
+              var added = !!addedNames[c.name];
+              return '<button type="button" class="city-row' + (added ? ' added' : '') + '" data-name="' + U.esc(c.name) + '" aria-label="' + U.esc(c.name + ' ' + (c.region || '') + ' ' + U.fmt.utcOffset(U.cityOffset(c, Date.now())) + (added ? ' 已添加' : '')) + '">' +
                 '<span class="city-row-name">' + U.esc(c.name) + '</span>' +
-                '<span class="city-row-meta">' + U.esc(c.region || '') + ' · ' + U.esc(U.fmt.utcOffset(U.cityOffset(c, Date.now()))) + '</span></button>';
+                '<span class="city-row-meta">' + U.esc(c.region || '') + ' · ' + U.esc(U.fmt.utcOffset(U.cityOffset(c, Date.now()))) + (added ? ' · 已添加' : '') + '</span></button>';
             }).join('') + '</div>';
           }).join('');
         }

@@ -137,7 +137,7 @@
     var mode = intIn(raw.repeatMode, 0, 4, 0);
     // 第九轮：自定义重复但一天都没选 = 永远不会响；反向边界数据不能以“已开启”进列表/备份。
     var enabled = raw.enabled === true && !(mode === 4 && days.length === 0);
-    var date = (mode === 0 && typeof raw.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.date)) ? raw.date : '';
+    var date = (mode === 0 && U.isValidDateStr(raw.date)) ? raw.date : '';
     return {
       id: 0,
       hour: intIn(raw.hour, 0, 23, 7),

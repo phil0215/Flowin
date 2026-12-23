@@ -17,7 +17,7 @@ Flowin（中文名：随心流）的网页端，与鸿蒙端同一套功能口�
   - **计时器**：时/分/秒输入（首次默认 5 分钟，记住上次设置）+ 快捷分钟（1/2/3/5/10/15/20/30）、最多同时 5 个、暂停/继续/取消（取消需确认）、进度条、到点全屏响铃层（循环铃声 + 停止，多个同时到点依次排队，响铃层自动聚焦停止按钮；正在响与排队状态写入 `timerRing`，刷新/重开后恢复浮层并补发系统通知，不丢提醒）；快捷分钟 chip 有选中态与 `aria-pressed`。
 - **叶片时钟**：6 片时间（HH:MM:SS）+ 8 片日期（YYYY/MM/DD）翻页动画 + 星期 + 中文日期 + 全屏 + 屏幕常亮（不支持时 toast 提示）。
 - **专注分析**：今日/本周心流分钟、完成次数、每日目标进度、当前/最长连续天数、近 7 天与近 84 天趋势图（宽屏并排）、模式/时段/标签分布、洞察文案、最近 20 条记录（逐条删除需确认）、清空记录。
-- **设置**：外观（深浅色跟随系统/浅色/深色、大字号、进度样式）、心流（默认节奏/专注/休息/睡眠时长）、时钟（显示秒、声音、震动）、数据与备份（导出 JSON 文件/复制到剪贴板/导入校验/清空记录/恢复默认设置/清空全部数据/存储用量随记录·闹钟·城市·计时器变化实时刷新/诊断信息复制/安装到桌面）、关于（版本 2.6.2、快捷键表）。
+- **设置**：外观（深浅色跟随系统/浅色/深色、大字号、进度样式）、心流（默认节奏/专注/休息/睡眠时长）、时钟（显示秒、声音、震动）、数据与备份（导出 JSON 文件/复制到剪贴板/导入校验/清空记录/恢复默认设置/清空全部数据/存储用量随记录·闹钟·城市·计时器变化实时刷新/诊断信息复制/安装到桌面）、关于（版本 2.6.3、快捷键表）。
 - **全局**：hash 路由 + 别名规范化、顶栏/移动端底栏导航、跳转主内容链接（只聚焦 `#app`，不改变路由）、`Ctrl/⌘+K` 命令面板（不叠加弹层，跟随系统深色时切换文案/行为一致，listbox/combobox 语义）、Esc 关闭顶层弹层、本地存储 `flowin.v2.*` 分片带坏数据隔离与 v1 数据只读迁移、错误日志（sessionStorage，可由诊断导出）、PWA（manifest + Service Worker 逐项重试预缓存静态资源 + offline.html 离线兜底）、首屏主题预应用防闪烁、深浅色同步。
 
 ## 屏幕适配（电脑 / 平板，特别针对华为设备）
@@ -37,7 +37,7 @@ Flowin（中文名：随心流）的网页端，与鸿蒙端同一套功能口�
 
 ## 目录
 
-- `index.html` — 单页骨架（骨架屏 → 应用壳 → 路由容器），按序加载 30 个脚本（全部 `?v=2.6.2` 版本查询串）
+- `index.html` — 单页骨架（骨架屏 → 应用壳 → 路由容器），按序加载 30 个脚本（全部 `?v=2.6.3` 版本查询串）
 - `css/` — `tokens.css`（浅/深颜色令牌与圆角/字号）、`base.css`（reset/骨架屏/无障碍）、`layout.css`（顶栏/底栏/响应式）、`components.css`（按钮/卡片/表单/弹层/toast/命令面板/覆盖层）、`pages.css`（各页面与组件样式）
 - `js/data/` — `config.js`（版本、常量、`timed()`、`adjustMinutes()`）、`cities.js`（283 城 `FLOWIN_CITIES`）
 - `js/core/` — `util`（工具与格式化）、`bus`（事件总线）、`errors`（错误日志）、`storage`（分片存储/隔离/用量）、`store`（状态与持久化/迁移）、`theme`（主题）、`audio`（Web Audio 提示音/铃声/环境音）、`notify`（通知/震动）、`wake`（屏幕常亮）、`stats`（统计/连续天数/热力图/周数据）、`backup`（导出/校验/导入）、`router`（hash 路由）、`keys`（快捷键与页面级绑定）
@@ -48,7 +48,7 @@ Flowin（中文名：随心流）的网页端，与鸿蒙端同一套功能口�
 - `tools/bump_assets.py` — 统一写入 `?v=<版本>`、更新 `sw.js` 缓存版本并生成 `offline-manifest.json`；`--check` 校验
 - `tools/verify_site.py` — 本地校验（文件齐全/脚本顺序/`node --check`/JSON/清单）；`--remote` 逐文件 SHA-256 比对线上 Pages
 - `tests/smoke.test.js` — jsdom 冒烟测试（12 个分节，582 项断言：启动/纯函数/设置/心流/秒表/闹钟/世界时钟/计时器/叶片/分析/错误日志与存储隔离/v1→v2 迁移）
-- 专项回归：`tests/session_restore.test.js`（58 项，会话恢复）、`tests/hourly_review.test.js`（71 项，每小时整改 #1）、`tests/hourly2.test.js`（96 项，每小时整改 #2）、`tests/hourly3.test.js`（67 项，每小时整改 #3）、`tests/round5.test.js`（76 项，后勤第五轮）、`tests/hourly4.test.js`（70 项，每小时整改 #4）、`tests/hourly5.test.js`（96 项，每小时整改 #5）、`tests/round8.test.js`（45 项，后勤第八轮）
+- 专项回归：`tests/session_restore.test.js`（58 项，会话恢复）、`tests/hourly_review.test.js`（71 项，每小时整改 #1）、`tests/hourly2.test.js`（96 项，每小时整改 #2）、`tests/hourly3.test.js`（67 项，每小时整改 #3）、`tests/round5.test.js`（76 项，后勤第五轮）、`tests/hourly4.test.js`（70 项，每小时整改 #4）、`tests/hourly5.test.js`（96 项，每小时整改 #5）、`tests/round8.test.js`（45 项，后勤第八轮）、`tests/round9.test.js`（42 项，后勤第九轮）、`tests/hourly6.test.js`（61 项，每小时整改 #6：暂停切节奏保进度/屏幕常亮失败回滚/非法闹钟日期/弹层锁滚动与焦点归还/运行中环境音一致/已添加城市与 aria-pressed）
 - `assets/logo.png` — 品牌图标（与鸿蒙端 `logo_default.png` 相同）
 - `logs/` — 开发日志（`YYYY-MM-DD.md`）与后勤复核记录，本地同步件在 `/storage/Users/currentUser/Documents/FlowinLogs/`
 - `.nojekyll` — 关闭 Jekyll，保证 `logs/` 等原样发布

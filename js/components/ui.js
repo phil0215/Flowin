@@ -7,6 +7,16 @@
   var U = F.util;
   var modals = [];
   var overlays = {};
+  var overlayFocus = {};
+
+  /* 弹层打开时锁住背景页面滚动，关闭最后一层后恢复（不依赖具体页面） */
+  function syncBodyLock() {
+    try {
+      if (!document.body || !document.body.classList) return;
+      var locked = modals.length > 0 || Object.keys(overlays).length > 0;
+      document.body.classList.toggle('modal-open', locked);
+    } catch (e) {}
+  }
 
   /* ---------------- Toast ---------------- */
   function toast(msg, opts) {
@@ -56,6 +66,7 @@
       if (i < 0) return;
       modals.splice(i, 1);
       if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+      syncBodyLock();
       if (typeof opts.onClose === 'function') { try { opts.onClose(result); } catch (e) {} }
       try { if (lastFocus && lastFocus.focus && document.contains(lastFocus)) lastFocus.focus(); } catch (e) {}
     }
@@ -64,6 +75,7 @@
     if (closeBtn) closeBtn.addEventListener('click', function () { close(); });
     root.appendChild(wrap);
     modals.push(entry);
+    syncBodyLock();
     if (typeof opts.onMount === 'function') {
       try { opts.onMount(box, close, entry); }
       catch (e) { F.errors && F.errors.push('err', 'modal onMount: ' + ((e && e.message) || e), '', 0); }
@@ -97,6 +109,7 @@
   /* ---------------- 全屏浮层（闹钟响铃 / 计时器结束，可跨页面存在） ---------------- */
   function overlay(id, html, onMount) {
     overlayClose(id);
+    var prevFocus = document.activeElement;
     var host = document.getElementById('overlays');
     if (!host) return null;
     var el = document.createElement('div');
@@ -105,6 +118,8 @@
     el.innerHTML = html;
     host.appendChild(el);
     overlays[id] = el;
+    overlayFocus[id] = prevFocus;
+    syncBodyLock();
     if (typeof onMount === 'function') {
       try { onMount(el, function () { overlayClose(id); }); }
       catch (e) { F.errors && F.errors.push('err', 'overlay ' + id + ': ' + ((e && e.message) || e), '', 0); }
@@ -118,13 +133,32 @@
   }
   function overlayClose(id) {
     var el = overlays[id];
-    if (!el) { el = document.getElementById(id); if (el && el.parentNode) el.parentNode.removeChild(el); return; }
-    if (el.parentNode) el.parentNode.removeChild(el);
-    delete overlays[id];
+    var prevFocus = overlayFocus[id] || null;
+    if (!el) {
+      el = document.getElementById(id);
+      if (el && el.parentNode) el.parentNode.removeChild(el);
+    } else {
+      if (el.parentNode) el.parentNode.removeChild(el);
+      delete overlays[id];
+    }
+    delete overlayFocus[id];
+    syncBodyLock();
+    if (el) {
+      var remaining = topOverlayEl();
+      try {
+        if (remaining) {
+          var topBtn = remaining.querySelector('.btn.primary') || remaining.querySelector('button');
+          if (topBtn && topBtn.focus) topBtn.focus();
+        } else if (prevFocus && prevFocus.focus && document.contains(prevFocus)) {
+          prevFocus.focus();
+        }
+      } catch (e) {}
+    }
   }
   function overlayGet(id) { return overlays[id] || document.getElementById(id); }
   function overlayCloseAll() {
     Object.keys(overlays).forEach(function (k) { overlayClose(k); });
+    syncBodyLock();
   }
 
   /* ---------------- 命令面板（Ctrl/⌘ + K） ---------------- */

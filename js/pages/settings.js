@@ -127,6 +127,7 @@
         var k = seg.getAttribute('data-key');
         U.$$('button[data-val]', seg).forEach(function (b) {
           b.classList.toggle('active', b.getAttribute('data-val') === String(s[k]));
+          b.setAttribute('aria-pressed', b.getAttribute('data-val') === String(s[k]) ? 'true' : 'false');
         });
       });
       U.$$('[data-bool]', el).forEach(function (cb) { cb.checked = s[cb.getAttribute('data-bool')] !== false; });

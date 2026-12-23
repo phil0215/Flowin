@@ -52,8 +52,19 @@
     owners: function () { return Object.keys(owners); },
     request: function (owner) {
       owner = owner || 'default';
+      if (!wake.supported) return Promise.resolve(false);
       owners[owner] = true;
-      return acquire();
+      return acquire().then(function (ok) {
+        if (!ok) {
+          // 申请失败不能把持有者留在 owners 里：否则按钮显示「常亮已开」、再点只是释放而不会重试
+          if (owners[owner]) {
+            delete owners[owner];
+            emit();
+          }
+          return false;
+        }
+        return true;
+      });
     },
     release: function (owner) {
       owner = owner || 'default';

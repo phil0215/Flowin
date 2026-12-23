@@ -270,6 +270,7 @@
 .city-row:hover { background: var(--primary-light); }
 .city-row-name { font-size: 0.875rem; font-weight: 500; }
 .city-row-meta { font-size: 0.75rem; color: var(--text-secondary); white-space: nowrap; }
+.city-row.added .city-row-meta { color: var(--primary); }
 
 /* =========================================================
  * 计时器

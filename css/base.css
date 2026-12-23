@@ -21,6 +21,7 @@ body {
   overflow-x: hidden;
   transition: background-color var(--dur) ease, color var(--dur) ease;
 }
+body.modal-open { overflow: hidden; }
 
 h1, h2, h3, h4, p, ul, ol, figure { margin: 0; }
 ul, ol { padding: 0; list-style: none; }

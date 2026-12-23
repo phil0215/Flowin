@@ -312,10 +312,10 @@ async function run() {
     const F = c.F;
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(F.VERSION, '2.6.2', '10 F.VERSION = 2.6.2');
-    ok(HTML.indexOf('?v=2.6.2') >= 0 && HTML.indexOf('?v=2.5.0') < 0, '10 index.html 全部资源 ?v=2.6.2');
-    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.2'") >= 0, '10 sw.js 缓存版本 flowin-v2.6.2');
-    eq(manifest.version, '2.6.2', '10 offline-manifest 版本 2.6.2');
+    eq(F.VERSION, '2.6.3', '10 F.VERSION = 2.6.3');
+    ok(HTML.indexOf('?v=2.6.3') >= 0 && HTML.indexOf('?v=2.5.0') < 0, '10 index.html 全部资源 ?v=2.6.3');
+    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.3'") >= 0, '10 sw.js 缓存版本 flowin-v2.6.3');
+    eq(manifest.version, '2.6.3', '10 offline-manifest 版本 2.6.3');
     eq(manifest.assets.length, 40, '10 离线清单 40 个资源');
     ok(c.pageErrors.length === 0, '10 无页面错误 ' + c.pageErrors.join('|'));
   }
