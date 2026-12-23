@@ -56,7 +56,11 @@ var LS = {
   cities: 'flowin.cities.v1',
   mainCity: 'flowin.mainCityId.v1',
   alarms: 'flowin.alarms.v1',
-  snooze: 'flowin.snooze.v1'   // 稍后提醒队列（后勤补：刷新/锁屏回收标签页后不丢）
+  snooze: 'flowin.snooze.v1',  // 稍后提醒队列（后勤补：刷新/锁屏回收标签页后不丢）
+  session: 'flowin.session.v1',   // 心流当前会话（刷新不丢）
+  timer: 'flowin.timer.v1',       // 计时器当前会话
+  stopwatch: 'flowin.stopwatch.v1', // 秒表当前会话
+  mood: 'flowin.mood.v1'          // 上次选择的情绪
 };
 var DEFAULT_SETTINGS = {
   colorMode: 1,        // 0=跟随系统 1=浅色 2=深色
@@ -280,14 +284,8 @@ function loadAll() {
       });
     }
   } else {
-    var defs = [[7, 0], [9, 0], [14, 0]];
-    for (var b = 0; b < defs.length; b++) {
-      alarms.push({
-        id: ++alarmSeq, hour: defs[b][0], minute: defs[b][1], enabled: false,
-        repeatMode: 0, repeatDays: [], label: '闹钟', ringtone: RINGTONE_SYSTEM,
-        snoozeMinutes: 10, snoozeTimes: 3, date: ''
-      });
-    }
+    // 首次使用不预置任何假闹钟：空状态 +「添加闹钟」引导（大厂时钟都不会替用户编 3 个闹钟）
+    alarms = [];
   }
 
   // 稍后提醒队列：按 alarmId 找回闹钟对象；超过 1 小时的过期项丢弃（避免隔天重开页面突然响）
@@ -318,6 +316,122 @@ function loadAll() {
   flow.rhythmIndex = settings.rhythm;
   flow.moodIndex = 4;
   timer.ringtone = settings.timerRingtone;
+
+  // —— 会话恢复：刷新 / 误关页面后接着用 ——
+  var savedMood = loadJSON(LS.mood, 4);
+  flow.moodIndex = (Number.isInteger(savedMood) && savedMood >= 0 && savedMood < MOOD_NAMES.length) ? savedMood : 4;
+  restoreFlowSession();
+  restoreTimerSession();
+  restoreStopwatchSession();
+}
+
+/* ---------------- 会话持久化（刷新不丢） ---------------- */
+function saveFlowSession() {
+  saveJSON(LS.session, {
+    mode: flow.mode, running: flow.running, elapsedMs: flow.elapsedMs,
+    durationMs: flow.durationMs, savedAt: Date.now()
+  });
+}
+function restoreFlowSession() {
+  var sv = loadJSON(LS.session, null);
+  if (!sv || typeof sv !== 'object') return;
+  var mode = (Number.isInteger(sv.mode) && sv.mode >= 0 && sv.mode < MODE_NAMES.length) ? sv.mode : 0;
+  var elapsed = (Number.isFinite(sv.elapsedMs) && sv.elapsedMs > 0) ? sv.elapsedMs : 0;
+  var running = sv.running === true;
+  if (running && Number.isFinite(sv.savedAt) && sv.savedAt > 0) {
+    var gap = Date.now() - sv.savedAt;
+    if (gap > 0 && gap < 24 * 3600000) elapsed += gap;
+  }
+  flow.mode = mode;
+  if (timed(mode)) {
+    var dur = (Number.isFinite(sv.durationMs) && sv.durationMs >= 60000 && sv.durationMs <= 120 * 60000) ? sv.durationMs : defaultMinutesFor(mode) * 60000;
+    flow.durationMs = dur;
+    if (running && elapsed >= dur) {
+      flow.running = false; flow.elapsedMs = dur; flow.remainMs = 0; flow.breathText = '完 成';
+      recordComplete(mode, dur);
+      return;
+    }
+    flow.elapsedMs = Math.min(elapsed, dur);
+    flow.remainMs = dur - flow.elapsedMs;
+    flow.running = running;
+    if (running) {
+      var b = computeBreath(flow.elapsedMs);
+      flow.breathScale = b.breathScale; flow.cycleProgress = b.cycleProgress; flow.breathText = b.breathText;
+    } else {
+      flow.breathText = flow.elapsedMs > 0 ? '已暂停' : '准备';
+    }
+  } else {
+    flow.durationMs = defaultMinutesFor(mode) * 60000;
+    flow.elapsedMs = elapsed;
+    flow.running = running;
+    var b2 = computeBreath(elapsed);
+    flow.cycleProgress = b2.cycleProgress;
+    flow.breathScale = running ? b2.breathScale : 1.0;
+    flow.breathText = running ? b2.breathText : (elapsed > 0 ? '已暂停' : '准备');
+  }
+  flow.lastTickAt = 0;
+}
+function saveTimerSession() {
+  saveJSON(LS.timer, {
+    hour: timer.hour, minute: timer.minute, second: timer.second,
+    totalMs: timer.totalMs, remainMs: tmDisplayMs(), started: timer.started,
+    running: timer.running, finished: timer.finished, targetAt: timer.targetAt,
+    ringtone: timer.ringtone, savedAt: Date.now()
+  });
+}
+function restoreTimerSession() {
+  var sv = loadJSON(LS.timer, null);
+  if (!sv || typeof sv !== 'object') return;
+  timer.hour = clampInt(sv.hour, 0, 23);
+  timer.minute = clampInt(sv.minute, 0, 59);
+  timer.second = clampInt(sv.second, 0, 59);
+  timer.totalMs = (timer.hour * 3600 + timer.minute * 60 + timer.second) * 1000;
+  if (!(timer.totalMs > 0)) { timer.hour = 0; timer.minute = 2; timer.second = 0; timer.totalMs = 120000; timer.remainMs = 120000; return; }
+  timer.ringtone = sv.ringtone === RINGTONE_SILENT ? RINGTONE_SILENT : RINGTONE_SYSTEM;
+  timer.started = sv.started === true;
+  timer.running = sv.running === true;
+  timer.finished = sv.finished === true;
+  timer.targetAt = Number.isFinite(sv.targetAt) ? sv.targetAt : 0;
+  if (timer.running && timer.targetAt > 0) {
+    var remain = timer.targetAt - Date.now();
+    if (remain <= 0) {
+      timer.running = false; timer.started = false; timer.finished = true; timer.remainMs = 0;
+      timer.restoreDone = true;
+    } else {
+      timer.remainMs = remain;
+    }
+  } else {
+    timer.remainMs = timer.finished ? 0 : clamp(Number.isFinite(sv.remainMs) ? sv.remainMs : timer.totalMs, 0, timer.totalMs);
+  }
+}
+function saveStopwatchSession() {
+  saveJSON(LS.stopwatch, {
+    running: sw.running, elapsedMs: swNow(), laps: sw.laps,
+    lapStart: sw.lapStart, savedAt: Date.now()
+  });
+}
+function restoreStopwatchSession() {
+  var sv = loadJSON(LS.stopwatch, null);
+  if (!sv || typeof sv !== 'object') return;
+  var running = sv.running === true;
+  var elapsed = (Number.isFinite(sv.elapsedMs) && sv.elapsedMs > 0) ? sv.elapsedMs : 0;
+  if (running && Number.isFinite(sv.savedAt) && sv.savedAt > 0) {
+    var gap = Date.now() - sv.savedAt;
+    if (gap > 0) elapsed += gap;
+  }
+  sw.running = running;
+  sw.elapsedMs = elapsed;
+  sw.baseMs = elapsed;
+  sw.startedAt = running ? Date.now() : 0;
+  sw.laps = [];
+  if (Array.isArray(sv.laps)) {
+    for (var i = 0; i < sv.laps.length && i < 200; i++) {
+      var l = sv.laps[i];
+      if (!l || !Number.isFinite(l.lapMs) || !Number.isFinite(l.totalMs)) continue;
+      sw.laps.push({ n: Number.isInteger(l.n) ? l.n : sw.laps.length + 1, lapMs: l.lapMs, totalMs: l.totalMs });
+    }
+  }
+  sw.lapStart = Number.isFinite(sv.lapStart) ? Math.min(Math.max(0, sv.lapStart), elapsed) : 0;
 }
 
 /* ---------------- 主题 ---------------- */
@@ -375,14 +489,17 @@ function chimeDone() {
 }
 function startRingtone() {
   stopRingtone();
+  var round = 0;
   var loop = function () {
     var ctx = ensureAudio();
     if (!ctx) return;
+    round++;
+    var v = Math.min(1, 0.55 + round * 0.12); // 音量逐轮渐强，避免一上来吓一跳
     try {
       var t = ctx.currentTime + 0.02;
       for (var i = 0; i < 3; i++) {
-        playTone(ctx, 880, t + i * 0.26, 0.16, 0.16, 'triangle');
-        playTone(ctx, 660, t + i * 0.26 + 0.13, 0.16, 0.13, 'triangle');
+        playTone(ctx, 880, t + i * 0.26, 0.16, 0.16 * v, 'triangle');
+        playTone(ctx, 660, t + i * 0.26 + 0.13, 0.16, 0.13 * v, 'triangle');
       }
     } catch (e) { /* 忽略音频失败 */ }
   };
@@ -409,8 +526,12 @@ function toast(msg) {
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(function () { t.classList.remove('show'); }, 1800);
 }
-function openOverlay(id) { $(id).classList.remove('hidden'); }
-function closeOverlay(id) { $(id).classList.add('hidden'); }
+function syncOverlayLock() {
+  var any = document.querySelector('.overlay:not(.hidden)');
+  document.body.classList.toggle('overlay-open', !!any);
+}
+function openOverlay(id) { $(id).classList.remove('hidden'); syncOverlayLock(); }
+function closeOverlay(id) { $(id).classList.add('hidden'); syncOverlayLock(); }
 
 var confirmCb = null;
 function showConfirm(msg, cb, okText) {
@@ -436,11 +557,12 @@ function ensureDynOverlay() {
       var cb = dynCb;
       dynCb = null;
       ov.classList.add('hidden');
+      syncOverlayLock();
       if (cb) cb(v);
     }
   });
 }
-function closeDyn() { $('dynOverlay').classList.add('hidden'); dynCb = null; }
+function closeDyn() { $('dynOverlay').classList.add('hidden'); syncOverlayLock(); dynCb = null; }
 function openChoice(title, options, current, cb) {
   dynCb = cb;
   $('dynModal').innerHTML =
@@ -537,6 +659,7 @@ function resetFlow() {
   flow.cycleProgress = 0;
   flow.lastTickAt = 0;
   syncFlowStatic();
+  saveFlowSession();
 }
 function setFlowMode(mode) {
   if (mode < 0 || mode >= MODE_NAMES.length) return;
@@ -548,6 +671,7 @@ function toggleFlow() {
   if (flow.running) {
     flow.running = false;
     flow.lastTickAt = 0;
+    flow.breathText = '已暂停';
   } else {
     if (timed(flow.mode) && flow.remainMs <= 0 && flow.elapsedMs > 0) {
       flow.elapsedMs = 0;
@@ -555,12 +679,18 @@ function toggleFlow() {
       flow.breathScale = 1.0;
       flow.breathText = '准备';
       flow.cycleProgress = 0;
+    } else if (flow.elapsedMs > 0) {
+      var b = computeBreath(flow.elapsedMs);
+      flow.breathScale = b.breathScale;
+      flow.breathText = b.breathText;
+      flow.cycleProgress = b.cycleProgress;
     }
     ensureAudio();
     flow.running = true;
     flow.lastTickAt = 0;
   }
   syncFlowStatic();
+  saveFlowSession();
 }
 function adjustFlowMinutes(delta) {
   var next = flow.durationMs + delta * 60000;
@@ -578,8 +708,11 @@ function adjustFlowMinutes(delta) {
     flow.breathText = '准备';
     flow.cycleProgress = 0;
   }
-  syncTimedDefault(flow.mode, Math.round(flow.durationMs / 60000));
+  var changedMin = Math.round(flow.durationMs / 60000);
+  syncTimedDefault(flow.mode, changedMin);
   syncFlowStatic();
+  saveFlowSession();
+  toast(MODE_NAMES[flow.mode] + '默认时长已设为 ' + changedMin + ' 分钟');
 }
 function setRhythmDefault(idx) {
   if (idx < 0 || idx >= RHYTHM_NAMES.length) return;
@@ -616,6 +749,7 @@ function tickFlow(nowMs) {
       recordComplete(flow.mode, flow.durationMs);
       chimeDone();
       syncFlowStatic();
+      saveFlowSession();
     }
   }
 }
@@ -692,7 +826,7 @@ function renderFlowPanel() {
         '<div class="panel-title">此刻的情绪</div>' +
         '<div class="mood-row">' +
           MOOD_NAMES.map(function (n, i) {
-            return '<button class="mood-item ' + (flow.moodIndex === i ? 'active' : '') + '" data-act="mood" data-idx="' + i + '"><span class="mood-dot"></span>' + n + '</button>';
+            return '<button class="mood-item ' + (flow.moodIndex === i ? 'active' : '') + '" data-act="mood" data-idx="' + i + '" aria-pressed="' + (flow.moodIndex === i) + '"><span class="mood-dot"></span>' + n + '</button>';
           }).join('') +
         '</div>' +
       '</div>';
@@ -702,7 +836,7 @@ function renderFlowPanel() {
         '<div class="panel-title">呼吸节奏</div>' +
         '<div class="rhythm-list">' +
           RHYTHM_NAMES.map(function (n, i) {
-            return '<button class="rhythm-item ' + (flow.rhythmIndex === i ? 'active' : '') + '" data-act="rhythm" data-idx="' + i + '">' + n + '</button>';
+            return '<button class="rhythm-item ' + (flow.rhythmIndex === i ? 'active' : '') + '" data-act="rhythm" data-idx="' + i + '" aria-pressed="' + (flow.rhythmIndex === i) + '">' + n + '</button>';
           }).join('') +
         '</div>' +
       '</div>';
@@ -710,19 +844,26 @@ function renderFlowPanel() {
 }
 function syncFlowStatic() {
   var chips = document.querySelectorAll('#modeChips .mode-chip');
-  for (var i = 0; i < chips.length; i++) chips[i].classList.toggle('active', +chips[i].dataset.mode === flow.mode);
+  for (var i = 0; i < chips.length; i++) {
+    var on = +chips[i].dataset.mode === flow.mode;
+    chips[i].classList.toggle('active', on);
+    chips[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
   $('flowModeName').textContent = MODE_NAMES[flow.mode];
   $('flowHint').textContent = hintText();
   renderFlowPanel();
-  $('flowToggleText').textContent = flow.running ? '暂停' : '开始';
+  var flowHasProgress = flow.elapsedMs > 0 && !(timed(flow.mode) && flow.remainMs <= 0);
+  $('flowToggleText').textContent = flow.running ? '暂停' : (flowHasProgress ? '继续' : '开始');
   $('flowToggleIcon').innerHTML = flow.running ? ICON_PAUSE : ICON_PLAY;
+  $('flowToggle').setAttribute('aria-pressed', flow.running ? 'true' : 'false');
+  $('orbBtn').setAttribute('aria-label', flow.running ? '暂停' : (flowHasProgress ? '继续' : '开始'));
   $('flowRhythm').textContent = rhythmText();
   $('flowCount').textContent = '已完成 ' + records.length + ' 次 ›';
   updateFlowLive();
 }
 function initFlow() {
   $('modeChips').innerHTML = MODE_NAMES.map(function (n, i) {
-    return '<button class="mode-chip" data-mode="' + i + '">' + n + '</button>';
+    return '<button class="mode-chip" type="button" data-mode="' + i + '" aria-pressed="false">' + n + '</button>';
   }).join('');
   $('modeChips').addEventListener('click', function (e) {
     var b = e.target.closest('[data-mode]');
@@ -736,12 +877,20 @@ function initFlow() {
     if (act === 'minus') adjustFlowMinutes(-5);
     else if (act === 'plus') adjustFlowMinutes(5);
     else if (act === 'rhythm') setRhythmDefault(+t.dataset.idx);
-    else if (act === 'mood') { flow.moodIndex = clampInt(+t.dataset.idx, 0, MOOD_NAMES.length - 1); syncFlowStatic(); }
+    else if (act === 'mood') { flow.moodIndex = clampInt(+t.dataset.idx, 0, MOOD_NAMES.length - 1); saveJSON(LS.mood, flow.moodIndex); syncFlowStatic(); }
   });
   $('orbBtn').addEventListener('click', toggleFlow);
   $('flowToggle').addEventListener('click', toggleFlow);
-  $('flowReset').addEventListener('click', resetFlow);
+  $('flowReset').addEventListener('click', requestResetFlow);
   $('flowCount').addEventListener('click', openAnalytics);
+}
+function requestResetFlow() {
+  var hasProgress = flow.elapsedMs > 0 && !(timed(flow.mode) && flow.remainMs <= 0);
+  if (hasProgress) {
+    showConfirm('确定重置这次' + MODE_NAMES[flow.mode] + '吗？当前进度将清空。', function () { resetFlow(); }, '重置');
+  } else {
+    resetFlow();
+  }
 }
 
 /* =====================================================================
@@ -787,6 +936,7 @@ function modeMinutes() {
 function recordComplete(mode, durationMs) {
   records.unshift({ ts: Date.now(), mode: mode, minutes: Math.round(durationMs / 60000) });
   saveRecords();
+  saveFlowSession();
   var fc = $('flowCount');
   if (fc) fc.textContent = '已完成 ' + records.length + ' 次 ›';
 }
@@ -903,7 +1053,7 @@ function renderAlarmList() {
     return (a.hour * 60 + a.minute) - (b.hour * 60 + b.minute);
   });
   host.innerHTML = sorted.map(function (a) {
-    return '<div class="alarm-card ' + (a.enabled ? '' : 'off') + '" data-alarm-card="' + a.id + '">' +
+    return '<div class="alarm-card ' + (a.enabled ? '' : 'off') + '" data-alarm-card="' + a.id + '" tabindex="0" role="button" aria-label="编辑闹钟 ' + Fmt.pad(a.hour) + ':' + Fmt.pad(a.minute) + '">' +
       '<div class="alarm-info">' +
         '<div class="alarm-time">' + Fmt.pad(a.hour) + ':' + Fmt.pad(a.minute) + '</div>' +
         '<div class="alarm-meta">' + esc(alarmMetaText(a)) + '</div>' +
@@ -973,7 +1123,7 @@ function openAlarmEditor(a) {
   // 重复下拉的 value 是 0..4，补丁：setSelectValue 只在缺项时追加，不会破坏原选项
   renderEditorDays(a ? (a.repeatDays || []) : []);
   $('aeDate').value = (a && a.date) ? a.date : fmtYMD(new Date());
-  $('aeLabel').value = a ? (a.label || '') : '闹钟';
+  $('aeLabel').value = a ? (a.label || '') : '';
   $('aeRingtone').value = a ? (a.ringtone === RINGTONE_SILENT ? RINGTONE_SILENT : RINGTONE_SYSTEM) : RINGTONE_SYSTEM;
   setSelectValue($('aeSnoozeMin'), String(a ? a.snoozeMinutes : 10));
   setSelectValue($('aeSnoozeTimes'), String(a ? a.snoozeTimes : 3));
@@ -995,6 +1145,7 @@ function saveAlarmEditor() {
   for (var i = 0; i < dayBtns.length; i++) days.push(+dayBtns[i].dataset.day);
   if (repeatMode === 4 && days.length === 0) { toast('请选择重复的星期'); return; }
   var date = '';
+  var pushedToTomorrow = false;
   if (repeatMode === 0) {
     var now = new Date();
     var dv = $('aeDate').value;
@@ -1004,8 +1155,8 @@ function saveAlarmEditor() {
       picked = new Date(+dp[0], +dp[1] - 1, +dp[2], hh, mm, 0, 0);
     }
     if (!picked || isNaN(picked.getTime())) picked = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0, 0);
-    // 单次：今天已过 → 明天
-    if (picked.getTime() <= now.getTime()) picked.setDate(picked.getDate() + 1);
+    // 单次：今天已过 → 明天（明确告知，不静默顺延）
+    if (picked.getTime() <= now.getTime()) { picked.setDate(picked.getDate() + 1); pushedToTomorrow = true; }
     date = fmtYMD(picked);
   }
   var label = ($('aeLabel').value || '').trim() || '闹钟';
@@ -1032,7 +1183,7 @@ function saveAlarmEditor() {
   closeOverlay('alarmEditorOverlay');
   renderAlarmList();
   renderAlarmHero();
-  toast('闹钟已保存');
+  toast(pushedToTomorrow ? ('该时间已过，已设为明天 ' + Fmt.pad(hh) + ':' + Fmt.pad(mm)) : '闹钟已保存');
 }
 function deleteEditingAlarm() {
   if (editingAlarmId === null) return;
@@ -1175,22 +1326,33 @@ function initAlarm() {
   $('alarmAddBtn').addEventListener('click', function () { openAlarmEditor(null); });
   $('aeCancel').addEventListener('click', function () { closeOverlay('alarmEditorOverlay'); });
   $('aeSave').addEventListener('click', saveAlarmEditor);
-  $('aeDelete').addEventListener('click', deleteEditingAlarm);
+  $('aeDelete').addEventListener('click', function () {
+    if (editingAlarmId === null) return;
+    showConfirm('确定删除这个闹钟吗？', deleteEditingAlarm, '删除');
+  });
   $('aeRepeat').addEventListener('change', updateEditorVisibility);
   $('aeDays').addEventListener('click', function (e) {
     var b = e.target.closest('.day-chip');
     if (b) b.classList.toggle('active');
   });
+  function openAlarmEditorById(id) {
+    var a = null;
+    for (var i = 0; i < alarms.length; i++) if (alarms[i].id === id) a = alarms[i];
+    if (a) openAlarmEditor(a);
+  }
   $('alarmList').addEventListener('click', function (e) {
     var swBtn = e.target.closest('[data-toggle-alarm]');
     if (swBtn) { toggleAlarm(+swBtn.dataset.toggleAlarm); return; }
     var card = e.target.closest('[data-alarm-card]');
-    if (card) {
-      var id = +card.dataset.alarmCard;
-      var a = null;
-      for (var i = 0; i < alarms.length; i++) if (alarms[i].id === id) a = alarms[i];
-      openAlarmEditor(a);
-    }
+    if (card) openAlarmEditorById(+card.dataset.alarmCard);
+  });
+  $('alarmList').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    if (e.target.closest('[data-toggle-alarm]')) return;
+    var card = e.target.closest('[data-alarm-card]');
+    if (!card) return;
+    e.preventDefault();
+    openAlarmEditorById(+card.dataset.alarmCard);
   });
   $('ringSnooze').addEventListener('click', snoozeRinging);
   $('ringStop').addEventListener('click', stopRinging);
@@ -1248,7 +1410,7 @@ function renderCityList() {
   }
   host.innerHTML = cities.map(function (c) {
     var isMain = c.id === mainCityId;
-    return '<div class="city-card ' + (isMain ? 'is-main' : '') + '" data-city-card="' + c.id + '">' +
+    return '<div class="city-card ' + (isMain ? 'is-main' : '') + '" data-city-card="' + c.id + '" tabindex="0" role="button" aria-label="设为主城市 ' + esc(c.name) + '">' +
       '<div class="city-info">' +
         '<div class="city-name">' + esc(c.name) + '<span class="city-region">（' + esc(c.region || '') + '）</span></div>' +
         '<div class="city-time" data-city-time="' + c.id + '"></div>' +
@@ -1289,8 +1451,12 @@ function setMainCity(id) {
   saveCities();
   renderCityList();
   renderWorldMain();
+  var mc = mainCity();
+  if (mc) toast('已设为主城市：' + mc.name);
 }
 function deleteCity(id) {
+  var victim = null;
+  for (var i = 0; i < cities.length; i++) if (cities[i].id === id) victim = cities[i];
   cities = cities.filter(function (c) { return c.id !== id; });
   if (!cities.some(function (c) { return c.id === mainCityId; })) {
     mainCityId = cities.length ? cities[0].id : 0;
@@ -1298,6 +1464,13 @@ function deleteCity(id) {
   saveCities();
   renderCityList();
   renderWorldMain();
+  if (victim) toast('已删除 ' + victim.name);
+}
+function requestDeleteCity(id) {
+  var c = null;
+  for (var i = 0; i < cities.length; i++) if (cities[i].id === id) c = cities[i];
+  if (!c) return;
+  showConfirm('确定删除城市「' + c.name + '」吗？', function () { deleteCity(id); }, '删除');
 }
 function addCityByName(name) {
   var seed = (window.FLOWIN_CITIES || []).find(function (c) { return c.name === name; });
@@ -1335,9 +1508,10 @@ function renderCityResults(q) {
       html += '<div class="city-group-letter">' + esc(c.key) + '</div>';
     }
     var p = cityParts(c.offset);
-    html += '<button class="city-res-item" data-add-city="' + esc(c.name) + '">' +
+    var added = cities.some(function (x) { return x.name === c.name; });
+    html += '<button class="city-res-item' + (added ? ' is-added' : '') + '" data-add-city="' + esc(c.name) + '">' +
       '<span><span class="city-res-name">' + esc(c.name) + '</span> <span class="city-res-sub">' + esc(c.region) + '</span></span>' +
-      '<span class="city-res-time">' + Fmt.wallClock(p.h, p.m, p.s, false) + '</span>' +
+      '<span class="city-res-time">' + Fmt.wallClock(p.h, p.m, p.s, false) + (added ? '<span class="city-added-tag">已添加</span>' : '') + '</span>' +
     '</button>';
   }
   $('cityResults').innerHTML = html;
@@ -1356,9 +1530,16 @@ function initWorld() {
   });
   $('cityList').addEventListener('click', function (e) {
     var del = e.target.closest('[data-del-city]');
-    if (del) { e.stopPropagation(); deleteCity(+del.dataset.delCity); return; }
+    if (del) { e.stopPropagation(); requestDeleteCity(+del.dataset.delCity); return; }
     var card = e.target.closest('[data-city-card]');
     if (card) setMainCity(+card.dataset.cityCard);
+  });
+  $('cityList').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var card = e.target.closest('[data-city-card]');
+    if (!card || e.target.closest('[data-del-city]')) return;
+    e.preventDefault();
+    setMainCity(+card.dataset.cityCard);
   });
   renderCityList();
   renderWorldMain();
@@ -1399,6 +1580,7 @@ function swToggle() {
   }
   updateSwButtons();
   updateStopwatchLive();
+  saveStopwatchSession();
 }
 function swReset() {
   sw.running = false;
@@ -1409,6 +1591,7 @@ function swReset() {
   renderSwLaps();
   updateSwButtons();
   updateStopwatchLive();
+  saveStopwatchSession();
 }
 function swLap() {
   if (!sw.running) return;
@@ -1417,20 +1600,40 @@ function swLap() {
   sw.lapStart = now;
   sw.laps.unshift({ n: sw.laps.length + 1, lapMs: lapMs, totalMs: now });
   renderSwLaps();
+  saveStopwatchSession();
 }
 function renderSwLaps() {
   var host = $('swLaps');
   if (sw.laps.length === 0) { host.innerHTML = ''; return; }
+  var minLap = Infinity, maxLap = -Infinity;
+  if (sw.laps.length >= 2) {
+    for (var i = 0; i < sw.laps.length; i++) {
+      if (sw.laps[i].lapMs < minLap) minLap = sw.laps[i].lapMs;
+      if (sw.laps[i].lapMs > maxLap) maxLap = sw.laps[i].lapMs;
+    }
+  }
   host.innerHTML =
     '<li class="lap-item lap-head"><span class="lap-no">计次</span><span class="lap-lap">单段</span><span class="lap-total">总计</span></li>' +
     sw.laps.map(function (l) {
-      return '<li class="lap-item"><span class="lap-no">计次 ' + l.n + '</span><span class="lap-lap">' + Fmt.stopwatch(l.lapMs) + '</span><span class="lap-total">' + Fmt.stopwatch(l.totalMs) + '</span></li>';
+      var tag = '';
+      if (sw.laps.length >= 2) {
+        if (l.lapMs === minLap) tag = '<em class="lap-tag">最快</em>';
+        else if (l.lapMs === maxLap) tag = '<em class="lap-tag worst">最慢</em>';
+      }
+      return '<li class="lap-item"><span class="lap-no">计次 ' + l.n + tag + '</span><span class="lap-lap">' + Fmt.stopwatch(l.lapMs) + '</span><span class="lap-total">' + Fmt.stopwatch(l.totalMs) + '</span></li>';
     }).join('');
+}
+function requestSwReset() {
+  if (sw.running || sw.elapsedMs > 0 || sw.laps.length > 0) {
+    showConfirm('确定重置秒表吗？计次记录会一起清空。', swReset, '重置');
+  } else {
+    swReset();
+  }
 }
 function initStopwatch() {
   $('swDial').innerHTML = clockHTML(false);
   $('swToggle').addEventListener('click', function () { ensureAudio(); swToggle(); });
-  $('swReset').addEventListener('click', swReset);
+  $('swReset').addEventListener('click', requestSwReset);
   $('swLap').addEventListener('click', swLap);
   updateSwButtons();
   updateStopwatchLive();
@@ -1446,13 +1649,20 @@ function tmDisplayMs() {
 }
 function setTimerFromInputs() {
   if (timer.started) return;
+  var rawH = Number($('tmHourInput').value);
+  var rawM = Number($('tmMinInput').value);
+  var rawS = Number($('tmSecInput').value);
   timer.hour = clampInt($('tmHourInput').value, 0, 23);
   timer.minute = clampInt($('tmMinInput').value, 0, 59);
   timer.second = clampInt($('tmSecInput').value, 0, 59);
+  if (rawH > 23) toast('小时最大 23，已按 23 计算');
+  else if (rawM > 59) toast('分钟最大 59，已按 59 计算');
+  else if (rawS > 59) toast('秒最大 59，已按 59 计算');
   timer.finished = false;
   timer.totalMs = tmTotalMs();
   timer.remainMs = timer.totalMs;
   renderTimer();
+  saveTimerSession();
 }
 function updateTimerLive() {
   var disp = tmDisplayMs();
@@ -1485,19 +1695,59 @@ function renderTimer() {
   }
   updateTimerLive();
 }
+var timerRingTimer = null;
+function stopTimerAlarmSound() {
+  if (timerRingTimer) { clearInterval(timerRingTimer); timerRingTimer = null; }
+}
+function timerLabelText() {
+  var parts = [];
+  if (timer.hour > 0) parts.push(timer.hour + ' 小时');
+  if (timer.minute > 0) parts.push(timer.minute + ' 分钟');
+  if (timer.second > 0) parts.push(timer.second + ' 秒');
+  return parts.length ? parts.join(' ') : '0 秒';
+}
+function showTimerDone() {
+  $('timerDoneTime').textContent = Fmt.countdown(timer.totalMs);
+  $('timerDoneLabel').textContent = '计时结束 · ' + timerLabelText();
+  openOverlay('timerDoneOverlay');
+  if (timer.ringtone !== RINGTONE_SILENT) {
+    stopTimerAlarmSound();
+    var beep = function () {
+      var ctx = ensureAudio();
+      if (!ctx) return;
+      try {
+        var t = ctx.currentTime + 0.02;
+        for (var i = 0; i < 3; i++) {
+          playTone(ctx, 880, t + i * 0.3, 0.2, 0.16, 'sine');
+          playTone(ctx, 660, t + i * 0.3 + 0.15, 0.2, 0.13, 'sine');
+        }
+      } catch (e) { /* 忽略音频失败 */ }
+    };
+    beep();
+    timerRingTimer = setInterval(beep, 2200); // 循环响铃直到用户点「停止」，不再只嘀一声
+  }
+  try { if (navigator.vibrate) navigator.vibrate([400, 200, 400, 200, 400]); } catch (e) { /* 忽略 */ }
+  notify('随心流 · 计时器', '计时结束');
+}
+function dismissTimerDone() {
+  stopTimerAlarmSound();
+  closeOverlay('timerDoneOverlay');
+}
 function finishTimer() {
   timer.running = false;
   timer.started = false;
   timer.finished = true;
   timer.remainMs = 0;
   renderTimer();
+  showTimerDone();
   toast('计时结束');
-  if (timer.ringtone !== RINGTONE_SILENT) chimeDone();
-  notify('随心流 · 计时器', '计时结束');
+  saveTimerSession();
+  updateTitle();
 }
 function timerToggle() {
   if (!timer.started) {
     if (timer.totalMs <= 0) { toast('请设置计时时长'); return; }
+    dismissTimerDone();
     timer.finished = false;
     timer.remainMs = timer.totalMs;
     timer.targetAt = Date.now() + timer.remainMs;
@@ -1513,13 +1763,16 @@ function timerToggle() {
     timer.running = true;
   }
   renderTimer();
+  saveTimerSession();
 }
 function timerReset() {
+  dismissTimerDone();
   timer.running = false;
   timer.started = false;
   timer.finished = false;
   timer.remainMs = timer.totalMs;
   renderTimer();
+  saveTimerSession();
 }
 function initTimer() {
   $('tmDial').innerHTML = clockHTML(true);
@@ -1536,6 +1789,7 @@ function initTimer() {
     timer.totalMs = tmTotalMs();
     timer.remainMs = timer.totalMs;
     renderTimer();
+    saveTimerSession();
   });
   ['tmHourInput', 'tmMinInput', 'tmSecInput'].forEach(function (id) {
     $(id).addEventListener('input', setTimerFromInputs);
@@ -1548,10 +1802,13 @@ function initTimer() {
       timer.ringtone = v;
       settings.timerRingtone = v;
       saveSettings();
+      saveTimerSession();
       toast('铃声：' + v);
     });
   });
+  $('timerDoneStop').addEventListener('click', dismissTimerDone);
   renderTimer();
+  if (timer.restoreDone) { timer.restoreDone = false; showTimerDone(); }
 }
 
 /* =====================================================================
@@ -1671,12 +1928,12 @@ function renderSettings() {
     '<div class="set-group-title">外观</div>' +
     '<div class="set-row col"><div class="set-label">深浅模式</div><div class="seg">' +
       colorNames.map(function (n, i) {
-        return '<button class="seg-item ' + (s.colorMode === i ? 'active' : '') + '" data-color-mode="' + i + '">' + n + '</button>';
+        return '<button class="seg-item ' + (s.colorMode === i ? 'active' : '') + '" data-color-mode="' + i + '" aria-pressed="' + (s.colorMode === i) + '">' + n + '</button>';
       }).join('') +
     '</div></div>' +
     '<div class="set-row col"><div class="set-label">进度条样式</div><div class="seg">' +
       PROGRESS_MODES.map(function (n, i) {
-        return '<button class="seg-item ' + (s.progressMode === i ? 'active' : '') + '" data-progress-mode="' + i + '">' + n + '</button>';
+        return '<button class="seg-item ' + (s.progressMode === i ? 'active' : '') + '" data-progress-mode="' + i + '" aria-pressed="' + (s.progressMode === i) + '">' + n + '</button>';
       }).join('') +
     '</div></div>' +
   '</div>';
@@ -1685,11 +1942,17 @@ function renderSettings() {
     '<div class="set-group-title">心流</div>' +
     '<div class="set-row col"><div class="set-label">默认呼吸节奏</div><div class="opt-list">' +
       RHYTHM_NAMES.map(function (n, i) {
-        return '<button class="opt-item ' + (s.rhythm === i ? 'active' : '') + '" data-rhythm="' + i + '">' + n + '</button>';
+        return '<button class="opt-item ' + (s.rhythm === i ? 'active' : '') + '" data-rhythm="' + i + '" aria-pressed="' + (s.rhythm === i) + '">' + n + '</button>';
       }).join('') +
     '</div></div>' +
     '<div class="set-row"><div class="set-label">默认专注时长</div>' +
       '<div class="stepper"><button data-focus-delta="-5" aria-label="减少 5 分钟">-</button><span>' + s.focusMin + ' 分钟</span><button data-focus-delta="5" aria-label="增加 5 分钟">+</button></div>' +
+    '</div>' +
+    '<div class="set-row"><div class="set-label">默认休息时长</div>' +
+      '<div class="stepper"><button data-duration-kind="restMin" data-duration-delta="-5" aria-label="减少 5 分钟">-</button><span>' + s.restMin + ' 分钟</span><button data-duration-kind="restMin" data-duration-delta="5" aria-label="增加 5 分钟">+</button></div>' +
+    '</div>' +
+    '<div class="set-row"><div class="set-label">默认睡眠时长</div>' +
+      '<div class="stepper"><button data-duration-kind="sleepMin" data-duration-delta="-5" aria-label="减少 5 分钟">-</button><span>' + s.sleepMin + ' 分钟</span><button data-duration-kind="sleepMin" data-duration-delta="5" aria-label="增加 5 分钟">+</button></div>' +
     '</div>' +
     '<div class="set-row"><div class="set-label">秒显示</div>' +
       '<button class="switch ' + (s.showSecond ? 'on' : '') + '" data-toggle-second role="switch" aria-checked="' + s.showSecond + '" aria-label="秒显示开关"><span></span></button>' +
@@ -1699,6 +1962,7 @@ function renderSettings() {
   html += '<div class="set-group">' +
     '<div class="set-group-title">数据管理</div>' +
     '<div class="set-row"><div class="set-label">专注记录</div><span class="set-value">已记录 ' + an.totalCount + ' 次 · 累计 ' + an.totalMin + ' 分钟</span></div>' +
+    '<button class="set-btn-row" data-export-data>导出数据（JSON 备份）</button>' +
     '<button class="danger-row" data-clear-records>清空全部专注记录</button>' +
   '</div>';
 
@@ -1713,15 +1977,39 @@ function renderSettings() {
   $('settingsBody').innerHTML = html;
   sheet.scrollTop = sc;
 }
-function adjustFocusSetting(delta) {
-  var cur = settings.focusMin;
+function stepDurationValue(cur, delta) {
   var next = cur + delta;
   if (delta > 0 && cur <= 1) next = 5;
   if (delta < 0 && next < 5) next = 1;
-  next = clamp(next, 1, 120);
-  settings.focusMin = next;
+  return clamp(next, 1, 120);
+}
+function adjustDurationSetting(kind, delta) {
+  if (kind !== 'focusMin' && kind !== 'restMin' && kind !== 'sleepMin') return;
+  settings[kind] = stepDurationValue(settings[kind], delta);
   saveSettings();
-  if (flow.mode === 0 && !flow.running) resetFlow();
+  var modeForKind = kind === 'focusMin' ? 0 : (kind === 'restMin' ? 2 : 4);
+  if (flow.mode === modeForKind && !flow.running) resetFlow();
+}
+function adjustFocusSetting(delta) { adjustDurationSetting('focusMin', delta); }
+function exportData() {
+  try {
+    if (!window.URL || typeof window.URL.createObjectURL !== 'function' || typeof Blob === 'undefined') { toast('当前浏览器不支持导出'); return; }
+    var data = {
+      app: '随心流 Flowin', version: '1.0.0', exportedAt: new Date().toISOString(),
+      settings: settings, records: records, cities: cities, mainCityId: mainCityId, alarms: alarms,
+      snooze: snoozeQueue.map(function (q) { return { fireAt: q.fireAt, alarmId: q.alarm.id, left: q.left }; })
+    };
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    var url = window.URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'flowin-backup-' + fmtYMD(new Date()) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { try { window.URL.revokeObjectURL(url); } catch (e) { /* 忽略 */ } }, 2000);
+    toast('已导出备份');
+  } catch (e) { toast('导出失败'); }
 }
 function openSettings() {
   renderSettings();
@@ -1749,6 +2037,11 @@ function initSettings() {
     } else if (t.hasAttribute('data-focus-delta')) {
       adjustFocusSetting(+t.dataset.focusDelta);
       renderSettings();
+    } else if (t.hasAttribute('data-duration-kind')) {
+      adjustDurationSetting(t.dataset.durationKind, +t.dataset.durationDelta);
+      renderSettings();
+    } else if (t.hasAttribute('data-export-data')) {
+      exportData();
     } else if (t.hasAttribute('data-toggle-second')) {
       settings.showSecond = !settings.showSecond;
       saveSettings();
@@ -1764,23 +2057,41 @@ function initSettings() {
 /* =====================================================================
  * 导航与主循环
  * ===================================================================== */
-function switchSection(sec) {
-  if (sec === state.section) return;
+function writeHash() {
+  var h = '#/' + state.section + (state.section === 'clock' ? '/' + state.clockTab : '');
+  if (location.hash !== h) {
+    try { history.replaceState(null, '', h); } catch (e) { /* 忽略 */ }
+  }
+}
+function applyHash() {
+  var raw = (location.hash || '').replace(/^#\/?/, '');
+  var parts = raw.split('/');
+  var sec = parts[0] || 'flow';
+  var tab = parts[1] || 'alarm';
+  switchSection(sec, true);
+  if (state.section === 'clock') switchClockTab(tab, true);
+}
+function switchSection(sec, fromHash) {
+  if (sec !== 'flow' && sec !== 'clock' && sec !== 'leaf') sec = 'flow';
+  if (sec === state.section) { if (!fromHash) writeHash(); return; }
   state.section = sec;
   var secs = document.querySelectorAll('#app .section');
   for (var i = 0; i < secs.length; i++) secs[i].classList.toggle('active', secs[i].id === 'section-' + sec);
   var tabs = document.querySelectorAll('.tab');
   for (var j = 0; j < tabs.length; j++) tabs[j].classList.toggle('active', tabs[j].dataset.section === sec);
   onSectionVisible();
+  if (!fromHash) writeHash();
 }
-function switchClockTab(tab) {
-  if (tab === state.clockTab) return;
+function switchClockTab(tab, fromHash) {
+  if (tab !== 'alarm' && tab !== 'world' && tab !== 'stopwatch' && tab !== 'timer') tab = 'alarm';
+  if (tab === state.clockTab) { if (!fromHash) writeHash(); return; }
   state.clockTab = tab;
   var subs = document.querySelectorAll('.subtab');
   for (var i = 0; i < subs.length; i++) subs[i].classList.toggle('active', subs[i].dataset.clock === tab);
   var panes = document.querySelectorAll('.clock-pane');
   for (var j = 0; j < panes.length; j++) panes[j].classList.toggle('active', panes[j].id === 'pane-' + tab);
   onClockVisible();
+  if (!fromHash) writeHash();
 }
 function onClockVisible() {
   if (state.clockTab === 'alarm') { updateAlarmLive(); }
@@ -1831,6 +2142,18 @@ function bindShell() {
     if (t) showConfirm('确定清空全部专注记录吗？清空后无法恢复。', clearAllRecords, '清空');
   });
   document.addEventListener('keydown', function (e) {
+    if (e.key === ' ' || e.code === 'Space') {
+      // 空格：心流页开始/暂停（输入控件聚焦或有弹层时不拦截）
+      if (state.section === 'flow' && !document.querySelector('.overlay:not(.hidden)')) {
+        var ae = document.activeElement;
+        var tag = ae && ae.tagName ? ae.tagName.toLowerCase() : '';
+        if (tag !== 'input' && tag !== 'textarea' && tag !== 'select' && tag !== 'button') {
+          e.preventDefault();
+          toggleFlow();
+          return;
+        }
+      }
+    }
     if (e.key !== 'Escape') return;
     // 响铃弹层与确认框必须走明确的按钮，不响应 Esc
     if (!$('dynOverlay').classList.contains('hidden')) closeDyn();
@@ -1840,6 +2163,16 @@ function bindShell() {
   });
 }
 
+var BASE_TITLE = '随心流 · Flowin';
+var lastTitle = '';
+function updateTitle() {
+  var t = BASE_TITLE;
+  if (flow.running) t = flowTimeText() + ' · ' + MODE_NAMES[flow.mode] + ' · 随心流';
+  else if (timer.running) t = Fmt.countdown(tmDisplayMs()) + ' · 计时器 · 随心流';
+  else if (timer.finished) t = '⏰ 计时结束 · 随心流';
+  else if (sw.running) t = Fmt.stopwatch(swNow()) + ' · 秒表 · 随心流';
+  if (t !== lastTitle) { lastTitle = t; document.title = t; }
+}
 var lastSecond = -1;
 function onTickSecond(nowMs) {
   var d = new Date(nowMs);
@@ -1848,8 +2181,10 @@ function onTickSecond(nowMs) {
   if (state.section === 'leaf') updateLeaf(d, false);
   if (state.section === 'flow') updateFlowLive();
   checkAlarms(d);
+  updateTitle();
 }
-function loop(nowMs) {
+/* 核心心跳：rAF（前台流畅动画）+ setInterval（后台标签页继续走时/判定闹钟，不再因 rAF 停摆而哑火） */
+function heartbeat(nowMs) {
   if (flow.running) tickFlow(nowMs);
   if (state.section === 'flow') updateFlowLive();
   if (state.section === 'clock' && state.clockTab === 'stopwatch' && sw.running) updateStopwatchLive();
@@ -1863,6 +2198,10 @@ function loop(nowMs) {
     lastSecond = sec;
     onTickSecond(Date.now());
   }
+  updateTitle();
+}
+function loop(nowMs) {
+  heartbeat(nowMs);
   requestAnimationFrame(loop);
 }
 
@@ -1880,11 +2219,15 @@ function init() {
   bindShell();
   syncFlowStatic();
   renderSettings();
+  applyHash();
+  window.addEventListener('hashchange', applyHash);
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden) {
       lastSecond = -1; // 回前台立刻补一次整秒刷新与闹钟判定
+      heartbeat(performance.now());
     }
   });
+  setInterval(function () { heartbeat(performance.now()); }, 300);
   requestAnimationFrame(loop);
 }
 

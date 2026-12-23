@@ -4,8 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#F5F6F8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="随心流">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>随心流 · Flowin</title>
 <meta name="description" content="随心流 Flowin 网页版：专注、深呼吸、休息、放松、睡眠、情绪六种心流模式，以及闹钟、世界时钟、秒表、计时器与叶片时钟。">
+<link rel="manifest" href="manifest.json">
 <link rel="icon" href="assets/logo.png">
 <link rel="apple-touch-icon" href="assets/logo.png">
 <link rel="stylesheet" href="css/style.css">
@@ -23,6 +28,9 @@
         <button class="tab" data-section="clock">时钟</button>
         <button class="tab" data-section="leaf">叶片时钟</button>
       </nav>
+      <button class="icon-btn gear-btn" id="gearBtn" type="button" aria-label="设置" title="设置">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
+      </button>
     </div>
   </header>
 
@@ -71,7 +79,7 @@
         </div>
         <div id="alarmList"></div>
         <button class="pill-add" id="alarmAddBtn">＋ 添加闹钟</button>
-        <button class="notify-btn hidden" id="notifyBtn">开启浏览器通知，离开页面时也能收到提醒</button>
+        <button class="notify-btn hidden" id="notifyBtn">开启浏览器通知，页面在后台标签时也能收到提醒</button>
       </div>
 
       <!-- 世界时钟 -->
@@ -126,10 +134,6 @@
       </div>
     </section>
   </main>
-
-  <button class="fab-gear" id="gearBtn" aria-label="设置" title="设置">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg>
-  </button>
 </div>
 
 <!-- ==================== 设置面板 ==================== -->
@@ -250,6 +254,16 @@
     <div class="ring-actions">
       <button class="btn-primary" id="ringSnooze">稍后提醒</button>
       <button class="btn-ghost" id="ringStop">停止</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay center hidden" id="timerDoneOverlay">
+  <div class="modal ring-card" role="alertdialog" aria-modal="true" aria-label="计时结束">
+    <div class="ring-time" id="timerDoneTime">00:00:00</div>
+    <div class="ring-label" id="timerDoneLabel">计时结束</div>
+    <div class="ring-actions">
+      <button class="btn-primary" id="timerDoneStop">停止</button>
     </div>
   </div>
 </div>
