@@ -1,5 +1,5 @@
 'use strict';
-/* 随心流 Flowin v2 · 后勤第十二轮（网页端 v2.6.9.11，基于 v2.6.6 基线）
+/* 随心流 Flowin v2 · 后勤第十二轮（网页端 v2.6.9.12，基于 v2.6.6 基线）
  * 覆盖：
  *  1 环境音调音量只平滑改增益、不重建噪声源（同 key 不重播）；换 key 才重建；音量 0 合法
  *  2 心流页环境音音量拖到 0 后 syncPanels 不再把滑块弹回 50%
@@ -8,7 +8,7 @@
  *  5 跨午夜自动刷新：心流头部「今日心流 / 连续」与专注分析页过 0 点后自动切到新一天
  *  6 计时器响铃存档损坏（只有排队没有正在响）不再整队丢失：队首提为正在响并显示浮层
  *  7 自定义重复未选日如实显示「未选重复日」；世界时钟搜索框回车直接添加首个匹配城市
- *  8 版本 2.6.9.11 与资源清单一致
+ *  8 版本 2.6.9.12 与资源清单一致
  * 运行：node tests/round12_logistics.test.js
  */
 const fs = require('fs');
@@ -290,20 +290,20 @@ async function run() {
     eq(c.pageErrors.length, 0, '7 无页面错误 ' + c.pageErrors.join('|'));
   }
 
-  /* 8. 版本 2.6.9.11 与资源清单一致 */
+  /* 8. 版本 2.6.9.12 与资源清单一致 */
   {
     const c = createApp();
     const F = c.F;
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(F.VERSION, '2.6.9.11', '8 F.VERSION = 2.6.9.11');
-    ok(HTML.indexOf('?v=2.6.9.11') >= 0 && HTML.indexOf('?v=2.6.5') < 0, '8 index.html 全部资源 ?v=2.6.9.11');
-    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.11'") >= 0, '8 sw.js 缓存版本 flowin-v2.6.9.11');
-    eq(manifest.version, '2.6.9.11', '8 offline-manifest 版本 2.6.9.11');
+    eq(F.VERSION, '2.6.9.12', '8 F.VERSION = 2.6.9.12');
+    ok(HTML.indexOf('?v=2.6.9.12') >= 0 && HTML.indexOf('?v=2.6.5') < 0, '8 index.html 全部资源 ?v=2.6.9.12');
+    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.12'") >= 0, '8 sw.js 缓存版本 flowin-v2.6.9.12');
+    eq(manifest.version, '2.6.9.12', '8 offline-manifest 版本 2.6.9.12');
     ok(Array.isArray(manifest.assets) && manifest.assets.length >= 40, '8 offline-manifest 资源数量 >= 40');
   }
 
-  console.log('\n后勤第十二轮（网页端 v2.6.9.11）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
+  console.log('\n后勤第十二轮（网页端 v2.6.9.12）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
   if (fail) process.exit(1);
 }
 run().catch((e) => { console.error(e); process.exit(1); });

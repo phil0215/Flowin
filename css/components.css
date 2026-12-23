@@ -215,7 +215,8 @@
   font-size: 1rem;
   line-height: 1;
 }
-.stepper button:hover { border-color: var(--primary); color: var(--primary); }
+.stepper button:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+.stepper button:disabled { opacity: 0.42; cursor: not-allowed; }
 .stepper-val {
   min-width: 74px;
   text-align: center;

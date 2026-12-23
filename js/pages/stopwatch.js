@@ -197,7 +197,7 @@
           '</div>' +
         '</section>' +
         '<div class="sw-side">' +
-          '<div class="section-bar"><h2 class="section-title">计次</h2><span class="lap-head-right"><span id="swLapCount" class="section-meta"></span><button type="button" id="swCopyLaps" class="link-btn" disabled>复制</button></span></div>' +
+          '<div class="section-bar"><h2 class="section-title">计次</h2><span class="lap-head-right"><span id="swLapCount" class="section-meta" aria-live="polite" aria-atomic="true"></span><button type="button" id="swCopyLaps" class="link-btn" aria-label="复制全部计次" disabled>复制</button></span></div>' +
           '<div id="swLaps" class="lap-list"></div>' +
         '</div>' +
       '</div>';

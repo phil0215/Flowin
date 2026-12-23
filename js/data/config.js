@@ -6,7 +6,7 @@
   'use strict';
   var F = (global.FLOWIN = global.FLOWIN || {});
 
-  F.VERSION = '2.6.9.11';
+  F.VERSION = '2.6.9.12';
 
   F.DATA = {
     appName: '随心流',
@@ -63,7 +63,7 @@
     repeatModes: [
       { id: 0, name: '单次' },
       { id: 1, name: '每天' },
-      { id: 2, name: '法定工作日' },
+      { id: 2, name: '周一至周五' },
       { id: 3, name: '周末' },
       { id: 4, name: '自定义' }
     ],

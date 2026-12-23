@@ -137,6 +137,17 @@
         var k = sp.getAttribute('data-val-for');
         sp.textContent = s[k] + ' 分钟';
       });
+      // 步进器到边界时真正禁用按钮，不再显示可点却点了没反应
+      U.$$('.stepper[data-step]', el).forEach(function (wrap) {
+        var k = wrap.getAttribute('data-step');
+        var cur = Number(s[k]);
+        var min = k === 'dailyGoal' ? DATA.dailyGoalRange.min : 1;
+        var max = k === 'dailyGoal' ? DATA.dailyGoalRange.max : 120;
+        var minus = wrap.querySelector('[data-delta="-1"]');
+        var plus = wrap.querySelector('[data-delta="1"]');
+        if (minus) minus.disabled = cur <= min;
+        if (plus) plus.disabled = cur >= max;
+      });
       var st = store.state, usage = F.storage.usage();
       var ut = q('#usageText');
       if (ut) ut.textContent = '已用 ' + U.bytes(usage.bytes) + '（' + st.records.length + ' 条心流记录 · ' + st.alarms.length + ' 个闹钟 · ' + st.cities.length + ' 个城市 · ' + st.timers.length + ' 个计时器）';

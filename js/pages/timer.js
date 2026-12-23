@@ -140,8 +140,10 @@
     F.audio.stopAlarmLoop('timer');
     F.ui.overlayClose('timerRingOverlay');
     ringing = null;
-    if (pending.length) startRinging(pending.shift());
-    else saveRingState();
+    if (pending.length) { startRinging(pending.shift()); return; }
+    saveRingState();
+    // 响铃前焦点在暂停按钮上时，计时器到点被移除会让焦点掉回 body；没有下一轮响铃时接回可用控件
+    if (document.activeElement === document.body) focusTimerControl(0);
   }
   function resetRuntime() {
     F.audio.stopAlarmLoop('timer');
@@ -397,6 +399,15 @@
       if (!e.target || !e.target.classList || !e.target.classList.contains('num')) return;
       normalizePicker();
       syncQuickActive();
+    });
+    // 数字输入框按 Enter 直接开始计时，不必再移动到按钮；输入法组合中的 Enter 不抢
+    q('timerPicker').addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+      var t = e.target;
+      if (!t || !t.classList || !t.classList.contains('num')) return;
+      if (e.preventDefault) e.preventDefault();
+      var created = startFromPicker();
+      if (created && created.id) focusTimerControl(created.id);
     });
     q('timerList').addEventListener('click', onListClick);
     view.unsubs.push(store.subscribe('timers', function () { renderList(); }));

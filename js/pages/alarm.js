@@ -323,6 +323,8 @@
     drainRings(nowFn());
     saveRingState();
     refreshPage();
+    // 单次闹钟停止后会自动关闭并重绘列表，旧焦点（闹钟卡片）被移除后掉到 body；接回刚关闭的那条
+    if (document.activeElement === document.body) focusAlarmMain(r.alarm.id);
   }
 
   function resetRuntime() {
@@ -708,7 +710,16 @@
           });
         });
         var form = box.querySelector('#alarmForm');
-        if (form) form.addEventListener('submit', function (e) { if (e.preventDefault) e.preventDefault(); save(); });
+        if (form) {
+          form.addEventListener('submit', function (e) { if (e.preventDefault) e.preventDefault(); save(); });
+          // 表单没有提交按钮，多字段下浏览器不会因标签输入框回车而隐式提交；显式支持回车保存
+          form.addEventListener('keydown', function (e) {
+            if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
+            if (!e.target || e.target.id !== 'aeLabel') return;
+            if (e.preventDefault) e.preventDefault();
+            save();
+          });
+        }
       }
     });
   }

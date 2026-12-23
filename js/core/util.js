@@ -98,7 +98,7 @@
     repeatText: function (mode, days) {
       if (mode === 0) return '单次';
       if (mode === 1) return '每天';
-      if (mode === 2) return '法定工作日';
+      if (mode === 2) return '周一至周五';
       if (mode === 3) return '周末';
       days = days || [];
       var selected = DATA.dayOrder.filter(function (d) { return days.indexOf(d) >= 0; });

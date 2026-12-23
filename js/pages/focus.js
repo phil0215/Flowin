@@ -523,8 +523,8 @@
 
     q('durVal').textContent = mins + ' 分钟';
     var lockDuration = rt.running || (rt.elapsedMs > 0 && (!timed || rt.remainMs > 0));
-    q('durMinus').disabled = lockDuration;
-    q('durPlus').disabled = lockDuration;
+    q('durMinus').disabled = lockDuration || mins <= 1;
+    q('durPlus').disabled = lockDuration || mins >= 120;
     renderChipRow(q('durPresets'), 'min', DATA.quickMinutes.map(function (m) {
       return { key: m, label: String(m), ariaLabel: m + ' 分钟', active: m === mins, disabled: lockDuration };
     }));

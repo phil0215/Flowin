@@ -146,7 +146,7 @@ async function main() {
   const rt = () => F.pages.focus._rt;
 
   ok(!!F, 'window.FLOWIN 已创建');
-  eq(F.VERSION, '2.6.9.11', '版本号 2.6.9.11');
+  eq(F.VERSION, '2.6.9.12', '版本号 2.6.9.12');
   ok(F.app.booted === true, 'boot 已执行');
   ok(!doc.getElementById('bootSkeleton'), '骨架屏 #bootSkeleton 已移除');
   ok(!doc.getElementById('appShell').hasAttribute('hidden'), '#appShell 已显示');
@@ -195,7 +195,7 @@ async function main() {
   eq(U.fmt.humanLeft(90 * 60000), '1 小时 30 分钟', 'humanLeft 90 分');
   eq(U.fmt.humanLeft(3 * 86400000 + 2 * 3600000), '3 天 2 小时', 'humanLeft 天');
   eq(U.fmt.repeatText(0, []), '单次', 'repeatText 单次');
-  eq(U.fmt.repeatText(2, []), '法定工作日', 'repeatText 工作日');
+  eq(U.fmt.repeatText(2, []), '周一至周五', 'repeatText 工作日（仅周一至周五，无节假日调休数据）');
   eq(U.fmt.repeatText(4, [1, 3, 5]), '每周一、三、五', 'repeatText 自定义');
   eq(U.fmt.repeatText(4, [6, 0]), '每周六、日', 'repeatText 自定义排序');
   eq(U.fmt.utcOffset(5.5), 'UTC+5:30', 'utcOffset 5.5');
@@ -291,7 +291,7 @@ async function main() {
   ok($('#usageText').textContent.indexOf('条心流记录') >= 0, '用量统计文案');
   ok($('.about-name').textContent.indexOf('随心流 · Flowin') >= 0, '关于名称');
   const aboutAll = $$('.about-desc').map((e) => e.textContent).join(' | ');
-  ok(aboutAll.indexOf('2.6.9.11') >= 0 && aboutAll.indexOf('Flowin Studio') >= 0 && aboutAll.indexOf('2024-2026') >= 0, '关于版本 / 开发者 / 版权: ' + aboutAll);
+  ok(aboutAll.indexOf('2.6.9.12') >= 0 && aboutAll.indexOf('Flowin Studio') >= 0 && aboutAll.indexOf('2024-2026') >= 0, '关于版本 / 开发者 / 版权: ' + aboutAll);
   eq($('#swStatus').textContent, '离线缓存：当前浏览器不支持', 'SW 状态 unsupported');
 
   click('.seg[data-key="colorMode"] button[data-val="2"]');

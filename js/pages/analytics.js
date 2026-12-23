@@ -4,9 +4,11 @@
   var F = (global.FLOWIN = global.FLOWIN || {});
   var DATA = F.DATA, U = F.util, store = F.store;
 
-  function recWhen(ts) {
+  function recWhen(ts, nowMs) {
     var d = new Date(ts);
-    return U.pad(d.getMonth() + 1) + '-' + U.pad(d.getDate()) + ' ' + U.pad(d.getHours()) + ':' + U.pad(d.getMinutes());
+    var now = new Date(nowMs == null ? Date.now() : nowMs);
+    var yearPrefix = d.getFullYear() === now.getFullYear() ? '' : d.getFullYear() + '-';
+    return yearPrefix + U.pad(d.getMonth() + 1) + '-' + U.pad(d.getDate()) + ' ' + U.pad(d.getHours()) + ':' + U.pad(d.getMinutes());
   }
   function pctOf(min, total) { return total > 0 ? Math.round(min / total * 100) : 0; }
 
@@ -33,23 +35,26 @@
     });
 
     // 最近记录也必须过滤未来时间戳（与统计口径一致），否则脏数据会霸占第一屏并显示未来日期；
-    // data-i 保留原始数组下标，删除时定位仍准确。
-    var recent = [];
-    for (var ri = 0; ri < records.length && recent.length < 20; ri++) {
+    // data-i 保留原始数组下标，删除时定位仍准确。validCount 统计全部过去记录，超过 20 条时明确告知截断与清空范围。
+    var recent = [], validCount = 0;
+    for (var ri = 0; ri < records.length; ri++) {
       var rr = records[ri];
       if (!rr || !isFinite(rr.ts) || rr.ts > now) continue;
-      recent.push({ r: rr, i: ri });
+      validCount++;
+      if (recent.length < 20) recent.push({ r: rr, i: ri });
     }
     var recHtml = '';
     if (!recent.length) {
       recHtml = '<div class="empty-state small"><p class="empty-hint">还没有心流记录，去心流页开始第一次吧</p></div>';
     } else {
-      recHtml = '<div class="rec-list">' + recent.map(function (item) {
+      var limitHint = validCount > recent.length
+        ? '<p class="rec-limit-hint">共 ' + validCount + ' 条记录，这里只显示最近 ' + recent.length + ' 条；「清空全部」会删除全部 ' + validCount + ' 条。</p>' : '';
+      recHtml = limitHint + '<div class="rec-list">' + recent.map(function (item) {
         var r = item.r;
         var m = DATA.modes[r.mode] || DATA.modes[0];
-        var delLabel = '删除 ' + recWhen(r.ts) + ' ' + m.name + ' ' + r.minutes + ' 分钟记录';
+        var delLabel = '删除 ' + recWhen(r.ts, now) + ' ' + m.name + ' ' + r.minutes + ' 分钟记录';
         return '<div class="rec-row">' +
-          '<span class="rec-when">' + recWhen(r.ts) + '</span>' +
+          '<span class="rec-when">' + recWhen(r.ts, now) + '</span>' +
           '<span class="rec-mode">' + U.esc(m.name) + '</span>' +
           '<span class="rec-min">' + r.minutes + ' 分钟</span>' +
           '<span class="rec-tag">' + U.esc(r.mode === 0 ? (r.tag || '专注') : (r.tag && r.tag !== '专注' ? r.tag : m.name)) + '</span>' +
@@ -124,7 +129,7 @@
         recPending = true;
         F.ui.confirm({
           title: '删除这条记录',
-          body: '将删除 ' + recWhen(target.ts) + ' 的「' + (DATA.modes[target.mode] || DATA.modes[0]).name + ' · ' + target.minutes + ' 分钟」，统计数据会同步更新，且无法恢复。',
+          body: '将删除 ' + recWhen(target.ts, Date.now()) + ' 的「' + (DATA.modes[target.mode] || DATA.modes[0]).name + ' · ' + target.minutes + ' 分钟」，统计数据会同步更新，且无法恢复。',
           okText: '删除', danger: true
         }).then(function (ok) {
           recPending = false;
