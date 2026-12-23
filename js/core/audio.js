@@ -11,6 +11,25 @@
   var ambient = { want: 'none', playing: false, volume: 0.5, stopFns: [], gain: null, lfoGain: null };
   var alarmTimer = null;
   var alarmOn = false;
+  var alarmOwners = {};
+
+  /* 闹钟与多计时器可能同时响铃：各自登记 owner，只停自己那份，避免停掉计时器把闹钟也静音 */
+  function hasAlarmOwner() {
+    for (var k in alarmOwners) if (Object.prototype.hasOwnProperty.call(alarmOwners, k) && alarmOwners[k]) return true;
+    return false;
+  }
+  function syncAlarmLoop() {
+    var shouldOn = hasAlarmOwner();
+    if (shouldOn && !alarmOn) {
+      alarmOn = true;
+      ensure();
+      alarmBurst();
+      alarmTimer = setInterval(function () { try { alarmBurst(); } catch (e) {} }, 1500);
+    } else if (!shouldOn && alarmOn) {
+      alarmOn = false;
+      if (alarmTimer) { clearInterval(alarmTimer); alarmTimer = null; }
+    }
+  }
 
   function ensure() {
     if (!AC) return null;
@@ -139,16 +158,14 @@
       tone(659.25, t + 0.16, 0.6, 'sine', 0.22);
       tone(783.99, t + 0.32, 0.9, 'sine', 0.2);
     },
-    startAlarmLoop: function () {
-      if (alarmOn) return;
-      alarmOn = true;
-      ensure();
-      alarmBurst();
-      alarmTimer = setInterval(function () { try { alarmBurst(); } catch (e) {} }, 1500);
+    startAlarmLoop: function (owner) {
+      alarmOwners[owner || 'default'] = true;
+      syncAlarmLoop();
     },
-    stopAlarmLoop: function () {
-      alarmOn = false;
-      if (alarmTimer) { clearInterval(alarmTimer); alarmTimer = null; }
+    stopAlarmLoop: function (owner) {
+      if (owner === undefined) alarmOwners = {};
+      else delete alarmOwners[owner || 'default'];
+      syncAlarmLoop();
     },
     alarmActive: function () { return alarmOn; },
     /* 环境音：key = none / rain / waves / white / fire */

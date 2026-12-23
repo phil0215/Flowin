@@ -14,6 +14,8 @@
   var nowFn = function () { return Date.now(); };
   var LAST_KEY = 'timerLast';
   var RING_KEY = 'timerRing';
+  var RING_MAX_SEC = 24 * 3600;
+  var lastRingSaveAt = 0;
 
   /* 记住上次设置的计时时长；首次使用默认 5 分钟（不再写死 2:00） */
   function defaultPicker() {
@@ -44,11 +46,12 @@
   function saveRingState() {
     try {
       if (!F.storage) return;
-      if (!ringing && !pending.length) { F.storage.remove(RING_KEY); return; }
+      if (!ringing && !pending.length) { lastRingSaveAt = 0; F.storage.remove(RING_KEY); return; }
+      lastRingSaveAt = nowFn();
       F.storage.set(RING_KEY, {
         ringing: ringing ? { id: ringing.id, totalSec: ringing.totalSec } : null,
         pending: pending.map(function (t) { return { id: t.id, totalSec: t.totalSec }; }),
-        savedAt: nowFn()
+        savedAt: lastRingSaveAt
       });
     } catch (e) {}
   }
@@ -67,7 +70,7 @@
       if (!t || typeof t !== 'object') return null;
       var id = Number(t.id), totalSec = Math.floor(Number(t.totalSec));
       if (!isFinite(id) || !isFinite(totalSec) || totalSec <= 0) return null;
-      return { id: id, totalSec: totalSec };
+      return { id: id, totalSec: Math.min(RING_MAX_SEC, totalSec) };
     }
     var r = sanitize(saved.ringing);
     var rest = [];
@@ -82,8 +85,9 @@
     if (!r) { try { F.storage.remove(RING_KEY); } catch (e) {} return; }
     ringing = r;
     pending = rest.slice(0, DATA.timerMax || 5);
+    lastRingSaveAt = savedAt;
     var s = store.get('settings');
-    if (s.timerRingtone !== DATA.ringtoneSilent) F.audio.startAlarmLoop();
+    if (s.timerRingtone !== DATA.ringtoneSilent) F.audio.startAlarmLoop('timer');
     F.notify.show('计时结束', U.fmt.durationText(ringing.totalSec), { tag: 'flowin-timer' });
     renderRingOverlay();
   }
@@ -93,7 +97,7 @@
     ringing = { id: t.id, totalSec: t.totalSec };
     saveRingState();
     var s = store.get('settings');
-    if (s.timerRingtone !== DATA.ringtoneSilent) F.audio.startAlarmLoop();
+    if (s.timerRingtone !== DATA.ringtoneSilent) F.audio.startAlarmLoop('timer');
     F.notify.vibrate([200, 100, 200]);
     F.notify.show('计时结束', U.fmt.durationText(t.totalSec), { tag: 'flowin-timer' });
     F.ui.toast('计时结束', { type: 'ok', duration: 3000 });
@@ -112,18 +116,19 @@
     });
   }
   function stopRinging() {
-    F.audio.stopAlarmLoop();
+    F.audio.stopAlarmLoop('timer');
     F.ui.overlayClose('timerRingOverlay');
     ringing = null;
     if (pending.length) startRinging(pending.shift());
     else saveRingState();
   }
   function resetRuntime() {
-    F.audio.stopAlarmLoop();
+    F.audio.stopAlarmLoop('timer');
     F.ui.overlayClose('timerRingOverlay');
     ringing = null;
     pending = [];
     cancelPending = {};
+    lastRingSaveAt = 0;
     try { if (F.storage) F.storage.remove(RING_KEY); } catch (e) {}
   }
 
@@ -142,6 +147,7 @@
       else startRinging(finished[j]);
     }
     if (finished.length) saveRingState();
+    if ((ringing || pending.length) && now - lastRingSaveAt >= 30000) saveRingState();
     if (view && view.mounted) updateCountdowns(now);
   }
   function init() {
@@ -340,7 +346,7 @@
       requestCancelTimer: requestCancelTimer,
       stopRinging: stopRinging, ringing: function () { return ringing; },
       pending: function () { return pending.slice(); },
-      reset: function () { ringing = null; pending = []; }
+      reset: function () { ringing = null; pending = []; lastRingSaveAt = 0; }
     }
   };
 })(window);

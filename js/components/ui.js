@@ -187,7 +187,7 @@
     ];
     return modal({
       title: '快速跳转', size: 'sm',
-      content: '<input id="paletteInput" class="input" type="text" placeholder="搜索页面或操作…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="paletteList" aria-autocomplete="list">' +
+      content: '<input id="paletteInput" class="input" type="text" placeholder="搜索页面或操作…" autocomplete="off" spellcheck="false" role="combobox" aria-label="搜索页面或操作" aria-expanded="true" aria-controls="paletteList" aria-autocomplete="list">' +
                '<ul id="paletteList" class="palette-list" role="listbox" aria-label="快速跳转结果"></ul>',
       onMount: function (box, close) {
         var input = box.querySelector('#paletteInput');
@@ -200,12 +200,13 @@
             return (it.label + ' ' + (it.hint || '')).toLowerCase().indexOf(q) >= 0;
           });
           if (sel >= view.length) sel = Math.max(0, view.length - 1);
-          if (!view.length) { list.innerHTML = '<li class="palette-empty">没有匹配项</li>'; return; }
+          if (!view.length) { list.innerHTML = '<li class="palette-empty">没有匹配项</li>'; input.removeAttribute('aria-activedescendant'); return; }
           list.innerHTML = view.map(function (it, i) {
-            return '<li class="palette-item' + (i === sel ? ' active' : '') + '" data-i="' + i + '" role="option" aria-selected="' + (i === sel ? 'true' : 'false') + '">' +
+            return '<li id="palette-opt-' + i + '" class="palette-item' + (i === sel ? ' active' : '') + '" data-i="' + i + '" role="option" aria-selected="' + (i === sel ? 'true' : 'false') + '">' +
               '<span class="palette-ico">' + it.icon + '</span><span class="palette-label">' + U.esc(it.label) + '</span>' +
               '<span class="palette-hint">' + U.esc(it.hint || '') + '</span></li>';
           }).join('');
+          input.setAttribute('aria-activedescendant', 'palette-opt-' + sel);
         }
         function run(it) {
           if (!it) return;

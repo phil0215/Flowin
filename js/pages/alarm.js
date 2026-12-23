@@ -189,7 +189,7 @@
   function startRinging(alarm, left) {
     if (!alarm) return;
     ringing = { alarm: U.clone(alarm), left: left == null ? alarm.snoozeTimes : left };
-    if (ringing.alarm.ringtone !== DATA.ringtoneSilent) F.audio.startAlarmLoop();
+    if (ringing.alarm.ringtone !== DATA.ringtoneSilent) F.audio.startAlarmLoop('alarm');
     F.notify.vibrate([200, 100, 200, 100, 200]);
     F.notify.show('闹钟', hm(alarm) + ' · ' + alarm.label, { tag: 'flowin-alarm-' + alarm.id });
     renderRingOverlay();
@@ -205,7 +205,7 @@
     var html = '<div class="ring-screen" role="alertdialog" aria-modal="true" aria-label="闹钟响铃">' +
       '<div class="ring-clock">' + hm(a) + '</div>' +
       '<div class="ring-label">' + U.esc(a.label) + ' · ' + U.esc(U.fmt.repeatText(a.repeatMode, a.repeatDays)) + '</div>' +
-      '<div class="ring-date">' + U.esc(U.fmt.dateCN(now) + ' ' + U.fmt.weekday(now)) + '</div>' +
+      '<div class="ring-date" id="ringDate">' + U.esc(U.fmt.dateCN(now) + ' ' + U.fmt.weekday(now)) + '</div>' +
       '<div class="ring-actions">' +
         (canSnooze ? '<button type="button" class="btn ghost lg" id="ringSnooze">稍后提醒（' + U.fmt.hm(snoozeAt.getHours(), snoozeAt.getMinutes()) + ' 再响 · 剩 ' + ringing.left + ' 次）</button>' : '') +
         '<button type="button" class="btn primary lg" id="ringStop">停止</button>' +
@@ -214,6 +214,26 @@
       var s = el.querySelector('#ringSnooze'); if (s) s.addEventListener('click', snoozeRing);
       var st = el.querySelector('#ringStop'); if (st) st.addEventListener('click', stopRing);
     });
+  }
+
+  /* 响铃浮层停留期间每秒刷新「稍后提醒」目标时刻与日期：旧实现只在起响时算一次，
+   * 睡过头 20 分钟再点，按钮还写着已经过去的 07:10，和实际再响时间不符。 */
+  function refreshRingOverlayTime(nowTs) {
+    if (!ringing) return;
+    var el = F.ui.overlayGet('alarmRingOverlay');
+    if (!el) return;
+    var now = new Date(nowTs);
+    var dateEl = el.querySelector('#ringDate');
+    if (dateEl) {
+      var dt = U.fmt.dateCN(now) + ' ' + U.fmt.weekday(now);
+      if (dateEl.textContent !== dt) dateEl.textContent = dt;
+    }
+    var btn = el.querySelector('#ringSnooze');
+    if (btn && ringing.left > 0 && ringing.alarm.snoozeMinutes > 0) {
+      var at = new Date(nowTs + ringing.alarm.snoozeMinutes * 60000);
+      var txt = '稍后提醒（' + U.fmt.hm(at.getHours(), at.getMinutes()) + ' 再响 · 剩 ' + ringing.left + ' 次）';
+      if (btn.textContent !== txt) btn.textContent = txt;
+    }
   }
 
   function dropSnoozeForAlarm(id) {
@@ -233,7 +253,7 @@
     q.push({ fireAt: fireAt, alarmId: r.alarm.id, left: r.left - 1, createdAt: nowFn() });
     q.sort(function (a, b) { return a.fireAt - b.fireAt; });
     store.set('snooze', q);
-    F.audio.stopAlarmLoop();
+    F.audio.stopAlarmLoop('alarm');
     F.ui.overlayClose('alarmRingOverlay');
     ringing = null;
     drainRings(nowFn());
@@ -285,7 +305,7 @@
   function stopRing() {
     if (!ringing) return;
     var r = ringing;
-    F.audio.stopAlarmLoop();
+    F.audio.stopAlarmLoop('alarm');
     F.ui.overlayClose('alarmRingOverlay');
     ringing = null;
     var q = (store.get('snooze') || []).filter(function (x) { return x.alarmId !== r.alarm.id; });
@@ -298,7 +318,7 @@
   }
 
   function resetRuntime() {
-    F.audio.stopAlarmLoop();
+    F.audio.stopAlarmLoop('alarm');
     F.ui.overlayClose('alarmRingOverlay');
     ringing = null;
     pending = [];
@@ -367,6 +387,7 @@
       saveRingState();
     }
     drainRings(now.getTime());
+    refreshRingOverlayTime(now.getTime());
     expireOnceAlarms(now.getTime());
     // 响铃/排队持续超过 10 分钟时每 30 秒续一次快照时间，避免用户一直看着响铃浮层后刷新被当成过期快照丢掉
     if ((ringing || pending.length) && now.getTime() - lastRingSaveAt >= 30000) saveRingState();
