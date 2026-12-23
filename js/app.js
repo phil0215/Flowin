@@ -122,6 +122,8 @@
     try { if (pages.stopwatch && pages.stopwatch.resetForDataReset) pages.stopwatch.resetForDataReset(); } catch (e) { F.errors.push('err', 'reset stopwatch: ' + ((e && e.message) || e), '', 0); }
     try { if (pages.timer && pages.timer.resetRuntime) pages.timer.resetRuntime(); } catch (e) { F.errors.push('err', 'reset timer: ' + ((e && e.message) || e), '', 0); }
     try { if (pages.alarm && pages.alarm.resetRuntime) pages.alarm.resetRuntime(); } catch (e) { F.errors.push('err', 'reset alarm: ' + ((e && e.message) || e), '', 0); }
+    // 常亮锁按 owner 计数：心流只是其中一项；清空 / 导入后兜底全清，避免其他 owner 残留把屏幕锁死
+    try { if (F.wake && F.wake.releaseAll) F.wake.releaseAll(); } catch (e) { F.errors.push('err', 'reset wake: ' + ((e && e.message) || e), '', 0); }
   }
 
   function buildRoutes() {

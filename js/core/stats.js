@@ -6,6 +6,19 @@
   var F = (global.FLOWIN = global.FLOWIN || {});
   var U = F.util, DATA = F.DATA;
 
+  /* 时间参数归一：所有公开统计函数在省略 / 传坏 now 时都按当前时刻计算，
+   * 不能出现「scoped 用 Date.now()，函数体却拿 undefined 去 new Date(undefined)」的两套口径。 */
+  function normalizeNow(now) {
+    if (now == null) return Date.now();
+    var n = Number(now);
+    return isFinite(n) ? n : Date.now();
+  }
+  /* 分钟数归一：坏值按 0，字符串按数字解析，避免「0 + '25'」把统计拼成字符串。 */
+  function numMinutes(v) {
+    var n = Number(v);
+    return isFinite(n) ? n : 0;
+  }
+
   function startOfDay(ts) {
     var d = new Date(ts);
     d.setHours(0, 0, 0, 0);
@@ -29,7 +42,7 @@
    * 不得计入任何统计；口径与鸿蒙端一致：只统计 ts 落在 (0, now] 的记录，now 缺省取 Date.now()。 */
   function scoped(records, now) {
     if (!Array.isArray(records)) return [];
-    var hi = (now == null ? Date.now() : Number(now));
+    var hi = normalizeNow(now);
     return records.filter(function (r) {
       if (!r) return false;
       var ts = Number(r.ts);
@@ -37,32 +50,41 @@
     });
   }
   function dayMap(records, now) {
+    now = normalizeNow(now);
     records = scoped(records, now);
     var m = {};
     for (var i = 0; i < records.length; i++) {
       var r = records[i];
-      if (!isFinite(r.ts) || !isFinite(r.minutes)) continue;
-      var k = ymd(r.ts);
+      var ts = Number(r.ts);
+      var minutes = Number(r.minutes);
+      if (!isFinite(ts) || !isFinite(minutes)) continue;
+      var k = ymd(ts);
       var o = m[k] || (m[k] = { minutes: 0, count: 0 });
-      o.minutes += r.minutes;
+      o.minutes += minutes;
       o.count++;
     }
     return m;
   }
 
   function totalMinutes(records, now) {
+    now = normalizeNow(now);
     records = scoped(records, now);
     var sum = 0;
-    for (var i = 0; i < records.length; i++) sum += Number(records[i].minutes) || 0;
+    for (var i = 0; i < records.length; i++) sum += numMinutes(records[i].minutes);
     return sum;
   }
   function todayMinutes(records, now) {
+    now = normalizeNow(now);
     records = scoped(records, now);
     var k = ymd(now), sum = 0;
-    for (var i = 0; i < records.length; i++) if (records[i].ts <= now && ymd(records[i].ts) === k) sum += records[i].minutes;
+    for (var i = 0; i < records.length; i++) {
+      var ts = Number(records[i].ts);
+      if (ts <= now && ymd(ts) === k) sum += numMinutes(records[i].minutes);
+    }
     return sum;
   }
   function weekMinutes(records, now) {
+    now = normalizeNow(now);
     records = scoped(records, now);
     // 周一为一周开始；未来时间戳的记录不计入本周（坏时钟/导入脏数据不能提前透支统计）
     var today = startOfDay(now);
@@ -71,22 +93,27 @@
     var next = addDays(mon, 7);
     var sum = 0;
     for (var i = 0; i < records.length; i++) {
-      var ts = records[i].ts;
-      if (ts >= mon && ts < next && ts <= now) sum += records[i].minutes;
+      var ts = Number(records[i].ts);
+      if (ts >= mon && ts < next && ts <= now) sum += numMinutes(records[i].minutes);
     }
     return sum;
   }
   function weekCount(records, now) {
+    now = normalizeNow(now);
     records = scoped(records, now);
     var today = startOfDay(now);
     var dow = (new Date(today).getDay() + 6) % 7;
     var mon = addDays(today, -dow), next = addDays(mon, 7), n = 0;
-    for (var i = 0; i < records.length; i++) if (records[i].ts >= mon && records[i].ts < next && records[i].ts <= now) n++;
+    for (var i = 0; i < records.length; i++) {
+      var ts = Number(records[i].ts);
+      if (ts >= mon && ts < next && ts <= now) n++;
+    }
     return n;
   }
 
   /* 连续专注天数：current 截止今天（今天没记录则算到昨天），longest 历史最长 */
   function streak(records, now) {
+    now = normalizeNow(now);
     records = scoped(records, now);
     var m = dayMap(records, now);
     var today = startOfDay(now);
@@ -108,6 +135,7 @@
 
   /* 近 7 天（旧 → 新） */
   function last7Days(records, now) {
+    now = normalizeNow(now);
     records = scoped(records, now);
     var m = dayMap(records, now);
     var today = startOfDay(now);
@@ -135,6 +163,7 @@
 
   /* 热力图：行 = 周一..周日，列 = 周，共 weeks 列，最后一天为今天（之后为 future） */
   function heatmap(records, now, weeks) {
+    now = normalizeNow(now);
     weeks = weeks || 12;
     records = scoped(records, now);
     var m = dayMap(records, now);
@@ -154,11 +183,13 @@
 
   /* 6 模式分钟分布（对应鸿蒙端 AnalyticsStore.modeMinutes） */
   function modeMinutes(records, now) {
+    now = normalizeNow(now);
     records = scoped(records, now);
     var out = [0, 0, 0, 0, 0, 0];
     for (var i = 0; i < records.length; i++) {
       var r = records[i];
-      if (r.mode >= 0 && r.mode < 6) out[r.mode] += r.minutes || 0;
+      var mode = Number(r.mode);
+      if (isFinite(mode) && Math.floor(mode) === mode && mode >= 0 && mode < 6) out[mode] += numMinutes(r.minutes);
     }
     return out;
   }
@@ -175,13 +206,14 @@
     return tag;
   }
   function tagMinutes(records, now) {
+    now = normalizeNow(now);
     records = scoped(records, now);
     var map = {}, out = [];
     for (var i = 0; i < records.length; i++) {
       var r = records[i];
       var tag = normalizedTag(r);
       if (!map[tag]) { map[tag] = { tag: tag, minutes: 0, count: 0 }; out.push(map[tag]); }
-      map[tag].minutes += r.minutes || 0;
+      map[tag].minutes += numMinutes(r.minutes);
       map[tag].count++;
     }
     out.sort(function (a, b) { return b.minutes - a.minutes || b.count - a.count; });
@@ -190,6 +222,7 @@
 
   /* 时段分布：深夜 0–5 / 上午 6–11 / 下午 12–17 / 晚间 18–23 */
   function hourBuckets(records, now) {
+    now = normalizeNow(now);
     records = scoped(records, now);
     var buckets = [
       { key: 'night', name: '深夜 0–5 时', minutes: 0, count: 0 },
@@ -199,16 +232,16 @@
     ];
     for (var i = 0; i < records.length; i++) {
       var r = records[i];
-      var h = new Date(r.ts).getHours();
+      var h = new Date(Number(r.ts)).getHours();
       var idx = h < 6 ? 0 : h < 12 ? 1 : h < 18 ? 2 : 3;
-      buckets[idx].minutes += r.minutes || 0;
+      buckets[idx].minutes += numMinutes(r.minutes);
       buckets[idx].count++;
     }
     return buckets;
   }
 
   function summary(records, now) {
-    now = now || Date.now();
+    now = normalizeNow(now);
     // 未来 / 非正时间戳的脏记录在入口统一剔除（与各分项函数的 scoped 同一口径）
     records = scoped(records, now);
     var totalMin = totalMinutes(records, now);
@@ -219,9 +252,9 @@
     for (var i = 0; i < hours.length; i++) {
       if (hours[i].minutes > 0 && (!busiest || hours[i].minutes > busiest.minutes)) busiest = hours[i];
     }
-    var focusRecords = records.filter(function (r) { return r.mode === 0; });
+    var focusRecords = records.filter(function (r) { return Number(r.mode) === 0; });
     var focusTotal = 0;
-    for (var j = 0; j < focusRecords.length; j++) focusTotal += focusRecords[j].minutes;
+    for (var j = 0; j < focusRecords.length; j++) focusTotal += numMinutes(focusRecords[j].minutes);
     return {
       totalMinutes: totalMin,
       count: records.length,

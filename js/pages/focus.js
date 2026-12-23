@@ -408,7 +408,7 @@
 
   function setMode(mode) {
     mode = Number(mode);
-    if (!(mode >= 0 && mode < DATA.modes.length) || mode === rt.mode) return;
+    if (!(mode >= 0 && mode < DATA.modes.length) || Math.floor(mode) !== mode || mode === rt.mode) return;
     rt.running = false;
     rt.mode = mode;
     // 切模式时标签回到该模式的默认语义：专注→专注；休息/睡眠→模式名，避免把休息记成「专注」标签
@@ -646,7 +646,7 @@
     q('moodSeg').addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('[data-mood]') : null;
       if (!b) return;
-      rt.moodIndex = Number(b.getAttribute('data-mood'));
+      rt.moodIndex = U.clampInt(Number(b.getAttribute('data-mood')), 0, DATA.moods.length - 1);
       saveSession(true);
       syncPanels(); updateFrameUI();
     });

@@ -542,6 +542,9 @@ kbd {
 @media (max-width: 819px) {
   .focus-grid { grid-template-columns: 1fr; }
   .focus-side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  /* 平板 / 分屏：心流侧栏可见卡片随模式在 3–5 张之间变化，最后一张「环境音」独占半行会留下空洞；
+   * 让环境音卡横跨整行，既消灭孤卡空洞，也给音量滑杆更长的拖动行程（≤619 单列时效果等同全宽）。 */
+  .focus-side > .side-card:last-child { grid-column: 1 / -1; }
   .orb-wrap { --orb-size: 240px; }
 }
 

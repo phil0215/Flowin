@@ -14,8 +14,13 @@
   var nowFn = function () { return Date.now(); };
   var LAST_KEY = 'timerLast';
   var RING_KEY = 'timerRing';
-  var RING_MAX_SEC = 24 * 3600;
   var lastRingSaveAt = 0;
+  /* 跨刷新可恢复的新鲜度：沿用云主机第十三轮的 6 小时口径，任何超过 6 小时的残留快照都视为陈年旧响。
+   * 正在响铃 / 排队时 tick 每 30 秒心跳续写 savedAt，所以持续响铃再久也不会被误判过期；
+   * 只有关掉页面后隔了很久才重开的残留快照才会过期，避免几天后突然在耳边响。 */
+  var RING_STALE_MS = 6 * 3600 * 1000;
+  var RING_FUTURE_TOL_MS = 60 * 1000;
+  var MAX_RING_PENDING = DATA.timerMax || 5;
 
   /* 记住上次设置的计时时长；首次使用默认 5 分钟（不再写死 2:00） */
   function defaultPicker() {
@@ -47,45 +52,58 @@
     try {
       if (!F.storage) return;
       if (!ringing && !pending.length) { lastRingSaveAt = 0; F.storage.remove(RING_KEY); return; }
-      lastRingSaveAt = nowFn();
+      var nowMs = nowFn();
+      lastRingSaveAt = nowMs;
       F.storage.set(RING_KEY, {
         ringing: ringing ? { id: ringing.id, totalSec: ringing.totalSec } : null,
         pending: pending.map(function (t) { return { id: t.id, totalSec: t.totalSec }; }),
-        savedAt: lastRingSaveAt
+        savedAt: nowMs
       });
     } catch (e) {}
   }
-  var RING_STALE_MS = 6 * 3600 * 1000; // 第十三轮：超过 6 小时的「计时结束」存档视为陈年旧响，不再补弹补响
+  function pendingHas(id) {
+    for (var i = 0; i < pending.length; i++) if (pending[i].id === id) return true;
+    return false;
+  }
+  function sanitizeRingTimer(t) {
+    if (!t || typeof t !== 'object') return null;
+    var id = Number(t.id), totalSec = Math.floor(Number(t.totalSec));
+    if (!isFinite(id) || Math.floor(id) !== id || id <= 0) return null;
+    if (!isFinite(totalSec) || totalSec <= 0) return null;
+    return { id: id, totalSec: Math.max(1, Math.min(86400, totalSec)) };
+  }
   function restoreRingState() {
     var saved = null;
     try { saved = F.storage ? F.storage.get(RING_KEY, null) : null; } catch (e) {}
     if (!saved || typeof saved !== 'object') return;
     var savedAt = Number(saved.savedAt);
-    var nowMs = Date.now();
-    if (!isFinite(savedAt) || !(savedAt > 0) || nowMs - savedAt > RING_STALE_MS || savedAt - nowMs > 600000) {
+    var nowMs = nowFn();
+    if (!isFinite(savedAt) || !(savedAt > 0) || nowMs - savedAt > RING_STALE_MS || savedAt - nowMs > RING_FUTURE_TOL_MS) {
       try { F.storage.remove(RING_KEY); } catch (e) {}
       return;
     }
-    function sanitize(t) {
-      if (!t || typeof t !== 'object') return null;
-      var id = Number(t.id), totalSec = Math.floor(Number(t.totalSec));
-      if (!isFinite(id) || !isFinite(totalSec) || totalSec <= 0) return null;
-      return { id: id, totalSec: Math.min(RING_MAX_SEC, totalSec) };
-    }
-    var r = sanitize(saved.ringing);
-    var rest = [];
+    var r = sanitizeRingTimer(saved.ringing);
+    var pend = [], seen = {};
+    if (r) seen[r.id] = true;
     if (Array.isArray(saved.pending)) {
-      for (var i = 0; i < saved.pending.length; i++) {
-        var p = sanitize(saved.pending[i]);
-        if (p) rest.push(p);
+      for (var i = 0; i < saved.pending.length && pend.length < MAX_RING_PENDING; i++) {
+        var p = sanitizeRingTimer(saved.pending[i]);
+        if (!p || seen[p.id]) continue;
+        seen[p.id] = true;
+        pend.push(p);
       }
     }
-    // 存档损坏 / 旧格式：只有排队没有「正在响」时把队首提上来，不能把用户等着的计时提示整队扔掉
-    if (!r) r = rest.shift() || null;
-    if (!r) { try { F.storage.remove(RING_KEY); } catch (e) {} return; }
+    // 旧快照若 ringing 缺失但 pending 有效：提升队首继续响，不丢弃整队提醒
+    if (!r && pend.length) r = pend.shift();
+    if (!r) {
+      try { F.storage.remove(RING_KEY); } catch (e) {}
+      return;
+    }
     ringing = r;
-    pending = rest.slice(0, DATA.timerMax || 5);
+    pending = pend;
     lastRingSaveAt = savedAt;
+    // 规范化后的快照立即回写（清理坏 id / 超界时长 / 重复排队），同时开始心跳计时
+    saveRingState();
     var s = store.get('settings');
     if (s.timerRingtone !== DATA.ringtoneSilent) F.audio.startAlarmLoop('timer');
     F.notify.show('计时结束', U.fmt.durationText(ringing.totalSec), { tag: 'flowin-timer' });
@@ -143,10 +161,14 @@
     }
     if (changed) store.set('timers', keep);
     for (var j = 0; j < finished.length; j++) {
-      if (ringing) pending.push(finished[j]);
-      else startRinging(finished[j]);
+      var done = sanitizeRingTimer(finished[j]);
+      if (!done) continue;
+      if (ringing) {
+        if (pending.length < MAX_RING_PENDING && !pendingHas(done.id)) pending.push(done);
+      } else startRinging(done);
     }
     if (finished.length) saveRingState();
+    // 正在响 / 排队中每 30 秒心跳续期：跨刷新仍能恢复，而关页过久的残留会自然过期
     if ((ringing || pending.length) && now - lastRingSaveAt >= 30000) saveRingState();
     if (view && view.mounted) updateCountdowns(now);
   }
@@ -245,9 +267,13 @@
     }
     store.set('timers', arr);
     if (finished) {
-      var done = Object.assign({}, finished, { running: false, remainMs: 0, endAt: 0 });
-      if (ringing) { pending.push(done); saveRingState(); }
-      else startRinging(done);
+      var done = sanitizeRingTimer(finished);
+      if (done) {
+        if (ringing) {
+          if (pending.length < MAX_RING_PENDING && !pendingHas(done.id)) pending.push(done);
+          saveRingState();
+        } else startRinging(done);
+      }
     }
   }
 
