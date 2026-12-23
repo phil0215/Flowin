@@ -102,6 +102,10 @@ function createApp(preload) {
   c.$('#btnFlowToggle').click();
   ok(F.pages.focus._heartbeatActive(), '3 继续→心跳开');
   c.$('#btnFlowReset').click();
+  ok(!!c.$('#modalRoot [data-act="cancel"]'), '3 运行中重置弹确认框');
+  c.$('#modalRoot [data-act="cancel"]').click();
+  ok(F.pages.focus._heartbeatActive(), '3 取消重置仍保持运行');
+  F.pages.focus._reset();
   ok(!F.pages.focus._heartbeatActive(), '3 重置→心跳关');
   eq(rt.running, false, '3 重置后不运行');
   ok(c.pageErrors.length === 0, '3 无页面错误 ' + c.pageErrors.join('|'));

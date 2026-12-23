@@ -35,7 +35,7 @@
     var recent = records.slice(0, 20);
     var recHtml = '';
     if (!recent.length) {
-      recHtml = '<div class="empty-state small"><p class="empty-hint">还没有专注记录，去心流页开始第一次专注吧</p></div>';
+      recHtml = '<div class="empty-state small"><p class="empty-hint">还没有心流记录，去心流页开始第一次吧</p></div>';
     } else {
       recHtml = '<div class="rec-list">' + recent.map(function (r, i) {
         var m = DATA.modes[r.mode] || DATA.modes[0];
@@ -51,23 +51,25 @@
 
     var busyText = sum.busiest ? sum.busiest.name : '暂无';
     var insight = records.length
-      ? '累计完成 ' + sum.count + ' 次专注，共 ' + sum.totalMinutes + ' 分钟；平均每次 ' + sum.avgMinutes + ' 分钟，最常专注时段：' + busyText + '；当前连续 ' + sum.streak.current + ' 天，历史最长 ' + sum.streak.longest + ' 天。'
+      ? '累计完成 ' + sum.count + ' 次心流，共 ' + sum.totalMinutes + ' 分钟；平均每次 ' + sum.avgMinutes + ' 分钟，最常心流时段：' + busyText + '；当前连续 ' + sum.streak.current + ' 天，历史最长 ' + sum.streak.longest + ' 天。'
       : '还没有记录。完成一次计时型心流（专注 / 休息 / 睡眠）后，这里会自动生成统计。';
 
     return '' +
       '<div class="page-head"><h1 class="page-title">专注分析</h1></div>' +
       '<div class="stat-grid">' +
         '<div class="card stat-card">' +
-          '<div class="stat-label">今日专注</div>' +
+          '<div class="stat-label">今日心流</div>' +
           '<div class="stat-num"><b>' + sum.todayMinutes + '</b> 分钟</div>' +
           '<div class="goal-line small"><div class="goal-bar"><i style="width:' + goalPct + '%"></i></div><span>目标 ' + goal + ' 分钟 · ' + goalPct + '%</span></div>' +
         '</div>' +
-        '<div class="card stat-card"><div class="stat-label">本周专注</div><div class="stat-num"><b>' + sum.weekMinutes + '</b> 分钟</div><div class="stat-sub">本周 ' + sum.weekCount + ' 次</div></div>' +
+        '<div class="card stat-card"><div class="stat-label">本周心流</div><div class="stat-num"><b>' + sum.weekMinutes + '</b> 分钟</div><div class="stat-sub">本周 ' + sum.weekCount + ' 次</div></div>' +
         '<div class="card stat-card"><div class="stat-label">连续天数</div><div class="stat-num"><b>' + sum.streak.current + '</b> 天</div><div class="stat-sub">最长 ' + sum.streak.longest + ' 天</div></div>' +
         '<div class="card stat-card"><div class="stat-label">累计</div><div class="stat-num"><b>' + sum.count + '</b> 次</div><div class="stat-sub">共 ' + sum.totalMinutes + ' 分钟 · 平均 ' + sum.avgMinutes + ' 分钟</div></div>' +
       '</div>' +
-      '<div class="card"><h2 class="section-title">近 7 天</h2>' + F.charts.barChart(sum.days) + '</div>' +
-      '<div class="card"><h2 class="section-title">近 84 天</h2>' + F.charts.heatmap(sum.heatmap) + '</div>' +
+      '<div class="stat-two analytics-trends">' +
+        '<div class="card"><h2 class="section-title">近 7 天</h2>' + F.charts.barChart(sum.days) + '</div>' +
+        '<div class="card"><h2 class="section-title">近 84 天</h2>' + F.charts.heatmap(sum.heatmap) + '</div>' +
+      '</div>' +
       '<div class="stat-two">' +
         '<div class="card"><h2 class="section-title">模式分布</h2>' + F.charts.distBars(modeItems, 'fill-focus') + '</div>' +
         '<div class="card"><h2 class="section-title">时段分布</h2>' + F.charts.distBars(hourItems, 'fill-hour') + '</div>' +
@@ -84,6 +86,7 @@
   function mount(el, ctx) {
     var unsubs = [];
     var cleared = false;
+    var recPending = false;
 
     function render() { el.innerHTML = buildHtml(); }
     function recordCount() { return (store.get('records') || []).length; }
@@ -94,19 +97,38 @@
       var del = t.closest('.rec-del');
       if (del) {
         var idx = Number(del.getAttribute('data-i'));
-        store.update('records', function (list) { return (list || []).filter(function (_, i) { return i !== idx; }); });
-        F.ui.toast('已删除该条记录');
+        var target = (store.get('records') || [])[idx];
+        if (!target || recPending) return;
+        recPending = true;
+        F.ui.confirm({
+          title: '删除这条记录',
+          body: '将删除 ' + recWhen(target.ts) + ' 的「' + (DATA.modes[target.mode] || DATA.modes[0]).name + ' · ' + target.minutes + ' 分钟」，统计数据会同步更新，且无法恢复。',
+          okText: '删除', danger: true
+        }).then(function (ok) {
+          recPending = false;
+          if (!ok) return;
+          var removed = false;
+          store.update('records', function (list) {
+            return (list || []).filter(function (r) {
+              if (!removed && r.ts === target.ts && r.mode === target.mode && r.minutes === target.minutes && r.tag === target.tag) {
+                removed = true; return false;
+              }
+              return true;
+            });
+          });
+          F.ui.toast('已删除该条记录');
+        });
         return;
       }
       if (t.closest('#btnClearRecords')) {
         if (cleared) return;
         cleared = true;
-        F.ui.confirm({ title: '清空全部专注记录', body: '删除后无法恢复，所有专注统计都会归零。', okText: '清空', danger: true })
+        F.ui.confirm({ title: '清空全部心流记录', body: '删除后无法恢复，所有心流统计都会归零。', okText: '清空', danger: true })
           .then(function (ok) {
             cleared = false;
             if (!ok) return;
             store.set('records', []);
-            F.ui.toast('已清空专注记录');
+            F.ui.toast('已清空心流记录');
           });
       }
     }

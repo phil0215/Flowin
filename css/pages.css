@@ -331,6 +331,8 @@
 .stat-sub { font-size: 0.75rem; color: var(--text-secondary); }
 .stat-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
 .stat-two > .card { margin-bottom: 0; }
+.analytics-trends > .card { display: flex; flex-direction: column; }
+.analytics-trends .heat-wrap { justify-content: center; }
 .app-main > .card { margin-bottom: 14px; }
 
 .goal-line.small { display: flex; flex-direction: column; gap: 4px; font-size: 0.75rem; color: var(--text-secondary); }
@@ -372,7 +374,7 @@
 
 /* 分布条 */
 .dist-list { display: flex; flex-direction: column; gap: 8px; }
-.dist-row { display: grid; grid-template-columns: 78px 1fr 138px; gap: 10px; align-items: center; font-size: 0.8125rem; }
+.dist-row { display: grid; grid-template-columns: 96px 1fr 128px; gap: 10px; align-items: center; font-size: 0.8125rem; }
 .dist-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dist-bar { display: block; height: 8px; border-radius: var(--r-pill); background: var(--surface-2); overflow: hidden; }
 .dist-fill { display: block; height: 100%; border-radius: var(--r-pill); background: var(--primary); }
@@ -503,6 +505,7 @@ kbd {
 }
 
 @media (max-width: 999px) {
+  .analytics-trends { grid-template-columns: 1fr; }
   .world-hero { gap: 18px; padding: 18px; }
   .world-analog { width: 176px; height: 176px; }
   .world-digital { font-size: clamp(2rem, 5vw, 2.5rem); }
@@ -541,7 +544,7 @@ kbd {
   .world-analog { width: 140px; height: 140px; }
   .city-grid { grid-template-columns: 1fr; }
   .rec-row { grid-template-columns: 76px 44px 64px 1fr 30px; gap: 6px; }
-  .dist-row { grid-template-columns: 64px 1fr auto; }
+  .dist-row { grid-template-columns: 92px 1fr auto; gap: 8px; }
   .lap-row { grid-template-columns: 56px 1fr auto; font-size: 0.75rem; }
   .flow-actions .btn.lg { padding: 0 24px; }
   .stopwatch-actions .btn.lg { padding: 0 20px; }

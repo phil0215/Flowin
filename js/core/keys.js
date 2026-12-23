@@ -25,6 +25,12 @@
     return !!(F.ui && typeof F.ui.modalCount === 'function' && F.ui.modalCount() > 0);
   }
 
+  /* 焦点在按钮 / 链接 / 表单控件上时，Space/Enter 属于该控件自身，页面级快捷键不得抢占 */
+  function interactiveTarget(t) {
+    if (!t || typeof t.closest !== 'function') return false;
+    return !!t.closest('button, a[href], input, textarea, select, summary, [contenteditable="true"], [role="button"], [role="tab"], [role="option"]');
+  }
+
   function onKey(e) {
     var combo = comboOf(e);
     if (globalBindings[combo]) {
@@ -36,6 +42,7 @@
     if (modalOpen()) return;
     if (combo === 'Escape') return;
     if (U.isTyping(e.target)) return;
+    if (interactiveTarget(e.target)) return;
     for (var i = 0; i < pageBindings.length; i++) {
       if (pageBindings[i].combo === combo) {
         var res;

@@ -6,7 +6,7 @@
  */
 'use strict';
 
-var CACHE_VERSION = 'flowin-v2.3.0';
+var CACHE_VERSION = 'flowin-v2.4.0';
 var ASSET_MANIFEST = 'offline-manifest.json';
 var FALLBACK_ASSETS = ['index.html', 'offline.html', 'manifest.webmanifest', 'assets/logo.png'];
 
@@ -15,17 +15,53 @@ function absUrls(list) {
   return list.map(function (p) { return new URL(String(p).replace(/^\.?\//, ''), base).href; });
 }
 
+function delay(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
+
+/* 单个资源失败重试一次，避免 GitHub Pages 偶发 503 让整包预缓存失败 */
+function fetchAsset(url, tries) {
+  return fetch(url, { cache: 'no-store' }).then(function (res) {
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return res;
+  }).catch(function (err) {
+    if (tries > 1) return delay(250).then(function () { return fetchAsset(url, tries - 1); });
+    throw err;
+  });
+}
+
+/* 逐项缓存（并发 4），个别失败不拖累其他资源，联网后由 fetch 处理器按需回填 */
+function cacheAll(cache, urls) {
+  var total = urls.length, next = 0, active = 0, failed = 0;
+  return new Promise(function (resolve) {
+    function step() {
+      if (next >= total && active === 0) return resolve({ total: total, failed: failed });
+      while (active < 4 && next < total) {
+        var u = urls[next++];
+        active++;
+        (function (url) {
+          fetchAsset(url, 2).then(function (res) {
+            return cache.put(url, res);
+          }).catch(function () {
+            failed++;
+          }).then(function () {
+            active--;
+            step();
+          });
+        })(u);
+      }
+    }
+    step();
+  });
+}
+
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE_VERSION).then(function (cache) {
-      return fetch(ASSET_MANIFEST, { cache: 'no-store' }).then(function (res) {
-        if (!res.ok) throw new Error('manifest ' + res.status);
-        return res.json();
-      }).then(function (json) {
+      var manifestUrl = absUrls([ASSET_MANIFEST])[0];
+      return fetchAsset(manifestUrl, 3).then(function (res) { return res.json(); }).then(function (json) {
         var assets = (json && Array.isArray(json.assets) && json.assets.length) ? json.assets : FALLBACK_ASSETS;
-        return cache.addAll(absUrls(assets));
+        return cacheAll(cache, absUrls(assets));
       }).catch(function () {
-        return cache.addAll(absUrls(FALLBACK_ASSETS)).catch(function () {});
+        return cacheAll(cache, absUrls(FALLBACK_ASSETS));
       });
     }).then(function () { return self.skipWaiting(); })
   );

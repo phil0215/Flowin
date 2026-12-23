@@ -58,12 +58,12 @@
             '<button type="button" class="btn ghost sm" id="btnExport">导出备份</button>' +
             '<button type="button" class="btn ghost sm" id="btnCopy">复制备份</button>' +
             '<button type="button" class="btn ghost sm" id="btnImport">导入备份</button>' +
-            '<button type="button" class="btn ghost sm" id="btnClearRecords">清空专注记录</button>' +
+            '<button type="button" class="btn ghost sm" id="btnClearRecords">清空心流记录</button>' +
             '<button type="button" class="btn ghost sm" id="btnResetSettings">恢复默认设置</button>' +
             '<button type="button" class="btn danger-text sm" id="btnClearAll">清空全部数据</button>' +
           '</div>' +
           '<input type="file" id="importFile" accept=".json,application/json" class="hidden">' +
-          '<p class="set-desc">备份格式为 JSON（schema ' + DATA.schema + '，v2），包含设置、专注记录、城市、闹钟、稍后提醒与计时器；导入会整体覆盖当前数据。</p>' +
+          '<p class="set-desc">备份格式为 JSON（schema ' + DATA.schema + '，v2），包含设置、心流记录、城市、闹钟、稍后提醒与计时器；导入会整体覆盖当前数据。</p>' +
         '</section>' +
 
         '<section class="card set-card">' +
@@ -137,7 +137,7 @@
       });
       var st = store.state, usage = F.storage.usage();
       var ut = q('#usageText');
-      if (ut) ut.textContent = '已用 ' + U.bytes(usage.bytes) + '（' + st.records.length + ' 条专注记录 · ' + st.alarms.length + ' 个闹钟 · ' + st.cities.length + ' 个城市 · ' + st.timers.length + ' 个计时器）';
+      if (ut) ut.textContent = '已用 ' + U.bytes(usage.bytes) + '（' + st.records.length + ' 条心流记录 · ' + st.alarms.length + ' 个闹钟 · ' + st.cities.length + ' 个城市 · ' + st.timers.length + ' 个计时器）';
       var sw = q('#swStatus');
       if (sw) {
         var map = {
@@ -156,7 +156,7 @@
       catch (e) { F.ui.toast('JSON 解析失败', { type: 'warn' }); return; }
       var v = F.backup.validate(obj);
       if (!v.ok) { F.ui.toast(v.error, { type: 'warn' }); return; }
-      F.ui.confirm({ title: '导入备份', body: '导入将覆盖当前的全部数据（设置、专注记录、闹钟、城市、计时器）。确定继续？', okText: '导入', danger: true })
+      F.ui.confirm({ title: '导入备份', body: '导入将覆盖当前的全部数据（设置、心流记录、闹钟、城市、计时器）。确定继续？', okText: '导入', danger: true })
         .then(function (ok) {
           if (!ok) return;
           if (F.app && F.app.resetRuntime) F.app.resetRuntime();
@@ -210,8 +210,8 @@
         return;
       }
       if (t.closest('#btnClearRecords')) {
-        F.ui.confirm({ title: '清空专注记录', body: '将删除全部专注记录与统计数据，设置和闹钟不受影响。', okText: '清空', danger: true })
-          .then(function (ok) { if (ok) { store.set('records', []); F.ui.toast('已清空专注记录'); } });
+        F.ui.confirm({ title: '清空心流记录', body: '将删除全部心流记录与统计数据，设置和闹钟不受影响。', okText: '清空', danger: true })
+          .then(function (ok) { if (ok) { store.set('records', []); F.ui.toast('已清空心流记录'); } });
         return;
       }
       if (t.closest('#btnResetSettings')) {
@@ -224,7 +224,7 @@
         return;
       }
       if (t.closest('#btnClearAll')) {
-        F.ui.confirm({ title: '清空全部数据', body: '所有设置、专注记录、闹钟、城市和计时器都会恢复为初始状态，且无法恢复。', okText: '全部清空', danger: true })
+        F.ui.confirm({ title: '清空全部数据', body: '所有设置、心流记录、闹钟、城市和计时器都会恢复为初始状态，且无法恢复。', okText: '全部清空', danger: true })
           .then(function (ok) {
             if (!ok) return;
             store.clearAll();

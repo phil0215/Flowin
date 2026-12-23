@@ -8,7 +8,7 @@
 
   F.app = {
     booted: false,
-    swState: 'unsupported',   // unsupported / dev / registered / failed
+    swState: 'unsupported',   // unsupported / dev / pending / registered / ready / failed
     installPrompt: null
   };
 
@@ -56,6 +56,14 @@
           global.navigator.serviceWorker.register('sw.js', { scope: './' }).then(function () {
             F.app.swState = 'registered';
             F.bus.emit('sw:state', F.app.swState);
+            if (global.navigator.serviceWorker.ready && typeof global.navigator.serviceWorker.ready.then === 'function') {
+              global.navigator.serviceWorker.ready.then(function () {
+                if (F.app.swState === 'registered') {
+                  F.app.swState = 'ready';
+                  F.bus.emit('sw:state', F.app.swState);
+                }
+              }, function () {});
+            }
           }, function () {
             F.app.swState = 'failed';
             F.bus.emit('sw:state', F.app.swState);

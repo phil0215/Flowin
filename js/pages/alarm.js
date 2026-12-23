@@ -99,12 +99,13 @@
     var a = ringing.alarm;
     var now = new Date(nowFn());
     var canSnooze = ringing.left > 0 && a.snoozeMinutes > 0;
+    var snoozeAt = canSnooze ? new Date(now.getTime() + a.snoozeMinutes * 60000) : null;
     var html = '<div class="ring-screen" role="alertdialog" aria-label="闹钟响铃">' +
       '<div class="ring-clock">' + hm(a) + '</div>' +
       '<div class="ring-label">' + U.esc(a.label) + ' · ' + U.esc(U.fmt.repeatText(a.repeatMode, a.repeatDays)) + '</div>' +
       '<div class="ring-date">' + U.esc(U.fmt.dateCN(now) + ' ' + U.fmt.weekday(now)) + '</div>' +
       '<div class="ring-actions">' +
-        (canSnooze ? '<button type="button" class="btn ghost lg" id="ringSnooze">稍后提醒（' + a.snoozeMinutes + ' 分钟 · 剩 ' + ringing.left + ' 次）</button>' : '') +
+        (canSnooze ? '<button type="button" class="btn ghost lg" id="ringSnooze">稍后提醒（' + U.fmt.hm(snoozeAt.getHours(), snoozeAt.getMinutes()) + ' 再响 · 剩 ' + ringing.left + ' 次）</button>' : '') +
         '<button type="button" class="btn primary lg" id="ringStop">停止</button>' +
       '</div></div>';
     F.ui.overlay('alarmRingOverlay', html, function (el) {
@@ -283,9 +284,19 @@
     return dayKey(today);
   }
 
+  /* 新增闹钟默认预填「至少 5 分钟后的下一个 5 分钟刻度」，不再写死 07:00（下午添加还要倒拨十几个小时） */
+  function defaultNewAlarm() {
+    var now = new Date(nowFn());
+    var total = now.getHours() * 60 + now.getMinutes();
+    var next = Math.ceil((total + 5) / 5) * 5;
+    if (next >= 1440) next -= 1440;
+    return { hour: Math.floor(next / 60), minute: next % 60 };
+  }
+
   function openEditor(alarm) {
     var editing = !!alarm;
-    var initHour = editing ? alarm.hour : 7, initMin = editing ? alarm.minute : 0;
+    var fresh = editing ? null : defaultNewAlarm();
+    var initHour = editing ? alarm.hour : fresh.hour, initMin = editing ? alarm.minute : fresh.minute;
     var initRepeat = editing ? alarm.repeatMode : 0;
     var initDays = editing ? (alarm.repeatDays || []) : [];
     var initDate = editing && alarm.date ? alarm.date : defaultSingleDate(initHour, initMin);
@@ -395,14 +406,26 @@
         box.querySelector('#aeSave').addEventListener('click', save);
         box.querySelector('#aeCancel').addEventListener('click', function () { close(); });
         var del = box.querySelector('#aeDelete');
+        var deletePending = false;
         if (del) del.addEventListener('click', function () {
-          if (!editing) return;
-          dropSnoozeForAlarm(alarm.id);
-          store.update('alarms', function (list) { return (list || []).filter(function (x) { return x.id !== alarm.id; }); });
-          F.ui.toast('已删除');
-          close();
-          renderList();
-          refreshPage();
+          if (!editing || deletePending) return;
+          deletePending = true;
+          var targetLabel = alarm.label || '闹钟';
+          F.ui.confirm({
+            title: '删除闹钟',
+            body: '将删除 ' + hm(alarm) + ' · ' + targetLabel + '，删除后无法恢复。',
+            okText: '删除', danger: true
+          }).then(function (ok) {
+            deletePending = false;
+            if (!ok) return;
+            if (!findAlarm(alarm.id)) { close(); return; }
+            dropSnoozeForAlarm(alarm.id);
+            store.update('alarms', function (list) { return (list || []).filter(function (x) { return x.id !== alarm.id; }); });
+            F.ui.toast('已删除');
+            close();
+            renderList();
+            refreshPage();
+          });
         });
         var form = box.querySelector('#alarmForm');
         if (form) form.addEventListener('submit', function (e) { if (e.preventDefault) e.preventDefault(); save(); });
@@ -496,6 +519,7 @@
     mount: mount, init: init, tick: tick, refresh: refreshPage, resetRuntime: resetRuntime,
     _test: {
       checkAlarms: checkAlarms, nextRingAt: nextRingAt, nextDesc: nextDesc, nextAlarmSummary: nextAlarmSummary,
+      defaultNewAlarm: defaultNewAlarm,
       alarmMatchesDate: alarmMatchesDate, toggleAlarm: toggleAlarm, startRinging: startRinging,
       snoozeRing: snoozeRing, stopRing: stopRing,
       ringing: function () { return ringing; },

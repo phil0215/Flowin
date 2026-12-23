@@ -6,7 +6,7 @@
   'use strict';
   var F = (global.FLOWIN = global.FLOWIN || {});
 
-  F.VERSION = '2.3.0';
+  F.VERSION = '2.4.0';
 
   F.DATA = {
     appName: '随心流',
@@ -91,7 +91,7 @@
       progressMode: 0,     // 0=逐点累积 1=单点 2=多圈尾迹
       showSecond: true,
       timerRingtone: '系统铃声',
-      dailyGoal: 60,       // 每日专注目标（分钟）
+      dailyGoal: 60,       // 每日心流目标（分钟，统计专注/休息/睡眠等全部计时记录）
       soundEnabled: true,  // 完成提示音
       vibrate: true,       // 震动
       soundscape: 'none',  // 环境音

@@ -146,7 +146,7 @@ async function main() {
   const rt = () => F.pages.focus._rt;
 
   ok(!!F, 'window.FLOWIN 已创建');
-  eq(F.VERSION, '2.3.0', '版本号 2.3.0');
+  eq(F.VERSION, '2.4.0', '版本号 2.4.0');
   ok(F.app.booted === true, 'boot 已执行');
   ok(!doc.getElementById('bootSkeleton'), '骨架屏 #bootSkeleton 已移除');
   ok(!doc.getElementById('appShell').hasAttribute('hidden'), '#appShell 已显示');
@@ -288,10 +288,10 @@ async function main() {
   eq(F.router.current().name, 'settings', '路由到 settings');
   ok(doc.title.indexOf('设置') >= 0, '设置页标题');
   eq($$('#app .set-card').length, 5, '设置页 5 张卡片');
-  ok($('#usageText').textContent.indexOf('条专注记录') >= 0, '用量统计文案');
+  ok($('#usageText').textContent.indexOf('条心流记录') >= 0, '用量统计文案');
   ok($('.about-name').textContent.indexOf('随心流 · Flowin') >= 0, '关于名称');
   const aboutAll = $$('.about-desc').map((e) => e.textContent).join(' | ');
-  ok(aboutAll.indexOf('2.3.0') >= 0 && aboutAll.indexOf('Flowin Studio') >= 0 && aboutAll.indexOf('2024-2026') >= 0, '关于版本 / 开发者 / 版权: ' + aboutAll);
+  ok(aboutAll.indexOf('2.4.0') >= 0 && aboutAll.indexOf('Flowin Studio') >= 0 && aboutAll.indexOf('2024-2026') >= 0, '关于版本 / 开发者 / 版权: ' + aboutAll);
   eq($('#swStatus').textContent, '离线缓存：当前浏览器不支持', 'SW 状态 unsupported');
 
   click('.seg[data-key="colorMode"] button[data-val="2"]');
@@ -394,7 +394,7 @@ async function main() {
   click('#modalRoot [data-act="ok"]');
   await wait();
   eq(st.get('records').length, 0, '设置页清空记录');
-  eq(lastToast(), '已清空专注记录', '清空记录 toast');
+  eq(lastToast(), '已清空心流记录', '清空记录 toast');
 
   // 清空全部数据
   st.set('records', [{ ts: T, mode: 0, minutes: 10, tag: 'x' }]);
@@ -592,6 +592,9 @@ async function main() {
   eq(rt().running, false, '呼吸暂停');
   eq($('#btnFlowToggle').textContent, '继续', '呼吸暂停后 继续');
   click('#btnFlowReset');
+  ok(!!$('#modalRoot [data-act="ok"]'), '呼吸暂停重置需确认');
+  click('#modalRoot [data-act="ok"]');
+  await wait();
   eq(rt().elapsedMs, 0, '呼吸重置');
 
   // 进度样式 1 / 2（单点 / 多圈尾迹）
@@ -605,6 +608,8 @@ async function main() {
   ok($('#orbRing .ring-dot.head'), '单点样式 head 存在');
   click('#btnFlowToggle'); // 暂停
   click('#btnFlowReset');
+  ok(!!$('#modalRoot [data-act="ok"]'), '专注暂停重置需确认');
+  click('#modalRoot [data-act="ok"]'); await wait();
   st.update('settings', (s) => Object.assign({}, s, { progressMode: 2 }));
   click('#btnFlowToggle');
   ctx.flushRaf(ctx.now);
@@ -613,6 +618,8 @@ async function main() {
   ok($$('#orbRing .ring-dot.lv1, #orbRing .ring-dot.lv2, #orbRing .ring-dot.lv3, #orbRing .ring-dot.lv4').length >= 3, '尾迹样式有渐变层级');
   click('#btnFlowToggle');
   click('#btnFlowReset');
+  ok(!!$('#modalRoot [data-act="ok"]'), '尾迹暂停重置需确认');
+  click('#modalRoot [data-act="ok"]'); await wait();
   st.update('settings', (s) => Object.assign({}, s, { progressMode: 0, focusMin: 25, rhythm: 0, soundscape: 'none' }));
   click('#focusModes [data-mode="0"]');
 
@@ -693,11 +700,16 @@ async function main() {
   eq($$('#alarmList .alarm-item').length, 3, '预置 3 条后列表 3 项');
   ok($$('#alarmList .alarm-toggle').every((c) => !c.checked), '预置开关全关');
 
+  const next5Raw = Math.ceil((nowD.getHours() * 60 + nowD.getMinutes() + 5) / 5) * 5;
+  const next5D = new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate(), Math.floor(next5Raw / 60), next5Raw % 60);
+  const next5HM = U.fmt.hm(next5D.getHours(), next5D.getMinutes());
+  const next5Ymd = U.fmt.ymd(next5D);
+  const snoozeHM = (t) => { const d = new Date(t + 10 * 60000); return U.fmt.hm(d.getHours(), d.getMinutes()); };
   // 添加 10:01 单次今天
   click('#btnAddAlarm');
   ok($('#aeTime') && $('#aeRepeat'), '添加闹钟弹层打开');
-  eq($('#aeTime').value, '07:00', '新增默认 07:00');
-  eq($('#aeDate').value, tomorrowYmd, '新增默认单次日期（07:00 已过 → 明天）');
+  eq($('#aeTime').value, next5HM, '新增默认至少 5 分钟后的下一个 5 分钟刻度 ' + next5HM);
+  eq($('#aeDate').value, next5Ymd, '新增默认单次日期跟随默认时刻');
   setVal($('#aeTime'), fireHM, 'change');
   setVal($('#aeDate'), todayYmd, 'change');
   setVal($('#aeLabel'), '测试闹钟', 'input');
@@ -728,6 +740,8 @@ async function main() {
   click('.alarm-item[data-id="5"]');
   ok($('#aeDelete'), '编辑弹层有删除');
   click('#aeDelete');
+  ok(!!$('#modalRoot [data-act="ok"]'), '删除闹钟需确认');
+  click('#modalRoot [data-act="ok"]'); await wait();
   eq(st.get('alarms').length, 4, '删除后 4 条');
   eq(lastToast(), '已删除', '删除 toast');
 
@@ -763,6 +777,7 @@ async function main() {
   ok($('.alarm-item[data-id="5"]').textContent.indexOf('每周一、三') >= 0, '列表显示 每周一、三');
   click('.alarm-item[data-id="5"]');
   click('#aeDelete');
+  click('#modalRoot [data-act="ok"]'); await wait();
   eq(st.get('alarms').length, 4, '自定义闹钟删除后 4 条');
 
   // 开关默认闹钟 1（07:00，已过 → 明天）
@@ -801,7 +816,7 @@ async function main() {
   eq(F.audio.alarmActive(), true, '闹钟铃声播放中');
   eq(AT.ringing().alarm.id, 4, '响铃是闹钟 4');
   eq(AT.ringing().left, 3, '剩余稍后次数 3');
-  ok($('#ringSnooze').textContent.indexOf('10 分钟') >= 0 && $('#ringSnooze').textContent.indexOf('剩 3 次') >= 0, '稍后按钮文案: ' + $('#ringSnooze').textContent);
+  ok($('#ringSnooze').textContent.indexOf(snoozeHM(ctx.now) + ' 再响') >= 0 && $('#ringSnooze').textContent.indexOf('剩 3 次') >= 0, '稍后按钮显示 ' + snoozeHM(ctx.now) + ' 再响与剩余次数: ' + $('#ringSnooze').textContent);
   ok(!!$('#ringStop'), '停止按钮存在');
   eq($('#alarmNow').textContent, fireHM, '闹钟页时钟刷新 ' + fireHM);
   F.pages.alarm.tick(); // 同一分钟重复 tick 不重复响
@@ -822,7 +837,7 @@ async function main() {
   ok(!!$('#alarmRingOverlay'), '稍后提醒到点再次响铃');
   eq(AT.ringing().left, 2, '第二次响铃剩 2 次');
   eq(st.get('snooze').length, 0, 'snooze 已消费');
-  ok($('#ringSnooze').textContent.indexOf('剩 2 次') >= 0, '稍后按钮更新为剩 2 次');
+  ok($('#ringSnooze').textContent.indexOf(snoozeHM(ctx.now) + ' 再响') >= 0 && $('#ringSnooze').textContent.indexOf('剩 2 次') >= 0, '稍后按钮更新为 ' + snoozeHM(ctx.now) + ' 再响、剩 2 次: ' + $('#ringSnooze').textContent);
   click('#ringStop');
   eq($('#alarmRingOverlay'), null, '停止后浮层关闭');
   eq(F.audio.alarmActive(), false, '停止后铃声关');
@@ -853,6 +868,7 @@ async function main() {
   // 删除闹钟 4 还原默认 3 个
   click('.alarm-item[data-id="4"]');
   click('#aeDelete');
+  click('#modalRoot [data-act="ok"]'); await wait();
   eq(st.get('alarms').length, 3, '删除后回到 3 个默认闹钟');
   // 还原闹钟 1 默认值
   click('.alarm-item[data-id="1"]');
@@ -983,6 +999,9 @@ async function main() {
   // 取消 2..5，只留计时器 1
   for (let id = 2; id <= 5; id++) {
     click('.timer-item[data-id="' + id + '"] [data-act="cancel"]');
+    ok(!!$('#modalRoot [data-act="ok"]'), '计时器 ' + id + ' 取消需确认');
+    click('#modalRoot [data-act="ok"]');
+    await wait();
   }
   eq(st.get('timers').length, 1, '取消后只剩计时器 1');
   // 到点响铃
@@ -1096,10 +1115,15 @@ async function main() {
   eq($$('#app .rec-row').length, 4, '最近记录 4 条');
   eq($('.rec-row .rec-when').textContent, '12-23 09:00', '最近记录第一条时间');
   const insight = $('.insight-text').textContent;
-  ok(insight.indexOf('累计完成 4 次专注') >= 0 && insight.indexOf('最常专注时段：上午 6–11 时') >= 0, '小结文案: ' + insight);
+  ok(insight.indexOf('累计完成 4 次心流') >= 0 && insight.indexOf('最常心流时段：上午 6–11 时') >= 0, '小结文案: ' + insight);
 
   // 删除第一条记录
   click('.rec-del[data-i="0"]');
+  ok(!!$('#modalRoot [data-act="ok"]'), '删除单条记录需确认');
+  click('#modalRoot [data-act="cancel"]'); await wait();
+  eq(st.get('records').length, 4, '取消删除保留 4 条');
+  click('.rec-del[data-i="0"]');
+  click('#modalRoot [data-act="ok"]'); await wait();
   eq(st.get('records').length, 3, '删除后 3 条');
   eq(lastToast(), '已删除该条记录', '删除记录 toast');
   eq($$('#app .rec-row').length, 3, '重渲染 3 行');
@@ -1113,7 +1137,7 @@ async function main() {
   click('#modalRoot [data-act="ok"]');
   await wait();
   eq(st.get('records').length, 0, '清空后 records 0');
-  eq(lastToast(), '已清空专注记录', '清空记录 toast');
+  eq(lastToast(), '已清空心流记录', '清空记录 toast');
   eq($$('#app .rec-row').length, 0, '记录列表空');
   ok($('#app .empty-hint') !== null, '显示空提示');
   eq($('#btnClearRecords'), null, '无记录时隐藏清空按钮');

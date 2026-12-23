@@ -208,7 +208,10 @@
   function onKeyDown(e) {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     var card = e.target && e.target.closest ? e.target.closest('.city-card[data-cid]') : null;
-    if (card) { if (e.preventDefault) e.preventDefault(); setMain(Number(card.getAttribute('data-cid'))); }
+    // 只有城市卡本身聚焦时才设为主城；卡内的删除按钮/链接交给它们自己的键盘激活
+    if (!card || e.target !== card) return;
+    if (e.preventDefault) e.preventDefault();
+    setMain(Number(card.getAttribute('data-cid')));
   }
 
   function mount(el, ctx) {

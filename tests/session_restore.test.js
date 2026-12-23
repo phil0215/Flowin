@@ -163,6 +163,10 @@ function put(w, key, val) { w.localStorage.setItem('flowin.v2.' + key, typeof va
   eq(s.durationMs, 1500000, '7 落盘 duration 25min');
   eq(c.$('#btnFlowToggle').textContent, '继续', '7 暂停后按钮 继续');
   c.$('#btnFlowReset').click();
+  ok(!!c.$('#modalRoot [data-act="cancel"]'), '7 暂停重置需确认');
+  c.$('#modalRoot [data-act="cancel"]').click();
+  eq(c.$('#btnFlowToggle').textContent, '继续', '7 取消重置仍处于暂停');
+  F.pages.focus._reset();
   const s2 = JSON.parse(c.window.localStorage.getItem('flowin.v2.focusSession'));
   eq(s2.elapsedMs, 0, '7 重置后落盘 elapsed=0');
   eq(c.$('#btnFlowToggle').textContent, '开始', '7 重置后按钮 开始');

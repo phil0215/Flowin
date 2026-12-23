@@ -290,6 +290,27 @@
     syncAll();
   }
 
+  /* 当前是否有“未完成的本次进度”：运行中、非计时已走时间、或计时暂停且未到点 */
+  function hasActiveProgress() {
+    if (rt.running) return true;
+    if (rt.elapsedMs <= 0) return false;
+    return !F.timed(rt.mode) || rt.remainMs > 0;
+  }
+  var resetPending = false;
+  function requestReset() {
+    if (!hasActiveProgress()) { resetFlow(); return; }
+    if (resetPending) return;
+    resetPending = true;
+    F.ui.confirm({
+      title: '重置心流',
+      body: '将清空本次「' + modeName(rt.mode) + '」的进度并恢复默认时长，无法恢复。',
+      okText: '重置', danger: true
+    }).then(function (ok) {
+      resetPending = false;
+      if (ok) resetFlow();
+    });
+  }
+
   /* 清空全部数据 / 导入备份后：复位内存运行态，不把旧会话写回存储 */
   function resetForDataReset() {
     stopHeartbeat();
@@ -323,6 +344,8 @@
   }
   function applyDuration(nextMinutes) {
     if (rt.running || !F.timed(rt.mode)) return;
+    // 暂停中仍有未完成进度时不允许改时长，避免静默清空已走时间
+    if (rt.elapsedMs > 0 && rt.remainMs > 0) return;
     nextMinutes = U.clampInt(nextMinutes, 1, 120);
     rt.durationMs = nextMinutes * 60000;
     rt.remainMs = rt.durationMs;
@@ -371,10 +394,11 @@
     toggle(q('panelTag'), timed);
 
     q('durVal').textContent = mins + ' 分钟';
-    q('durMinus').disabled = rt.running;
-    q('durPlus').disabled = rt.running;
+    var lockDuration = rt.running || (rt.elapsedMs > 0 && (!timed || rt.remainMs > 0));
+    q('durMinus').disabled = lockDuration;
+    q('durPlus').disabled = lockDuration;
     q('durPresets').innerHTML = DATA.quickMinutes.map(function (m) {
-      return '<button type="button" class="chip' + (m === mins ? ' active' : '') + '" data-min="' + m + '"' + (rt.running ? ' disabled' : '') + '>' + m + '</button>';
+      return '<button type="button" class="chip' + (m === mins ? ' active' : '') + '" data-min="' + m + '"' + (lockDuration ? ' disabled' : '') + '>' + m + '</button>';
     }).join('');
     q('durHint').textContent = '呼吸 ' + rhythmText(DATA.timedRhythm);
 
@@ -439,7 +463,7 @@
       '<div class="focus-page">' +
         '<div class="card focus-head">' +
           '<div class="goal-info">' +
-            '<div class="goal-line"><span class="goal-label">今日专注</span> <b id="fTodayMin">0</b> <span class="goal-of">/ <span id="fGoal">60</span> 分钟</span></div>' +
+            '<div class="goal-line"><span class="goal-label">今日心流</span> <b id="fTodayMin">0</b> <span class="goal-of">/ <span id="fGoal">60</span> 分钟</span></div>' +
             '<div class="goal-bar"><i id="fGoalBar" style="width:0%"></i></div>' +
           '</div>' +
           '<div class="head-side">' +
@@ -519,7 +543,7 @@
       });
     });
     q('btnFlowToggle').addEventListener('click', toggleFlow);
-    q('btnFlowReset').addEventListener('click', resetFlow);
+    q('btnFlowReset').addEventListener('click', requestReset);
     q('fOpenAnalytics').addEventListener('click', function () { F.router.navigate('analytics'); });
     q('durMinus').addEventListener('click', function () { stepDuration(-1); });
     q('durPlus').addEventListener('click', function () { stepDuration(1); });
@@ -612,6 +636,8 @@
     _setMode: setMode,
     _toggle: toggleFlow,
     _reset: resetFlow,
+    _requestReset: requestReset,
+    _hasActiveProgress: hasActiveProgress,
     _start: startFlow,
     _pause: pauseFlow,
     _stepDuration: stepDuration,

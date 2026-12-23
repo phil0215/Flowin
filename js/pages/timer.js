@@ -8,6 +8,7 @@
 
   var ringing = null;      // { id, totalSec }
   var pending = [];        // 同时到点的其他计时器
+  var cancelPending = {};
   var tickTimer = 0;
   var view = null;
   var nowFn = function () { return Date.now(); };
@@ -70,6 +71,7 @@
     F.ui.overlayClose('timerRingOverlay');
     ringing = null;
     pending = [];
+    cancelPending = {};
   }
 
   /* ---------------- 计时推进 ---------------- */
@@ -187,13 +189,28 @@
     if (ringing && ringing.id === id) stopRinging();
   }
 
+  function requestCancelTimer(id) {
+    var t = findTimer(id);
+    if (!t) return;
+    if (cancelPending[id]) return;
+    cancelPending[id] = true;
+    F.ui.confirm({
+      title: '移除计时器',
+      body: '将移除这个计时器（剩余 ' + U.fmt.durationText(Math.ceil(remainOf(t, nowFn()) / 1000)) + '），无法恢复。',
+      okText: '移除', cancelText: '保留', danger: true
+    }).then(function (ok) {
+      delete cancelPending[id];
+      if (ok) cancelTimer(id);
+    });
+  }
+
   function onListClick(e) {
     var b = e.target.closest ? e.target.closest('[data-act]') : null;
     if (!b) return;
     var id = Number(b.getAttribute('data-id'));
     var act = b.getAttribute('data-act');
     if (act === 'pause') toggleTimer(id);
-    else if (act === 'cancel') cancelTimer(id);
+    else if (act === 'cancel') requestCancelTimer(id);
   }
 
   function mount(el, ctx) {
@@ -243,6 +260,7 @@
     mount: mount, init: init, tick: tick, _defaultPicker: defaultPicker, resetRuntime: resetRuntime,
     _test: {
       startFromPicker: startFromPicker, toggleTimer: toggleTimer, cancelTimer: cancelTimer,
+      requestCancelTimer: requestCancelTimer,
       stopRinging: stopRinging, ringing: function () { return ringing; },
       pending: function () { return pending.slice(); },
       reset: function () { ringing = null; pending = []; }
