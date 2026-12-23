@@ -146,7 +146,7 @@ async function main() {
   const rt = () => F.pages.focus._rt;
 
   ok(!!F, 'window.FLOWIN 已创建');
-  eq(F.VERSION, '2.0.0', '版本号 2.0.0');
+  eq(F.VERSION, '2.0.1', '版本号 2.0.1');
   ok(F.app.booted === true, 'boot 已执行');
   ok(!doc.getElementById('bootSkeleton'), '骨架屏 #bootSkeleton 已移除');
   ok(!doc.getElementById('appShell').hasAttribute('hidden'), '#appShell 已显示');
@@ -292,7 +292,7 @@ async function main() {
   ok($('#usageText').textContent.indexOf('条专注记录') >= 0, '用量统计文案');
   ok($('.about-name').textContent.indexOf('随心流 · Flowin') >= 0, '关于名称');
   const aboutAll = $$('.about-desc').map((e) => e.textContent).join(' | ');
-  ok(aboutAll.indexOf('2.0.0') >= 0 && aboutAll.indexOf('Flowin Studio') >= 0 && aboutAll.indexOf('2024-2026') >= 0, '关于版本 / 开发者 / 版权: ' + aboutAll);
+  ok(aboutAll.indexOf('2.0.1') >= 0 && aboutAll.indexOf('Flowin Studio') >= 0 && aboutAll.indexOf('2024-2026') >= 0, '关于版本 / 开发者 / 版权: ' + aboutAll);
   eq($('#swStatus').textContent, '离线缓存：当前浏览器不支持', 'SW 状态 unsupported');
 
   click('.seg[data-key="colorMode"] button[data-val="2"]');
@@ -351,7 +351,7 @@ async function main() {
 
   // 导入：先造一份改过的备份
   const importObj = {
-    app: 'Flowin', schema: 2, version: '2.0.0', exportedAt: new Date(T).toISOString(),
+    app: 'Flowin', schema: 2, version: '2.0.1', exportedAt: new Date(T).toISOString(),
     data: {
       settings: Object.assign({}, D.defaultSettings, { focusMin: 45, dailyGoal: 90 }),
       records: [{ ts: T - 60000, mode: 0, minutes: 45, tag: '导入' }],

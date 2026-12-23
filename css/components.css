@@ -152,6 +152,8 @@
 /* ---------------- 分段控件 ---------------- */
 .seg {
   display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 2px;
   padding: 3px;
   border-radius: var(--r-pill);
@@ -388,3 +390,21 @@ select.input { appearance: auto; }
 
 /* 深色模式下 ring-actions 的 ghost 按钮文字保持白色，不受主题令牌影响 */
 [data-theme="dark"] .ring-actions .btn.ghost { color: #FFFFFF; }
+
+/* ---------------- 触屏设备（华为平板等 pointer: coarse）：放大热区 ---------------- */
+@media (pointer: coarse) {
+  .btn { min-height: 42px; }
+  .btn.sm { min-height: 36px; padding: 0 14px; }
+  .btn.lg { min-height: 50px; }
+  .icon-btn { width: 44px; height: 44px; font-size: 1.1rem; }
+  .seg button { min-height: 36px; padding: 6px 14px; }
+  .chip { min-height: 38px; padding: 0 14px; }
+  .tab { min-height: 42px; }
+  .switch { min-height: 34px; }
+  .palette-item { padding: 12px; }
+}
+
+/* ---------------- 手机（≤ 599px）：Toast 上移让位给底部导航 ---------------- */
+@media (max-width: 599px) {
+  .toast-host { bottom: calc(var(--bottom-h) + 16px + env(safe-area-inset-bottom, 0px)); }
+}

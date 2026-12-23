@@ -79,16 +79,20 @@
 
   function mount(el, ctx) {
     el.innerHTML =
-      '<section class="card stopwatch-card">' +
-        '<div id="swTime" class="stopwatch-time">' + U.fmt.stopwatch(elapsed()) + '</div>' +
-        '<div class="stopwatch-actions">' +
-          '<button type="button" id="swToggle" class="btn primary lg">开始</button>' +
-          '<button type="button" id="swLap" class="btn ghost lg" disabled>计次</button>' +
-          '<button type="button" id="swReset" class="btn ghost lg" disabled>重置</button>' +
+      '<div class="sw-layout">' +
+        '<section class="card stopwatch-card">' +
+          '<div id="swTime" class="stopwatch-time">' + U.fmt.stopwatch(elapsed()) + '</div>' +
+          '<div class="stopwatch-actions">' +
+            '<button type="button" id="swToggle" class="btn primary lg">开始</button>' +
+            '<button type="button" id="swLap" class="btn ghost lg" disabled>计次</button>' +
+            '<button type="button" id="swReset" class="btn ghost lg" disabled>重置</button>' +
+          '</div>' +
+        '</section>' +
+        '<div class="sw-side">' +
+          '<div class="section-bar"><h2 class="section-title">计次</h2><span id="swLapCount" class="section-meta"></span></div>' +
+          '<div id="swLaps" class="lap-list"></div>' +
         '</div>' +
-      '</section>' +
-      '<div class="section-bar"><h2 class="section-title">计次</h2><span id="swLapCount" class="section-meta"></span></div>' +
-      '<div id="swLaps" class="lap-list"></div>';
+      '</div>';
 
     view = { el: el, mounted: true, raf: 0 };
     q('swToggle').addEventListener('click', toggle);

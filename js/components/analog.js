@@ -18,8 +18,8 @@
     opts = opts || {};
     var wrap = document.createElement('div');
     wrap.className = 'analog' + (opts.className ? ' ' + opts.className : '');
-    wrap.style.width = size + 'px';
-    wrap.style.height = size + 'px';
+    // 尺寸由外层容器 CSS 控制（例如 .world-analog 在电脑/平板档位放大到 220px），SVG viewBox 自适应缩放
+    if (size) wrap.setAttribute('data-size', String(size));
     var svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', '0 0 100 100');
     svg.setAttribute('class', 'analog-svg');

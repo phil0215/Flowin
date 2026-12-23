@@ -176,20 +176,24 @@
 
   function mount(el, ctx) {
     el.innerHTML =
-      '<section class="card timer-picker" id="timerPicker">' +
-        '<h2 class="section-title">计时器</h2>' +
-        '<div class="timer-inputs">' +
-          '<label class="timer-input"><input id="tmHour" class="input num" type="number" min="0" max="23" value="0" inputmode="numeric" aria-label="小时"><span>时</span></label>' +
-          '<label class="timer-input"><input id="tmMin" class="input num" type="number" min="0" max="59" value="2" inputmode="numeric" aria-label="分钟"><span>分</span></label>' +
-          '<label class="timer-input"><input id="tmSec" class="input num" type="number" min="0" max="59" value="0" inputmode="numeric" aria-label="秒"><span>秒</span></label>' +
+      '<div class="timer-layout">' +
+        '<section class="card timer-picker" id="timerPicker">' +
+          '<h2 class="section-title">计时器</h2>' +
+          '<div class="timer-inputs">' +
+            '<label class="timer-input"><input id="tmHour" class="input num" type="number" min="0" max="23" value="0" inputmode="numeric" aria-label="小时"><span>时</span></label>' +
+            '<label class="timer-input"><input id="tmMin" class="input num" type="number" min="0" max="59" value="2" inputmode="numeric" aria-label="分钟"><span>分</span></label>' +
+            '<label class="timer-input"><input id="tmSec" class="input num" type="number" min="0" max="59" value="0" inputmode="numeric" aria-label="秒"><span>秒</span></label>' +
+          '</div>' +
+          '<div class="chip-row" id="tmQuick">' + DATA.timerQuickMinutes.map(function (m) {
+            return '<button type="button" class="chip" data-qmin="' + m + '">' + m + ' 分钟</button>';
+          }).join('') + '</div>' +
+          '<button type="button" id="btnTimerStart" class="btn primary lg block">开始计时</button>' +
+        '</section>' +
+        '<div class="timer-side">' +
+          '<div class="section-bar"><h2 class="section-title">正在计时</h2><span id="timerCount" class="section-meta"></span></div>' +
+          '<div id="timerList" class="timer-list"></div>' +
         '</div>' +
-        '<div class="chip-row" id="tmQuick">' + DATA.timerQuickMinutes.map(function (m) {
-          return '<button type="button" class="chip" data-qmin="' + m + '">' + m + ' 分钟</button>';
-        }).join('') + '</div>' +
-        '<button type="button" id="btnTimerStart" class="btn primary lg block">开始计时</button>' +
-      '</section>' +
-      '<div class="section-bar"><h2 class="section-title">正在计时</h2><span id="timerCount" class="section-meta"></span></div>' +
-      '<div id="timerList" class="timer-list"></div>';
+      '</div>';
 
     view = { el: el, mounted: true, unsubs: [] };
     q('btnTimerStart').addEventListener('click', startFromPicker);

@@ -12,9 +12,9 @@
   --r-lg: 20px;
   --r-pill: 999px;
 
-  --topbar-h: 56px;
+  --topbar-h: 58px;
   --bottom-h: 58px;
-  --page-max: 1180px;
+  --page-max: 1360px;   /* 平板横屏 / 电脑（MateBook、MatePad、鸿蒙 PC）内容最大宽度 */
   --page-pad: 20px;
 
   --dur-fast: 120ms;

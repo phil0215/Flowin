@@ -1,4 +1,12 @@
-/* 随心流 Flowin · 布局层（应用外壳 / 顶栏 / 主导航 / 内容区 / 移动端底部导航 / 响应式断点） */
+/* 随心流 Flowin · 布局层（应用外壳 / 顶栏 / 主导航 / 内容区 / 手机底部导航 / 响应式断点）
+ * 目标设备：华为 MateBook（2in1 / PC 自由窗口，CSS 宽度约 840–1600px）、华为 MatePad（平板，约 600–1440px）、
+ * 鸿蒙 PC / 桌面浏览器（≥1280px 宽屏）、手机兜底（< 600px）。
+ * 断点口径：
+ *   手机       ≤ 599px   顶栏精简 + 底部导航 + 单列
+ *   平板竖屏   600–899px  完整顶栏（紧凑） + 双栏/多列
+ *   平板横屏   900–1099px 顶栏舒适间距 + 宽屏双栏
+ *   电脑       ≥ 1100px  宽屏多列 + 大尺寸心流球/叶片/表盘
+ */
 
 .app-shell {
   min-height: 100vh;
@@ -16,7 +24,7 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 0 max(16px, calc((100% - var(--page-max)) / 2 + 4px));
+  padding: 0 max(var(--page-pad), calc((100% - var(--page-max)) / 2 + 8px));
   background: var(--card-bg);
   border-bottom: 1px solid var(--divider);
 }
@@ -28,7 +36,7 @@
   flex: 0 0 auto;
   border-radius: var(--r-sm);
 }
-.brand-logo { width: 26px; height: 26px; border-radius: 8px; object-fit: cover; }
+.brand-logo { width: 28px; height: 28px; border-radius: 8px; object-fit: cover; }
 .brand-name { font-size: 1rem; font-weight: 700; letter-spacing: 0.02em; }
 .brand-en { font-size: 0.75rem; color: var(--text-secondary); font-weight: 500; margin-top: 2px; }
 
@@ -41,7 +49,10 @@
   min-width: 0;
 }
 .nav-link {
-  padding: 7px 14px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 8px 16px;
   border-radius: var(--r-pill);
   font-size: 0.875rem;
   color: var(--text-secondary);
@@ -59,7 +70,7 @@
   width: 100%;
   max-width: var(--page-max);
   margin: 0 auto;
-  padding: 20px var(--page-pad) 44px;
+  padding: 20px var(--page-pad) 48px;
   outline: none;
 }
 
@@ -72,7 +83,7 @@
 }
 .page-title { font-size: 1.375rem; font-weight: 700; line-height: 1.3; }
 
-/* ---------------- 底部导航（仅移动端） ---------------- */
+/* ---------------- 底部导航（仅手机显示） ---------------- */
 .bottom-nav { display: none; }
 .bottom-link {
   display: flex;
@@ -88,8 +99,33 @@
 .bottom-ico { font-size: 1.2rem; line-height: 1.1; }
 .bottom-link.active { color: var(--primary); font-weight: 600; }
 
-/* ---------------- 响应式 ---------------- */
-@media (max-width: 860px) {
+/* ---------------- 超宽屏（外接显示器 / 大屏 PC） ---------------- */
+@media (min-width: 1600px) {
+  :root { --page-max: 1480px; }
+}
+
+/* ---------------- 电脑 / 平板横屏（≥ 900px） ---------------- */
+@media (min-width: 900px) {
+  .topbar { height: 62px; gap: 20px; }
+  .brand-logo { width: 30px; height: 30px; }
+  .brand-name { font-size: 1.0625rem; }
+  .nav-link { padding: 9px 20px; min-height: 40px; font-size: 0.9375rem; }
+  .app-main { padding: 24px var(--page-pad) 56px; }
+  .page-head { margin-bottom: 16px; }
+  .page-title { font-size: 1.5rem; }
+}
+
+/* ---------------- 平板竖屏（600–899px） ---------------- */
+@media (min-width: 600px) and (max-width: 899px) {
+  .topbar { padding: 0 16px; gap: 10px; }
+  .top-nav { gap: 2px; }
+  .nav-link { padding: 7px 10px; min-height: 36px; font-size: 0.875rem; }
+  .brand-en { display: none; }
+  .app-main { padding: 18px 18px 44px; }
+}
+
+/* ---------------- 手机（≤ 599px）：兜底单列 + 底部导航 ---------------- */
+@media (max-width: 599px) {
   .topbar { padding: 0 12px; gap: 8px; }
   .top-nav { display: none; }
   .brand-en { display: none; }
@@ -118,4 +154,10 @@
 @media (max-width: 380px) {
   :root { --page-pad: 12px; }
   .nav-link { padding: 6px 10px; }
+}
+
+/* ---------------- 平板 / 触屏（华为 MatePad 等）：保证热区 ≥ 44px ---------------- */
+@media (pointer: coarse) {
+  .nav-link { min-height: 44px; }
+  .bottom-link { min-height: 44px; }
 }
