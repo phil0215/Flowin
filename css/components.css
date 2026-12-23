@@ -58,7 +58,8 @@
   font-size: 0.8125rem;
   font-weight: 500;
 }
-.link-btn:hover { background: var(--primary-light); }
+.link-btn:hover:not(:disabled) { background: var(--primary-light); }
+.link-btn:disabled { opacity: 0.42; cursor: not-allowed; }
 
 .btn-row { display: flex; align-items: center; gap: 10px; }
 .btn-row.wrap { flex-wrap: wrap; }

@@ -20,11 +20,13 @@
     var lo = localOffset(now);
     for (var i = 0; i < clockRefs.length; i++) {
       var ref = clockRefs[i];
-      var p = U.cityParts(now, ref.city.offset);
+      var cityOff = U.cityOffset(ref.city, now);
+      var p = U.cityParts(now, ref.city);
       ref.analog.set(p.h, p.mi, p.s);
       if (ref.digital) ref.digital.textContent = digits(p, showSecond);
-      if (ref.diff) ref.diff.textContent = U.fmt.offsetDesc(ref.city.offset, lo, p.dayLabel);
+      if (ref.diff) ref.diff.textContent = U.fmt.offsetDesc(cityOff, lo, p.dayLabel);
       if (ref.date) ref.date.textContent = p.y + ' 年 ' + p.m + ' 月 ' + p.d + ' 日 ' + p.weekday;
+      if (ref.region) ref.region.textContent = [ref.city.region, ref.city.tzName, U.fmt.utcOffset(cityOff)].filter(Boolean).join(' · ');
     }
   }
 
@@ -39,11 +41,12 @@
 
     var html = '';
     if (main) {
+      var mainOff = U.cityOffset(main, Date.now());
       html += '<div class="card world-hero" data-cid="' + main.id + '">' +
         '<div class="world-analog" id="worldMainAnalog"></div>' +
         '<div class="world-info">' +
           '<div class="world-name-line"><h2 class="world-name">' + U.esc(main.name) + '</h2><span class="badge">主城市</span></div>' +
-          '<div class="world-region">' + U.esc([main.region, main.tzName, U.fmt.utcOffset(main.offset)].filter(Boolean).join(' · ')) + '</div>' +
+          '<div class="world-region" id="worldRegion">' + U.esc([main.region, main.tzName, U.fmt.utcOffset(mainOff)].filter(Boolean).join(' · ')) + '</div>' +
           '<div class="world-digital" id="worldDigital">--:--</div>' +
           '<div class="world-date" id="worldDate"></div>' +
           '<div class="world-diff" id="worldDiff"></div>' +
@@ -81,7 +84,8 @@
         city: main, analog: big,
         digital: view.el.querySelector('#worldDigital'),
         diff: view.el.querySelector('#worldDiff'),
-        date: view.el.querySelector('#worldDate')
+        date: view.el.querySelector('#worldDate'),
+        region: view.el.querySelector('#worldRegion')
       });
       for (i = 0; i < others.length; i++) {
         var c = others[i];
@@ -151,7 +155,7 @@
             return '<div class="city-group"><div class="city-group-title">' + U.esc(k) + '</div>' + groups[k].map(function (c) {
               return '<button type="button" class="city-row" data-name="' + U.esc(c.name) + '">' +
                 '<span class="city-row-name">' + U.esc(c.name) + '</span>' +
-                '<span class="city-row-meta">' + U.esc(c.region || '') + ' · ' + U.esc(U.fmt.utcOffset(c.offset)) + '</span></button>';
+                '<span class="city-row-meta">' + U.esc(c.region || '') + ' · ' + U.esc(U.fmt.utcOffset(U.cityOffset(c, Date.now()))) + '</span></button>';
             }).join('') + '</div>';
           }).join('');
         }
@@ -175,6 +179,17 @@
     if (store.get('mainCityId') === id) store.set('mainCityId', next.length ? next[0].id : 0);
     F.ui.toast('已删除 ' + target.name);
   }
+  function requestDeleteCity(id) {
+    var cities = store.get('cities') || [];
+    var target = null;
+    for (var i = 0; i < cities.length; i++) if (cities[i].id === id) { target = cities[i]; break; }
+    if (!target) return;
+    F.ui.confirm({
+      title: '删除城市',
+      body: '将从世界时钟移除「' + target.name + '」，删除后无法恢复。',
+      okText: '删除', danger: true
+    }).then(function (ok) { if (ok) deleteCity(id); });
+  }
 
   function setMain(id) {
     if (store.get('mainCityId') === id) return;
@@ -184,7 +199,7 @@
   function onClick(e) {
     var t = e.target;
     var del = t.closest ? t.closest('[data-del]') : null;
-    if (del) { e.stopPropagation(); deleteCity(Number(del.getAttribute('data-del'))); return; }
+    if (del) { e.stopPropagation(); requestDeleteCity(Number(del.getAttribute('data-del'))); return; }
     var add = t.closest ? t.closest('[data-act="add-city"]') : null;
     if (add) { openAddCity(); return; }
     var card = t.closest ? t.closest('.city-card[data-cid]') : null;
@@ -219,7 +234,7 @@
 
   F.pages = F.pages || {};
   F.pages.world = {
-    mount: mount, _addCityByName: addCityByName, _deleteCity: deleteCity,
+    mount: mount, _addCityByName: addCityByName, _deleteCity: deleteCity, _requestDeleteCity: requestDeleteCity,
     _setMain: setMain, _updateClocks: updateClocks
   };
 })(window);

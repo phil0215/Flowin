@@ -148,6 +148,14 @@
     refreshPage();
   }
 
+  function resetRuntime() {
+    F.audio.stopAlarmLoop();
+    F.ui.overlayClose('alarmRingOverlay');
+    ringing = null;
+    pending = [];
+    lastMinuteKey = '';
+  }
+
   function drainRings(nowTs) {
     if (ringing) return;
     if (pending.length) {
@@ -485,7 +493,7 @@
 
   F.pages = F.pages || {};
   F.pages.alarm = {
-    mount: mount, init: init, tick: tick, refresh: refreshPage,
+    mount: mount, init: init, tick: tick, refresh: refreshPage, resetRuntime: resetRuntime,
     _test: {
       checkAlarms: checkAlarms, nextRingAt: nextRingAt, nextDesc: nextDesc, nextAlarmSummary: nextAlarmSummary,
       alarmMatchesDate: alarmMatchesDate, toggleAlarm: toggleAlarm, startRinging: startRinging,

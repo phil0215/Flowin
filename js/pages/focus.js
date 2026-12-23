@@ -235,7 +235,7 @@
     var rec = { ts: Date.now(), mode: rt.mode, minutes: minutes, tag: rt.tag || '专注' };
     store.update('records', function (list) { return [rec].concat(list || []).slice(0, 10000); });
     F.audio.stopAmbient();
-    F.wake.release();
+    F.wake.release('focus');
     if (s.soundEnabled) F.audio.chime();
     F.notify.vibrate([60, 40, 60]);
     F.notify.show('心流完成', modeName(rt.mode) + ' · ' + minutes + ' 分钟', { tag: 'flowin-done' });
@@ -256,7 +256,7 @@
     var s = settings();
     F.audio.unlock();
     if (s.soundEnabled && s.soundscape !== 'none') F.audio.setAmbient(s.soundscape, s.soundVolume);
-    F.wake.request();
+    F.wake.request('focus');
     saveSession(true);
     syncAll();
   }
@@ -266,7 +266,7 @@
     stopHeartbeat();
     rt.lastTickAt = 0;
     F.audio.stopAmbient();
-    F.wake.release();
+    F.wake.release('focus');
     saveSession(true);
     syncAll();
   }
@@ -285,10 +285,34 @@
     rt.breathText = '准备';
     rt.cycleProgress = 0;
     F.audio.stopAmbient();
-    F.wake.release();
+    F.wake.release('focus');
     saveSession(true);
     syncAll();
   }
+
+  /* 清空全部数据 / 导入备份后：复位内存运行态，不把旧会话写回存储 */
+  function resetForDataReset() {
+    stopHeartbeat();
+    rt.running = false;
+    rt.mode = 0;
+    rt.elapsedMs = 0;
+    rt.lastTickAt = 0;
+    rt.breathScale = 1.0;
+    rt.breathText = '准备';
+    rt.cycleProgress = 0;
+    rt.rhythmIndex = 0;
+    rt.moodIndex = DATA.defaultMoodIndex;
+    rt.tag = '专注';
+    var def = defaultMinutesFor(0);
+    if (!isFinite(def) || def < 1 || def > 120) def = 25;
+    rt.durationMs = def * 60000;
+    rt.remainMs = rt.durationMs;
+    lastSaveAt = 0;
+    F.audio.stopAmbient();
+    F.wake.release('focus');
+    syncAll();
+  }
+
   function setMode(mode) {
     mode = Number(mode);
     if (!(mode >= 0 && mode < DATA.modes.length) || mode === rt.mode) return;
@@ -476,9 +500,23 @@
 
     F.ring.build(q('orbRing'));
 
+    var modeSwitchPending = false;
     q('focusModes').addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('[data-mode]') : null;
-      if (b) setMode(Number(b.getAttribute('data-mode')));
+      if (!b) return;
+      var next = Number(b.getAttribute('data-mode'));
+      if (next === rt.mode) return;
+      if (!rt.running && rt.elapsedMs === 0) { setMode(next); return; }
+      if (modeSwitchPending) return;
+      modeSwitchPending = true;
+      F.ui.confirm({
+        title: '切换模式',
+        body: '当前「' + modeName(rt.mode) + '」还有进度，切换后会结束并清零本次进度。',
+        okText: '切换', danger: true
+      }).then(function (ok) {
+        modeSwitchPending = false;
+        if (ok) setMode(next);
+      });
     });
     q('btnFlowToggle').addEventListener('click', toggleFlow);
     q('btnFlowReset').addEventListener('click', resetFlow);
@@ -581,6 +619,7 @@
     _selectRhythm: selectRhythm,
     _saveSession: saveSession,
     _restoreSession: restoreSession,
+    resetForDataReset: resetForDataReset,
     _heartbeatActive: function () { return !!hbTimer; }
   };
 })(window);

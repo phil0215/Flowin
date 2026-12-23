@@ -99,6 +99,15 @@
     if (pBtn) pBtn.addEventListener('click', function () { F.ui.palette(); });
   }
 
+  /* 清空全部数据 / 导入备份后：停止页面内存中的运行态（心流心跳、秒表、响铃浮层、常亮锁） */
+  function resetRuntime() {
+    var pages = F.pages || {};
+    try { if (pages.focus && pages.focus.resetForDataReset) pages.focus.resetForDataReset(); } catch (e) { F.errors.push('err', 'reset focus: ' + ((e && e.message) || e), '', 0); }
+    try { if (pages.stopwatch && pages.stopwatch.resetForDataReset) pages.stopwatch.resetForDataReset(); } catch (e) { F.errors.push('err', 'reset stopwatch: ' + ((e && e.message) || e), '', 0); }
+    try { if (pages.timer && pages.timer.resetRuntime) pages.timer.resetRuntime(); } catch (e) { F.errors.push('err', 'reset timer: ' + ((e && e.message) || e), '', 0); }
+    try { if (pages.alarm && pages.alarm.resetRuntime) pages.alarm.resetRuntime(); } catch (e) { F.errors.push('err', 'reset alarm: ' + ((e && e.message) || e), '', 0); }
+  }
+
   function buildRoutes() {
     function wrap(name) {
       return { mount: function (el, ctx) { return F.pages[name].mount(el, ctx); } };
@@ -149,7 +158,8 @@
   }
 
   F.app = Object.assign(F.app, {
-    boot: boot, markActive: markActive, syncChrome: syncChrome, registerSW: registerSW, buildRoutes: buildRoutes
+    boot: boot, markActive: markActive, syncChrome: syncChrome, registerSW: registerSW,
+    buildRoutes: buildRoutes, resetRuntime: resetRuntime
   });
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

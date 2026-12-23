@@ -65,6 +65,12 @@
     ringing = null;
     if (pending.length) startRinging(pending.shift());
   }
+  function resetRuntime() {
+    F.audio.stopAlarmLoop();
+    F.ui.overlayClose('timerRingOverlay');
+    ringing = null;
+    pending = [];
+  }
 
   /* ---------------- 计时推进 ---------------- */
   function tick() {
@@ -234,7 +240,7 @@
 
   F.pages = F.pages || {};
   F.pages.timer = {
-    mount: mount, init: init, tick: tick, _defaultPicker: defaultPicker,
+    mount: mount, init: init, tick: tick, _defaultPicker: defaultPicker, resetRuntime: resetRuntime,
     _test: {
       startFromPicker: startFromPicker, toggleTimer: toggleTimer, cancelTimer: cancelTimer,
       stopRinging: stopRinging, ringing: function () { return ringing; },

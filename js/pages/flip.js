@@ -56,11 +56,11 @@
     });
     document.addEventListener('fullscreenchange', onFsChange);
 
-    function syncWakeBtn() { if (wakeBtn) wakeBtn.textContent = F.wake.active() ? '常亮已开' : '保持常亮'; }
+    function syncWakeBtn() { if (wakeBtn) wakeBtn.textContent = F.wake.active('flip') ? '常亮已开' : '保持常亮'; }
     wakeBtn.addEventListener('click', function () {
-      if (F.wake.active()) { F.wake.release(); syncWakeBtn(); return; }
+      if (F.wake.active('flip')) { F.wake.release('flip'); syncWakeBtn(); return; }
       if (!F.wake.supported) { F.ui.toast('当前浏览器不支持屏幕常亮', { type: 'warn' }); return; }
-      F.wake.request().then(function (ok) {
+      F.wake.request('flip').then(function (ok) {
         syncWakeBtn();
         if (!ok) F.ui.toast('屏幕常亮开启失败', { type: 'warn' });
       });
@@ -71,7 +71,7 @@
       clearInterval(timer);
       document.removeEventListener('fullscreenchange', onFsChange);
       try { unWake(); } catch (e) {}
-      F.wake.release();
+      F.wake.release('flip');
       try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen(); } catch (e) {}
     };
   }

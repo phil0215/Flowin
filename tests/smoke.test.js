@@ -146,7 +146,7 @@ async function main() {
   const rt = () => F.pages.focus._rt;
 
   ok(!!F, 'window.FLOWIN 已创建');
-  eq(F.VERSION, '2.2.0', '版本号 2.2.0');
+  eq(F.VERSION, '2.3.0', '版本号 2.3.0');
   ok(F.app.booted === true, 'boot 已执行');
   ok(!doc.getElementById('bootSkeleton'), '骨架屏 #bootSkeleton 已移除');
   ok(!doc.getElementById('appShell').hasAttribute('hidden'), '#appShell 已显示');
@@ -291,7 +291,7 @@ async function main() {
   ok($('#usageText').textContent.indexOf('条专注记录') >= 0, '用量统计文案');
   ok($('.about-name').textContent.indexOf('随心流 · Flowin') >= 0, '关于名称');
   const aboutAll = $$('.about-desc').map((e) => e.textContent).join(' | ');
-  ok(aboutAll.indexOf('2.2.0') >= 0 && aboutAll.indexOf('Flowin Studio') >= 0 && aboutAll.indexOf('2024-2026') >= 0, '关于版本 / 开发者 / 版权: ' + aboutAll);
+  ok(aboutAll.indexOf('2.3.0') >= 0 && aboutAll.indexOf('Flowin Studio') >= 0 && aboutAll.indexOf('2024-2026') >= 0, '关于版本 / 开发者 / 版权: ' + aboutAll);
   eq($('#swStatus').textContent, '离线缓存：当前浏览器不支持', 'SW 状态 unsupported');
 
   click('.seg[data-key="colorMode"] button[data-val="2"]');
@@ -646,6 +646,9 @@ async function main() {
   eq(F.pages.stopwatch._state.running, false, 'Space 暂停秒表');
   eq($('#swToggle').textContent, '继续', '暂停后 继续');
   click('#swReset');
+  ok(!!$('#modalRoot [data-act="ok"]'), '秒表重置弹出确认框');
+  click('#modalRoot [data-act="ok"]');
+  await wait();
   eq(F.pages.stopwatch._state.elapsedMs, 0, '重置 elapsed 0');
   eq(F.pages.stopwatch._state.laps.length, 0, '重置 laps 空');
   eq($('#swTime').textContent, '00:00.00', '重置显示 00:00.00');
@@ -658,6 +661,8 @@ async function main() {
   nav('clock/stopwatch');
   eq($('#swTime').textContent, '00:00.50', '跨页面回来保持 00:00.50');
   click('#swReset');
+  click('#modalRoot [data-act="ok"]');
+  await wait();
 
   section('六、闹钟：初始 / 添加 / 校验 / 单次顺延 / 自定义 / 响铃 / 稍后 / 停止 / 编辑 / 删除 / 重复规则');
   // 前面测试推进过假时钟：先对齐到下一个整分钟再测闹钟
@@ -904,6 +909,9 @@ async function main() {
   // 删除巴黎
   const paris = st.get('cities').find((c) => c.name === '巴黎');
   click('.city-del[data-del="' + paris.id + '"]');
+  ok(!!$('#modalRoot [data-act="ok"]'), '删除城市弹出确认框');
+  click('#modalRoot [data-act="ok"]');
+  await wait();
   eq(st.get('cities').length, 3, '删除巴黎后 3 城');
   eq(lastToast(), '已删除 巴黎', '删除城市 toast');
   // 删除主城东京 → 主城顺延（主城在页面顶部 hero 中不提供直接删除按钮，走模块 API 校验顺延逻辑）

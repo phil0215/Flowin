@@ -185,15 +185,73 @@
     });
   }
 
+  function topOverlayEl() {
+    var keys = Object.keys(overlays);
+    for (var i = keys.length - 1; i >= 0; i--) {
+      var el = overlays[keys[i]];
+      if (el && el.parentNode) return el;
+    }
+    return null;
+  }
+  function focusablesIn(root) {
+    if (!root || !root.querySelectorAll) return [];
+    var nodes = root.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])');
+    return Array.prototype.filter.call(nodes, function (el) {
+      if (el.getAttribute('aria-hidden') === 'true' || el.hidden) return false;
+      var p = el;
+      while (p && p !== root) {
+        if (p.classList && p.classList.contains('hidden')) return false;
+        p = p.parentNode;
+      }
+      return true;
+    });
+  }
+  function trapFocus(root, e) {
+    var list = focusablesIn(root);
+    if (!list.length) { if (e.preventDefault) e.preventDefault(); try { root.focus(); } catch (err) {} return; }
+    var first = list[0], last = list[list.length - 1];
+    var active = document.activeElement;
+    if (e.shiftKey) {
+      if (active === first || !root.contains(active)) {
+        if (e.preventDefault) e.preventDefault();
+        try { last.focus(); } catch (err) {}
+      }
+    } else if (active === last || !root.contains(active)) {
+      if (e.preventDefault) e.preventDefault();
+      try { first.focus(); } catch (err) {}
+    }
+  }
+
   function init() {
     if (init._done) return;
     init._done = true;
     global.addEventListener('keydown', function (e) {
+      if (e.key === 'Tab') {
+        if (modals.length) {
+          var topM = modals[modals.length - 1];
+          trapFocus(topM.box, e);
+          return;
+        }
+        var ovTab = topOverlayEl();
+        if (ovTab) trapFocus(ovTab, e);
+        return;
+      }
       if (e.key !== 'Escape' && e.key !== 'Esc') return;
-      if (!modals.length) return;
-      var top = modals[modals.length - 1];
-      if (top.opts && top.opts.dismissible === false) return;
-      top.close();
+      if (modals.length) {
+        var top = modals[modals.length - 1];
+        if (top.opts && top.opts.dismissible === false) return;
+        if (e.preventDefault) e.preventDefault();
+        top.close();
+        return;
+      }
+      // 响铃等全屏浮层：Esc 等价于点击主按钮（停止），不绕过业务停止逻辑
+      var ov = topOverlayEl();
+      if (ov) {
+        var primary = ov.querySelector('.btn.primary') || ov.querySelector('button');
+        if (primary) primary.click();
+        else overlayClose(ov.id);
+        if (e.preventDefault) e.preventDefault();
+      }
     });
   }
 

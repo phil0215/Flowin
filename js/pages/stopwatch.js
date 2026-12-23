@@ -8,6 +8,7 @@
 
   var sw = { running: false, startedAt: 0, elapsedMs: 0, laps: [], lapStart: 0 };
   var view = null;
+  var MAX_LAPS = 200;
 
   /* 会话持久化（刷新/重开浏览器不丢）：键 flowin.v2.swSession；running 用绝对 startedAt，刷新后按真实时间继续走 */
   var SW_KEY = 'swSession';
@@ -70,6 +71,10 @@
   }
   function lap() {
     if (!sw.running) return;
+    if (sw.laps.length >= MAX_LAPS) {
+      F.ui.toast('计次已达上限 ' + MAX_LAPS + ' 次', { type: 'warn' });
+      return;
+    }
     var total = elapsed();
     sw.laps.push({ n: sw.laps.length + 1, lapMs: Math.max(0, total - sw.lapStart), totalMs: total });
     sw.lapStart = total;
@@ -90,6 +95,42 @@
       syncButtons();
     }
   }
+  function requestReset() {
+    if (!sw.running && sw.elapsedMs === 0 && sw.laps.length === 0) return;
+    F.ui.confirm({
+      title: '重置秒表',
+      body: '将清空已计时时长和全部计次，无法恢复。',
+      okText: '重置', danger: true
+    }).then(function (ok) { if (ok) reset(); });
+  }
+  /* 清空全部数据 / 导入备份后：复位运行态，不把旧会话写回存储 */
+  function resetForDataReset() {
+    sw.running = false;
+    sw.startedAt = 0;
+    sw.elapsedMs = 0;
+    sw.laps = [];
+    sw.lapStart = 0;
+    lastSaveAt = 0;
+    if (view && view.mounted) {
+      view.el.querySelector('#swTime').textContent = U.fmt.stopwatch(0);
+      renderLaps();
+      syncButtons();
+    }
+  }
+  function lapsText() {
+    var lines = [];
+    for (var i = 0; i < sw.laps.length; i++) {
+      var l = sw.laps[i];
+      lines.push('计次 ' + l.n + '  单段 ' + U.fmt.stopwatch(l.lapMs) + '  总计 ' + U.fmt.stopwatch(l.totalMs));
+    }
+    return lines.join('\n');
+  }
+  function copyLaps() {
+    if (!sw.laps.length) return;
+    U.copyText(lapsText()).then(function (ok) {
+      F.ui.toast(ok ? '已复制 ' + sw.laps.length + ' 条计次' : '复制失败，请手动选择计次文本', { type: ok ? 'ok' : 'warn' });
+    });
+  }
 
   function q(id) { return view.el.querySelector('#' + id); }
 
@@ -97,9 +138,11 @@
     if (!view || !view.mounted) return;
     var t = q('swToggle'), l = q('swLap'), r = q('swReset');
     t.textContent = sw.running ? '暂停' : (sw.elapsedMs > 0 ? '继续' : '开始');
-    l.disabled = !sw.running;
+    l.disabled = !sw.running || sw.laps.length >= MAX_LAPS;
     r.disabled = !sw.running && sw.elapsedMs === 0 && sw.laps.length === 0;
     q('swLapCount').textContent = sw.laps.length ? '共 ' + sw.laps.length + ' 次' : '';
+    var cp = q('swCopyLaps');
+    if (cp) cp.disabled = !sw.laps.length;
   }
 
   function renderLaps() {
@@ -135,7 +178,7 @@
           '</div>' +
         '</section>' +
         '<div class="sw-side">' +
-          '<div class="section-bar"><h2 class="section-title">计次</h2><span id="swLapCount" class="section-meta"></span></div>' +
+          '<div class="section-bar"><h2 class="section-title">计次</h2><span class="lap-head-right"><span id="swLapCount" class="section-meta"></span><button type="button" id="swCopyLaps" class="link-btn" disabled>复制</button></span></div>' +
           '<div id="swLaps" class="lap-list"></div>' +
         '</div>' +
       '</div>';
@@ -143,7 +186,8 @@
     view = { el: el, mounted: true, raf: 0 };
     q('swToggle').addEventListener('click', toggle);
     q('swLap').addEventListener('click', lap);
-    q('swReset').addEventListener('click', reset);
+    q('swReset').addEventListener('click', requestReset);
+    q('swCopyLaps').addEventListener('click', copyLaps);
     var unKey = F.keys.page('Space', function () { toggle(); return true; });
     syncButtons();
     renderLaps();
@@ -171,6 +215,7 @@
   F.pages = F.pages || {};
   F.pages.stopwatch = {
     mount: mount, _state: sw, _elapsed: elapsed, _toggle: toggle, _lap: lap, _reset: reset,
-    _saveSession: saveSession, _restoreSession: restoreSession
+    resetForDataReset: resetForDataReset, _requestReset: requestReset, _lapsText: lapsText,
+    _maxLaps: MAX_LAPS, _saveSession: saveSession, _restoreSession: restoreSession
   };
 })(window);

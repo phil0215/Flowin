@@ -159,9 +159,14 @@
       F.ui.confirm({ title: '导入备份', body: '导入将覆盖当前的全部数据（设置、专注记录、闹钟、城市、计时器）。确定继续？', okText: '导入', danger: true })
         .then(function (ok) {
           if (!ok) return;
+          if (F.app && F.app.resetRuntime) F.app.resetRuntime();
+          F.storage.remove('focusSession');
+          F.storage.remove('swSession');
           var res = F.backup.importData(obj);
-          if (res.ok) F.ui.toast('已导入备份：' + res.counts.records + ' 条记录 · ' + res.counts.alarms + ' 个闹钟 · ' + res.counts.cities + ' 个城市', { type: 'ok', duration: 3200 });
-          else F.ui.toast('导入失败：' + res.error, { type: 'warn' });
+          if (res.ok) {
+            if (F.app && F.app.resetRuntime) F.app.resetRuntime();
+            F.ui.toast('已导入备份：' + res.counts.records + ' 条记录 · ' + res.counts.alarms + ' 个闹钟 · ' + res.counts.cities + ' 个城市', { type: 'ok', duration: 3200 });
+          } else F.ui.toast('导入失败：' + res.error, { type: 'warn' });
         });
     }
 
@@ -220,7 +225,12 @@
       }
       if (t.closest('#btnClearAll')) {
         F.ui.confirm({ title: '清空全部数据', body: '所有设置、专注记录、闹钟、城市和计时器都会恢复为初始状态，且无法恢复。', okText: '全部清空', danger: true })
-          .then(function (ok) { if (ok) { store.clearAll(); F.ui.toast('已清空全部数据', { type: 'ok' }); } });
+          .then(function (ok) {
+            if (!ok) return;
+            store.clearAll();
+            if (F.app && F.app.resetRuntime) F.app.resetRuntime();
+            F.ui.toast('已清空全部数据', { type: 'ok' });
+          });
         return;
       }
       if (t.closest('#btnDiagnostics')) { openDiagnostics(); return; }

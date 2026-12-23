@@ -129,6 +129,7 @@
  * ========================================================= */
 .sw-layout { display: grid; grid-template-columns: 1fr; gap: 14px; }
 .sw-side { min-width: 0; }
+.lap-head-right { display: flex; align-items: center; gap: 8px; }
 .sw-side .section-bar { margin-top: 4px; }
 .stopwatch-card { text-align: center; padding: 30px 20px; }
 .stopwatch-time { font-size: clamp(2.5rem, 6vw, 4.25rem); font-weight: 700; line-height: 1.15; letter-spacing: 0.01em; }
@@ -544,4 +545,22 @@ kbd {
   .lap-row { grid-template-columns: 56px 1fr auto; font-size: 0.75rem; }
   .flow-actions .btn.lg { padding: 0 24px; }
   .stopwatch-actions .btn.lg { padding: 0 20px; }
+}
+
+@media (max-width: 379px) {
+  .timer-picker { min-width: 0; }
+  .timer-inputs { gap: 4px; justify-content: space-between; min-width: 0; }
+  .timer-input { gap: 2px; font-size: 0.75rem; min-width: 0; }
+  .timer-input .input.num { width: 56px; min-width: 0; padding-left: 6px; padding-right: 6px; }
+  .world-hero { gap: 10px; }
+  .world-analog { width: 116px; height: 116px; }
+  .world-digital { font-size: 1.75rem; }
+  .world-name { font-size: 1.125rem; }
+}
+
+@media (max-width: 339px) {
+  .world-hero { flex-direction: column; text-align: center; }
+  .world-info { align-items: center; }
+  .world-name-line { justify-content: center; }
+  .world-analog { width: 104px; height: 104px; }
 }

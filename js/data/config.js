@@ -6,7 +6,7 @@
   'use strict';
   var F = (global.FLOWIN = global.FLOWIN || {});
 
-  F.VERSION = '2.2.0';
+  F.VERSION = '2.3.0';
 
   F.DATA = {
     appName: '随心流',
