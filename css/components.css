@@ -290,10 +290,6 @@ select.input { appearance: auto; }
 .toast-warn { border-left: 4px solid var(--accent-red); }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 
-@media (max-width: 860px) {
-  .toast-host { bottom: calc(var(--bottom-h) + 16px + env(safe-area-inset-bottom, 0px)); }
-}
-
 /* ---------------- 模态框 ---------------- */
 .modal-backdrop {
   position: fixed;

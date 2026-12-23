@@ -130,8 +130,15 @@
     var now = Date.now();
     if (!force && now - lastSaveAt < 2000) return;
     lastSaveAt = now;
+    /* 第十三轮：后台标签被节流 / 合盖休眠 / 关页时，距离上一次 tick 可能已过了几十秒到几分钟。
+     * 落盘不能再写滞后的 rt.elapsedMs（否则 savedAt=now 把这段真实时间吃掉，刷新恢复后凭空少一截）；
+     * 按 lastTickAt 补上真实经过时间，计时型封顶到 durationMs（溢出由恢复时按完成时刻补记收口）。 */
+    var elapsedOut = rt.elapsedMs;
+    if (rt.running && rt.lastTickAt > 0) elapsedOut += Math.max(0, now - rt.lastTickAt);
+    if (F.timed(rt.mode)) elapsedOut = Math.min(elapsedOut, rt.durationMs);
+    if (!isFinite(elapsedOut) || elapsedOut < 0) elapsedOut = rt.elapsedMs;
     F.storage.set(SESSION_KEY, {
-      mode: rt.mode, running: rt.running, elapsedMs: rt.elapsedMs, durationMs: rt.durationMs,
+      mode: rt.mode, running: rt.running, elapsedMs: Math.round(elapsedOut), durationMs: rt.durationMs,
       rhythmIndex: rt.rhythmIndex, moodIndex: rt.moodIndex, tag: rt.tag, savedAt: now
     });
   }
@@ -275,7 +282,9 @@
       rt.breathText = '准备'; rt.breathScale = 1; rt.cycleProgress = 0;
     }
     rt.running = true;
-    rt.lastTickAt = 0;
+    // 第十三轮：开始/继续即以此刻为结算锚点（不再等首个 tick 才锚定）——
+    // 刚点开始就切后台/关页时，saveSession 也能按 now - lastTickAt 把这段时间如实落盘。
+    rt.lastTickAt = Date.now();
     startHeartbeat();
     var s = settings();
     F.audio.unlock();
@@ -285,6 +294,10 @@
     syncAll();
   }
   function pauseFlow() {
+    if (!rt.running) return;
+    // 第十三轮：先把「上次 tick → 点击暂停」之间的真实时间结算掉（后台节流回来立刻点暂停 / rAF 还没跑到时也不能丢）；
+    // 若这一步正好到点，tick 内 complete() 已把运行态收口并刷新界面，这里直接返回即可。
+    if (rt.lastTickAt > 0) tick(Date.now());
     if (!rt.running) return;
     rt.running = false;
     stopHeartbeat();
@@ -312,6 +325,24 @@
       F.audio.setAmbient(want, vol);
     }
   }
+
+  /* 第十三轮：未开始（elapsed=0，未运行）时，心流的默认时长 / 默认呼吸节奏以 settings 为准。
+   * 旧实现只在「心流页挂着且 settings 变化」时才同步——在设置页改完默认值再回心流（或直接落在设置页启动后去心流），
+   * 会看到旧的 25 分钟 / 旧节奏，与设置页自相矛盾。mount 时调用一次，settings 订阅里也走这一份；
+   * 暂停中（elapsed>0）与已完成（remain<=0）的状态一律不碰，保持原有进度/完成态语义。 */
+  function syncIdleDefaults(s) {
+    if (!s || rt.running || rt.elapsedMs !== 0) return;
+    if (F.timed(rt.mode)) {
+      var def = defaultMinutesFor(rt.mode) * 60000;
+      if (def > 0 && def !== rt.durationMs) { rt.durationMs = def; rt.remainMs = def; }
+    } else {
+      rt.rhythmIndex = U.clampInt(s.rhythm, 0, DATA.rhythms.length - 1);
+    }
+  }
+
+  /* 第十三轮：运行中的心流在别的页面改了设置（典型：设置页「恢复默认设置」把 soundscape 归零、关掉声音），
+   * 旧实现只在心流页挂载时订阅 settings → 人在设置页时耳边还在下雨；这里在模块级再挂一份，任何页面改设置都即时同步。 */
+  if (store && store.subscribe) store.subscribe('settings', function () { syncAmbient(); });
 
   function resetFlow() {
     stopHeartbeat();
@@ -504,13 +535,15 @@
     q('fGoal').textContent = String(goal);
     q('fGoalBar').style.width = Math.min(100, Math.round(today / goal * 100)) + '%';
     q('fStreak').textContent = '连续 ' + st.current + ' 天';
-    q('fOpenAnalytics').textContent = '已完成 ' + records.length + ' 次心流 ›';
+    // 与统计口径一致：只数 ts ∈ (0, now] 的记录（store 允许「今天稍后」的脏记录暂存到次日 0 点，不能算成已完成）
+    q('fOpenAnalytics').textContent = '已完成 ' + F.stats.scoped(records, now).length + ' 次心流 ›';
   }
 
   function q(id) { return view.el.querySelector('#' + id); }
 
   function mount(el, ctx) {
     restoreSession();
+    syncIdleDefaults(settings());
     el.innerHTML =
       '<div class="focus-page">' +
         '<div class="card focus-head">' +
@@ -635,13 +668,7 @@
 
     view.unsubs.push(store.subscribe('settings', function (s) {
       if (!view || !view.mounted) return;
-      if (!rt.running && rt.elapsedMs === 0 && F.timed(rt.mode)) {
-        var def = defaultMinutesFor(rt.mode) * 60000;
-        if (def > 0 && def !== rt.durationMs) { rt.durationMs = def; rt.remainMs = def; }
-      }
-      if (!rt.running && rt.elapsedMs === 0 && !F.timed(rt.mode)) {
-        rt.rhythmIndex = U.clampInt(s.rhythm, 0, DATA.rhythms.length - 1);
-      }
+      syncIdleDefaults(s);
       syncAmbient();
       renderHead();
       syncPanels();

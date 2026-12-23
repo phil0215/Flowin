@@ -60,7 +60,6 @@
       global.addEventListener('keydown', onKey);
     },
     on: function (combo, fn) { globalBindings[combo] = fn; },
-    off: function (combo) { delete globalBindings[combo]; },
     page: function (combo, fn) {
       var b = { combo: combo, fn: fn };
       pageBindings.push(b);
@@ -69,7 +68,6 @@
         if (i >= 0) pageBindings.splice(i, 1);
       };
     },
-    clearPage: function () { pageBindings = []; },
     comboOf: comboOf,
     _inited: false
   });

@@ -24,14 +24,6 @@
   };
   U.pad = function (n) { n = Number(n) || 0; return n < 10 ? '0' + n : String(n); };
   U.clone = function (o) { return o == null ? o : JSON.parse(JSON.stringify(o)); };
-  U.debounce = function (fn, ms) {
-    var t = null;
-    return function () {
-      var args = arguments, self = this;
-      if (t) clearTimeout(t);
-      t = setTimeout(function () { t = null; fn.apply(self, args); }, ms || 120);
-    };
-  };
   U.isTyping = function (el) {
     el = el || document.activeElement;
     if (!el) return false;

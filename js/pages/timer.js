@@ -52,10 +52,17 @@
       });
     } catch (e) {}
   }
+  var RING_STALE_MS = 6 * 3600 * 1000; // 第十三轮：超过 6 小时的「计时结束」存档视为陈年旧响，不再补弹补响
   function restoreRingState() {
     var saved = null;
     try { saved = F.storage ? F.storage.get(RING_KEY, null) : null; } catch (e) {}
     if (!saved || typeof saved !== 'object') return;
+    var savedAt = Number(saved.savedAt);
+    var nowMs = Date.now();
+    if (!isFinite(savedAt) || !(savedAt > 0) || nowMs - savedAt > RING_STALE_MS || savedAt - nowMs > 600000) {
+      try { F.storage.remove(RING_KEY); } catch (e) {}
+      return;
+    }
     function sanitize(t) {
       if (!t || typeof t !== 'object') return null;
       var id = Number(t.id), totalSec = Math.floor(Number(t.totalSec));

@@ -124,10 +124,8 @@
       }
       render(true);
     },
-    refresh: function () { render(true); },
     current: function () { return current; },
     parse: parse,
-    resolve: resolve,
-    routes: function () { return Object.keys(table); }
+    resolve: resolve
   });
 })(window);

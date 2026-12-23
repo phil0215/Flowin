@@ -324,9 +324,7 @@
       var a = subs[name]; if (!a) return;
       var i = a.indexOf(fn); if (i >= 0) a.splice(i, 1);
     },
-    persist: persistNow,
     saveNow: function () { cancelPending(); ORDER.forEach(persistNow); },
-    flush: function () { store.saveNow(); },
     /* 备份导入：校验后整体替换所有分片 */
     applyData: function (data) {
       if (!isObj(data)) throw new Error('备份数据格式错误');
