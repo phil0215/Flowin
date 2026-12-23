@@ -55,7 +55,8 @@ var LS = {
   records: 'flowin.records.v1',
   cities: 'flowin.cities.v1',
   mainCity: 'flowin.mainCityId.v1',
-  alarms: 'flowin.alarms.v1'
+  alarms: 'flowin.alarms.v1',
+  snooze: 'flowin.snooze.v1'   // 稍后提醒队列（后勤补：刷新/锁屏回收标签页后不丢）
 };
 var DEFAULT_SETTINGS = {
   colorMode: 1,        // 0=跟随系统 1=浅色 2=深色
@@ -180,7 +181,8 @@ var timer = {
 
 /* 闹钟运行态 */
 var ringing = null;          // { alarm, left }
-var snoozeQueue = [];        // { fireAt, alarm, left }
+var snoozeQueue = [];        // { fireAt, alarm, left }，始终按 fireAt 升序（enqueueSnooze 维护）
+var pendingRings = [];       // { alarm, left } 同一分钟命中但当前正在响铃，等关掉/稍后后依次接上
 var lastAlarmMinuteKey = '';
 var editingAlarmId = null;
 
@@ -285,6 +287,26 @@ function loadAll() {
         repeatMode: 0, repeatDays: [], label: '闹钟', ringtone: RINGTONE_SYSTEM,
         snoozeMinutes: 10, snoozeTimes: 3, date: ''
       });
+    }
+  }
+
+  // 稍后提醒队列：按 alarmId 找回闹钟对象；超过 1 小时的过期项丢弃（避免隔天重开页面突然响）
+  snoozeQueue = [];
+  pendingRings = [];
+  var rawSnooze = loadJSON(LS.snooze, []);
+  if (Array.isArray(rawSnooze)) {
+    var nowSnooze = Date.now();
+    for (var s = 0; s < rawSnooze.length; s++) {
+      var si = rawSnooze[s];
+      if (!si || !Number.isFinite(si.fireAt) || !Number.isFinite(si.alarmId)) continue;
+      if (si.fireAt < nowSnooze - 3600000) continue;
+      var targetAlarm = null;
+      for (var t = 0; t < alarms.length; t++) { if (alarms[t].id === si.alarmId) targetAlarm = alarms[t]; }
+      if (!targetAlarm) continue;
+      snoozeQueue.push({ fireAt: si.fireAt, alarm: targetAlarm, left: clampInt(si.left, 0, 10) });
+    }
+    if (snoozeQueue.length > 1) {
+      snoozeQueue.sort(function (x, y) { return x.fireAt - y.fireAt; });
     }
   }
 
@@ -911,6 +933,8 @@ function toggleAlarm(id) {
   if (!a) return;
   a.enabled = !a.enabled;
   if (a.enabled && a.repeatMode === 0) a.date = nextDateStr(a.hour, a.minute);
+  // 用户手动关掉闹钟 = 连同它排队中的稍后提醒/待接上的响铃一起取消
+  if (!a.enabled) dropSnoozeForAlarm(a.id);
   saveAlarms();
   renderAlarmList();
   renderAlarmHero();
@@ -1012,12 +1036,34 @@ function saveAlarmEditor() {
 }
 function deleteEditingAlarm() {
   if (editingAlarmId === null) return;
+  dropSnoozeForAlarm(editingAlarmId);
   alarms = alarms.filter(function (a) { return a.id !== editingAlarmId; });
   saveAlarms();
   closeOverlay('alarmEditorOverlay');
   renderAlarmList();
   renderAlarmHero();
   toast('已删除');
+}
+
+/* ---- 稍后提醒队列（后勤补强：排序 / 持久化 / 关掉或删除闹钟时同步取消） ---- */
+function saveSnooze() {
+  var out = [];
+  for (var i = 0; i < snoozeQueue.length; i++) {
+    out.push({ fireAt: snoozeQueue[i].fireAt, alarmId: snoozeQueue[i].alarm.id, left: snoozeQueue[i].left });
+  }
+  saveJSON(LS.snooze, out);
+}
+function enqueueSnooze(fireAt, alarm, left) {
+  snoozeQueue.push({ fireAt: fireAt, alarm: alarm, left: left });
+  // 必须按 fireAt 升序：checkAlarms 只看队首；乱序会让先到点的提醒一直不响、到后面还被挤掉
+  snoozeQueue.sort(function (a, b) { return a.fireAt - b.fireAt; });
+  saveSnooze();
+}
+function dropSnoozeForAlarm(id) {
+  var before = snoozeQueue.length;
+  snoozeQueue = snoozeQueue.filter(function (q) { return q.alarm.id !== id; });
+  pendingRings = pendingRings.filter(function (p) { return p.alarm.id !== id; });
+  if (snoozeQueue.length !== before) saveSnooze();
 }
 
 /* ---- 到点判定与响铃 ---- */
@@ -1034,16 +1080,20 @@ function alarmMatchesToday(a, now) {
   }
   return false;
 }
-function startRinging(alarm, left) {
+function startRinging(alarm, left, snoozeFireAt) {
   ringing = { alarm: alarm, left: left };
-  $('ringTime').textContent = Fmt.pad(alarm.hour) + ':' + Fmt.pad(alarm.minute);
-  $('ringLabel').textContent = (alarm.label || '闹钟') + ' · ' + Fmt.repeatText(alarm.repeatMode, alarm.repeatDays);
+  // 稍后提醒响铃：显示实际响铃的时分并标注「稍后提醒」，而不是原闹钟时间
+  var when = snoozeFireAt ? new Date(snoozeFireAt) : null;
+  $('ringTime').textContent = when
+    ? (Fmt.pad(when.getHours()) + ':' + Fmt.pad(when.getMinutes()))
+    : (Fmt.pad(alarm.hour) + ':' + Fmt.pad(alarm.minute));
+  $('ringLabel').textContent = (alarm.label || '闹钟') + (when ? ' · 稍后提醒' : '') + ' · ' + Fmt.repeatText(alarm.repeatMode, alarm.repeatDays);
   $('ringSnooze').textContent = '稍后提醒（' + alarm.snoozeMinutes + ' 分钟）';
   $('ringSnooze').classList.toggle('hidden', left <= 0);
   openOverlay('ringOverlay');
   if (alarm.ringtone !== RINGTONE_SILENT) startRingtone();
   try { if (navigator.vibrate) navigator.vibrate([400, 200, 400]); } catch (e) { /* 忽略 */ }
-  notify('随心流 · 闹钟', Fmt.pad(alarm.hour) + ':' + Fmt.pad(alarm.minute) + ' ' + (alarm.label || '闹钟'));
+  notify('随心流 · 闹钟', $('ringTime').textContent + ' ' + (alarm.label || '闹钟'));
 }
 function disableOnceAlarm(alarm) {
   if (alarm.repeatMode !== 0) return;
@@ -1059,6 +1109,7 @@ function stopRinging() {
   stopRingtone();
   closeOverlay('ringOverlay');
   disableOnceAlarm(a);
+  drainRings();
 }
 function snoozeRinging() {
   if (!ringing) return;
@@ -1067,10 +1118,26 @@ function snoozeRinging() {
   stopRingtone();
   closeOverlay('ringOverlay');
   if (cur.left > 0) {
-    snoozeQueue.push({ fireAt: Date.now() + cur.alarm.snoozeMinutes * 60000, alarm: cur.alarm, left: cur.left - 1 });
+    enqueueSnooze(Date.now() + cur.alarm.snoozeMinutes * 60000, cur.alarm, cur.left - 1);
     toast('已稍后提醒，' + cur.alarm.snoozeMinutes + ' 分钟后再响');
   }
   disableOnceAlarm(cur.alarm);
+  drainRings();
+}
+/** 把排队的响铃（同分钟其他闹钟 / 已到点的稍后提醒）依次接上；正在响时什么都不动。 */
+function drainRings(nowMs) {
+  if (ringing) return;
+  if (pendingRings.length) {
+    var p = pendingRings.shift();
+    startRinging(p.alarm, p.left);
+    return;
+  }
+  if (nowMs === undefined) nowMs = Date.now();
+  while (!ringing && snoozeQueue.length && nowMs >= snoozeQueue[0].fireAt) {
+    var item = snoozeQueue.shift();
+    saveSnooze();
+    startRinging(item.alarm, item.left, item.fireAt);
+  }
 }
 function checkAlarms(now) {
   var key = fmtYMD(now) + ' ' + Fmt.pad(now.getHours()) + ':' + Fmt.pad(now.getMinutes());
@@ -1078,17 +1145,15 @@ function checkAlarms(now) {
     lastAlarmMinuteKey = key;
     for (var i = 0; i < alarms.length; i++) {
       var a = alarms[i];
-      if (!a.enabled || ringing) continue;
+      if (!a.enabled) continue;
       if (a.hour !== now.getHours() || a.minute !== now.getMinutes()) continue;
       if (!alarmMatchesToday(a, now)) continue;
-      startRinging(a, a.snoozeTimes);
+      // 同一分钟多个闹钟：当前正在响/已有排队的，先入队，关掉或稍后当前这个后由 drainRings 依次接上
+      if (ringing || pendingRings.length) pendingRings.push({ alarm: a, left: a.snoozeTimes });
+      else startRinging(a, a.snoozeTimes);
     }
   }
-  var nowMs = now.getTime();
-  while (snoozeQueue.length && nowMs >= snoozeQueue[0].fireAt) {
-    var item = snoozeQueue.shift();
-    if (!ringing) startRinging(item.alarm, item.left);
-  }
+  drainRings(now.getTime());
 }
 function renderNotifyBtn() {
   var btn = $('notifyBtn');
