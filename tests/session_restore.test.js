@@ -59,18 +59,21 @@ function put(w, key, val) { w.localStorage.setItem('flowin.v2.' + key, typeof va
   eq(c.pageErrors.length, 0, '1 无页面错误 ' + c.pageErrors.join('|'));
 }
 
-/* 2. 运行中计时型：离开 60s，补算到挂载后的下一帧，继续走 */
+/* 2. 运行中计时型：离开 60s，挂载即补算完毕（第九轮修复：清理/保存不再发生在补算之前） */
 {
   const c = createApp((w) => put(w, 'focusSession', { mode: 0, running: true, elapsedMs: 60000, durationMs: 600000, rhythmIndex: 0, moodIndex: 4, tag: '专注', savedAt: BASE - 60000 }));
   const F = c.F, rt = F.pages.focus._rt;
   c.F.router.navigate('focus');
   eq(rt.running, true, '2 恢复运行');
-  eq(rt.elapsedMs, 60000, '2 挂载时 elapsed 60s');
-  c.flushRaf(); // 第一帧：补算离开的 60s
+  eq(rt.elapsedMs, 120000, '2 挂载时 elapsed 已含离开 60s = 120s');
+  eq(rt.remainMs, 480000, '2 挂载时 remain=480s');
+  const snap = JSON.parse(c.window.localStorage.getItem('flowin.v2.focusSession'));
+  ok(snap && snap.elapsedMs === 120000 && snap.savedAt === BASE, '2 恢复后立刻写回补算 elapsed，防重复补算');
+  c.flushRaf(); // 第一帧：lastTickAt=0 初始化，不重复加离开时间
   c.flushRaf();
-  eq(rt.running, true, '2 补算后仍在跑');
-  eq(Math.round(rt.elapsedMs / 1000), 120, '2 elapsed=120s（60s+离开60s）');
-  eq(rt.remainMs, 480000, '2 remain=480s');
+  eq(rt.running, true, '2 仍保持运行');
+  eq(rt.elapsedMs, 120000, '2 后续帧不重复补算 elapsed');
+  eq(rt.remainMs, 480000, '2 remain 保持 480s');
   eq(c.$('#btnFlowToggle').textContent, '暂停', '2 按钮 暂停');
   eq((F.store.get('records') || []).length, 0, '2 未到点不记完成');
   eq(c.pageErrors.length, 0, '2 无页面错误 ' + c.pageErrors.join('|'));

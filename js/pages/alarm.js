@@ -279,8 +279,13 @@
 
   function toggleAlarm(id, enabled) {
     var a = findAlarm(id);
-    if (!a) return;
-    if (!enabled) { setAlarmEnabled(id, false); return; }
+    if (!a) return false;
+    if (!enabled) { setAlarmEnabled(id, false); return true; }
+    // 第九轮：自定义重复一天都没选，开启后永远不会响；明确拦住并告知，而不是显示“已开启”装能用。
+    if (a.repeatMode === 4 && (!Array.isArray(a.repeatDays) || !a.repeatDays.length)) {
+      F.ui.toast('请先编辑闹钟选择每周重复日', { type: 'warn' });
+      return false;
+    }
     var next = Object.assign({}, a, { enabled: true, missed: false });
     if (a.repeatMode === 0) {
       var at = nextRingAt(next, nowFn());
@@ -291,6 +296,7 @@
     store.update('alarms', function (list) {
       return (list || []).map(function (x) { return x.id === id ? next : x; });
     });
+    return true;
   }
 
   /* ---------------- 页面 ---------------- */

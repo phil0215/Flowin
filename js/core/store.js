@@ -135,11 +135,14 @@
       }
     }
     var mode = intIn(raw.repeatMode, 0, 4, 0);
+    // 第九轮：自定义重复但一天都没选 = 永远不会响；反向边界数据不能以“已开启”进列表/备份。
+    var enabled = raw.enabled === true && !(mode === 4 && days.length === 0);
+    var date = (mode === 0 && typeof raw.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.date)) ? raw.date : '';
     return {
       id: 0,
       hour: intIn(raw.hour, 0, 23, 7),
       minute: intIn(raw.minute, 0, 59, 0),
-      enabled: raw.enabled === true,
+      enabled: enabled,
       missed: mode === 0 && raw.missed === true,
       repeatMode: mode,
       repeatDays: days,
@@ -147,7 +150,7 @@
       ringtone: raw.ringtone === DATA.ringtoneSilent ? DATA.ringtoneSilent : DATA.ringtoneSystem,
       snoozeMinutes: intIn(raw.snoozeMinutes, 1, 30, 10),
       snoozeTimes: intIn(raw.snoozeTimes, 0, 10, 3),
-      date: (typeof raw.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.date)) ? raw.date : ''
+      date: date
     };
   }
   function loadAlarms(raw) {

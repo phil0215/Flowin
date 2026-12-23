@@ -159,11 +159,12 @@
       F.ui.confirm({ title: '导入备份', body: '导入将覆盖当前的全部数据（设置、心流记录、闹钟、城市、计时器）。确定继续？', okText: '导入', danger: true })
         .then(function (ok) {
           if (!ok) return;
-          if (F.app && F.app.resetRuntime) F.app.resetRuntime();
-          F.storage.remove('focusSession');
-          F.storage.remove('swSession');
+          // 第九轮：先导入、成功后再停止当前运行态并清会话键。
+          // 旧顺序无论导入是否成功都先 resetRuntime，导入失败会把正在跑的专注/秒表也一并掐掉。
           var res = F.backup.importData(obj);
           if (res.ok) {
+            F.storage.remove('focusSession');
+            F.storage.remove('swSession');
             if (F.app && F.app.resetRuntime) F.app.resetRuntime();
             F.ui.toast('已导入备份：' + res.counts.records + ' 条记录 · ' + res.counts.alarms + ' 个闹钟 · ' + res.counts.cities + ' 个城市', { type: 'ok', duration: 3200 });
           } else F.ui.toast('导入失败：' + res.error, { type: 'warn' });

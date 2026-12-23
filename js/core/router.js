@@ -70,6 +70,7 @@
     var ctx = { path: m.path, name: m.name, params: m.params, query: info.query };
     current = ctx;
     try { document.title = titleFor(ctx); } catch (e) {}
+    var mountHash = hash;
     var res;
     try {
       res = table[m.name].mount(container, ctx);
@@ -77,8 +78,16 @@
       F.errors && F.errors.push('err', 'mount ' + m.name + ': ' + ((e && e.message) || e), '', 0);
       container.innerHTML = '<div class="card empty-state"><p>页面加载失败：' + U.esc(String((e && e.message) || e)) + '</p><p class="empty-hint">请刷新页面重试，或清空数据后重新进入。</p></div>';
     }
+    // 第九轮：页面在 mount 内同步触发重定向时，内层 render 已接管并挂好新页 cleanup；
+    // 这里若还覆盖 cleanup=旧页返回函数，会把新页的监听/定时器泄漏到下一次路由。
+    // 旧页自己返回的 cleanup 立即执行（它刚挂上的监听/定时器就地释放），然后交回内层 render。
+    if (location.hash !== mountHash) {
+      if (typeof res === 'function') {
+        try { res(); } catch (e) { F.errors && F.errors.push('err', 'route cleanup: ' + ((e && e.message) || e), '', 0); }
+      }
+      return;
+    }
     if (typeof res === 'function') cleanup = res;
-    if (location.hash !== hash) return; // 页面内部触发重定向，由内层 render 接管
     if (typeof onChange === 'function') { try { onChange(ctx); } catch (e) {} }
     bus.emit('route:change', ctx);
     try { global.scrollTo(0, 0); } catch (e) {}
