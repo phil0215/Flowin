@@ -9,6 +9,10 @@
 
   function emit() { try { F.bus && F.bus.emit('wake:change', on); } catch (e) {} }
   function hasOwners() { return Object.keys(owners).length > 0; }
+  /* 第十轮：页面不可见时系统会强制释放屏幕常亮锁，此刻重申请只会被浏览器拒绝；回到前台再补申请 */
+  function isPageVisible() {
+    return !global.document || global.document.visibilityState !== 'hidden';
+  }
   function releaseSentinel() {
     if (sentinel) {
       var s = sentinel;
@@ -30,7 +34,7 @@
           s.addEventListener('release', function () {
             if (sentinel === s) {
               sentinel = null; on = false; emit();
-              if (hasOwners()) acquire();
+              if (hasOwners() && isPageVisible()) acquire();
             }
           });
         } catch (e) {}
@@ -85,4 +89,14 @@
       releaseSentinel();
     }
   });
+
+  /* 第十轮：从后台切回前台时，若仍有页面持有常亮需求但锁已不在（隐藏期间被系统释放），自动补申请一次 */
+  if (global.document && typeof global.document.addEventListener === 'function') {
+    global.document.addEventListener('visibilitychange', function () {
+      try {
+        if (!isPageVisible() || sentinel || pending) return;
+        if (hasOwners()) acquire();
+      } catch (e) {}
+    });
+  }
 })(window);

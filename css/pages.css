@@ -524,7 +524,8 @@ kbd {
 
 @media (max-width: 999px) {
   .analytics-trends { grid-template-columns: 1fr; }
-  .world-hero { gap: 18px; padding: 18px; }
+  /* 第十轮：平板竖屏/小窗（620–999）右侧给 ✕ 删除按钮留出与宽屏一致的 52px，城市名/时区不再滑到按钮底下 */
+  .world-hero { gap: 18px; padding: 18px 52px 18px 18px; }
   .world-analog { width: 176px; height: 176px; }
   .world-digital { font-size: clamp(2rem, 5vw, 2.5rem); }
   .world-name { font-size: 1.25rem; }

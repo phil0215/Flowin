@@ -106,6 +106,8 @@
 
 /* ---------------- 电脑 / 平板横屏（≥ 900px） ---------------- */
 @media (min-width: 900px) {
+  /* 第十轮：顶栏在电脑/平板横屏档实际高 62px，--topbar-h 同步到 62，粘性定位与满屏页 min-height 不再差 4px */
+  :root { --topbar-h: 62px; }
   .topbar { height: 62px; gap: 20px; }
   .brand-logo { width: 30px; height: 30px; }
   .brand-name { font-size: 1.0625rem; }

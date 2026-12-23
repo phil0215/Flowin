@@ -12,6 +12,8 @@
   var view = null;
   var tickTimer = 0;
   var nowFn = function () { return Date.now(); };
+  var CATCHUP_MS = 2 * 60000;               // 被节流跳过的整分钟，只有离它起点 ≤2 分钟才补响（最多迟到约 2 分钟）
+  var CATCHUP_MAX_GAP_MS = 30 * 60000;      // 两次判定间隔超过 30 分钟视为切后台/休眠很久，不补响旧闹钟
 
   function dayKey(d) { return U.fmt.ymd(d); }
   function hm(a) { return U.fmt.hm(a.hour, a.minute); }
@@ -250,20 +252,42 @@
 
   function minuteKeyOf(d) { return dayKey(d) + ' ' + U.fmt.hm(d.getHours(), d.getMinutes()); }
 
+  function parseMinuteKey(key) {
+    var m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(String(key || ''));
+    if (!m) return NaN;
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), 0, 0).getTime();
+  }
+
+  /* 某一分钟里该响的闹钟：逐个排入（正在响/已排队时进 pending，不丢闹钟） */
+  function triggerMinute(minuteDate) {
+    var list = store.get('alarms') || [];
+    for (var i = 0; i < list.length; i++) {
+      var a = list[i];
+      if (!a.enabled) continue;
+      if (a.hour !== minuteDate.getHours() || a.minute !== minuteDate.getMinutes()) continue;
+      if (!alarmMatchesDate(a, minuteDate)) continue;
+      if (ringing || pending.length) pending.push({ alarm: U.clone(a), left: a.snoozeTimes });
+      else startRinging(a, a.snoozeTimes);
+    }
+  }
+
   function checkAlarms(now) {
     now = now || new Date(nowFn());
     var key = minuteKeyOf(now);
     if (key !== lastMinuteKey) {
+      var prevKey = lastMinuteKey;
       lastMinuteKey = key;
-      var list = store.get('alarms') || [];
-      for (var i = 0; i < list.length; i++) {
-        var a = list[i];
-        if (!a.enabled) continue;
-        if (a.hour !== now.getHours() || a.minute !== now.getMinutes()) continue;
-        if (!alarmMatchesDate(a, now)) continue;
-        if (ringing || pending.length) pending.push({ alarm: U.clone(a), left: a.snoozeTimes });
-        else startRinging(a, a.snoozeTimes);
+      var nowMs = now.getTime();
+      var curStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), now.getMinutes(), 0, 0).getTime();
+      var prevStart = parseMinuteKey(prevKey);
+      // 第十轮（O09）：后台标签的定时器会被浏览器节流到 1 分钟以上才回调，可能整分钟被跳过。
+      // 对「刚过去 ≤2 分钟」的跳过整分钟补判一次；睡了几小时/关页重开都不补响旧闹钟。
+      if (isFinite(prevStart) && prevStart < curStart && curStart - prevStart <= CATCHUP_MAX_GAP_MS) {
+        for (var t = prevStart + 60000; t < curStart; t += 60000) {
+          if (nowMs - t <= CATCHUP_MS) triggerMinute(new Date(t));
+        }
       }
+      triggerMinute(now);
     }
     drainRings(now.getTime());
     expireOnceAlarms(now.getTime());

@@ -168,7 +168,8 @@
       try { existing.focus(); if (existing.select) existing.select(); } catch (e) {}
       return null;
     }
-    if (modals.length) return null;
+    // 第十轮：响铃等全屏浮层（z-index 高于弹层）正显示时不开面板，否则弹层被压在浮层底下看不见、焦点却被它锁住
+    if (modals.length || topOverlayEl()) return null;
     var mode = (F.store ? F.store.get('settings').colorMode : 1);
     var dark = (F.theme && F.theme.resolved) ? F.theme.resolved() === 'dark' : mode === 2;
     var themeLabel = dark ? '切换为浅色模式' : '切换为深色模式';
@@ -301,7 +302,6 @@
     toast: toast, modal: modal, confirm: confirmDialog,
     overlay: overlay, overlayClose: overlayClose, overlayGet: overlayGet, overlayCloseAll: overlayCloseAll,
     palette: palette, init: init,
-    modalCount: function () { return modals.length; },
-    _done: false
+    modalCount: function () { return modals.length; }
   };
 })(window);

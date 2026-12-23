@@ -11,7 +11,7 @@
   var rt = {
     mode: 0, running: false, elapsedMs: 0, durationMs: 25 * 60000, remainMs: 25 * 60000,
     breathScale: 1.0, breathText: '准备', cycleProgress: 0, lastTickAt: 0,
-    rhythmIndex: 0, moodIndex: DATA.defaultMoodIndex, tag: '专注', leftAt: 0
+    rhythmIndex: 0, moodIndex: DATA.defaultMoodIndex, tag: '专注'
   };
   var view = null;
 
@@ -125,6 +125,9 @@
   /* ---------------- 会话持久化 ---------------- */
   function saveSession(force) {
     if (!F.storage) return;
+    // 第十轮：还没恢复过（用户直接落在别的页面，心流页从未挂载）时，rt 只是默认空态，
+    // 绝不能把它写回 focusSession，否则切后台/关页会把上次运行中的心流会话冲掉。
+    if (!restored) return;
     var now = Date.now();
     if (!force && now - lastSaveAt < 2000) return;
     lastSaveAt = now;
@@ -163,7 +166,6 @@
     rt.lastTickAt = 0;
     rt.breathScale = 1;
     rt.cycleProgress = 0;
-    rt.leftAt = 0;
     if (F.timed(mode)) {
       if (s.running === true) {
         var elapsed = elapsedSaved + away;

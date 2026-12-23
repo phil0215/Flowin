@@ -25,11 +25,23 @@
     var p = String(key).split('-');
     return new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getTime();
   }
-  function dayMap(records) {
+  /* 第十轮（011-H + 011-I 合流，清 O14）：未来时间戳 / 非正时间戳的脏记录（导入脏数据、时钟错乱、手改备份）
+   * 不得计入任何统计；口径与鸿蒙端一致：只统计 ts 落在 (0, now] 的记录，now 缺省取 Date.now()。 */
+  function scoped(records, now) {
+    if (!Array.isArray(records)) return [];
+    var hi = (now == null ? Date.now() : Number(now));
+    return records.filter(function (r) {
+      if (!r) return false;
+      var ts = Number(r.ts);
+      return isFinite(ts) && ts > 0 && ts <= hi;
+    });
+  }
+  function dayMap(records, now) {
+    records = scoped(records, now);
     var m = {};
     for (var i = 0; i < records.length; i++) {
       var r = records[i];
-      if (!r || !isFinite(r.ts) || !isFinite(r.minutes)) continue;
+      if (!isFinite(r.ts) || !isFinite(r.minutes)) continue;
       var k = ymd(r.ts);
       var o = m[k] || (m[k] = { minutes: 0, count: 0 });
       o.minutes += r.minutes;
@@ -38,17 +50,20 @@
     return m;
   }
 
-  function totalMinutes(records) {
+  function totalMinutes(records, now) {
+    records = scoped(records, now);
     var sum = 0;
-    for (var i = 0; i < records.length; i++) sum += records[i].minutes || 0;
+    for (var i = 0; i < records.length; i++) sum += Number(records[i].minutes) || 0;
     return sum;
   }
   function todayMinutes(records, now) {
+    records = scoped(records, now);
     var k = ymd(now), sum = 0;
     for (var i = 0; i < records.length; i++) if (records[i].ts <= now && ymd(records[i].ts) === k) sum += records[i].minutes;
     return sum;
   }
   function weekMinutes(records, now) {
+    records = scoped(records, now);
     // 周一为一周开始；未来时间戳的记录不计入本周（坏时钟/导入脏数据不能提前透支统计）
     var today = startOfDay(now);
     var dow = (new Date(today).getDay() + 6) % 7;
@@ -62,6 +77,7 @@
     return sum;
   }
   function weekCount(records, now) {
+    records = scoped(records, now);
     var today = startOfDay(now);
     var dow = (new Date(today).getDay() + 6) % 7;
     var mon = addDays(today, -dow), next = addDays(mon, 7), n = 0;
@@ -71,7 +87,8 @@
 
   /* 连续专注天数：current 截止今天（今天没记录则算到昨天），longest 历史最长 */
   function streak(records, now) {
-    var m = dayMap(records);
+    records = scoped(records, now);
+    var m = dayMap(records, now);
     var today = startOfDay(now);
     var cur = 0;
     var d = m[ymd(today)] ? today : addDays(today, -1);
@@ -91,7 +108,8 @@
 
   /* 近 7 天（旧 → 新） */
   function last7Days(records, now) {
-    var m = dayMap(records);
+    records = scoped(records, now);
+    var m = dayMap(records, now);
     var today = startOfDay(now);
     var out = [];
     for (var i = 6; i >= 0; i--) {
@@ -118,7 +136,8 @@
   /* 热力图：行 = 周一..周日，列 = 周，共 weeks 列，最后一天为今天（之后为 future） */
   function heatmap(records, now, weeks) {
     weeks = weeks || 12;
-    var m = dayMap(records);
+    records = scoped(records, now);
+    var m = dayMap(records, now);
     var today = startOfDay(now);
     var dow = (new Date(today).getDay() + 6) % 7; // 周一=0
     var thisMon = addDays(today, -dow);
@@ -134,7 +153,8 @@
   }
 
   /* 6 模式分钟分布（对应鸿蒙端 AnalyticsStore.modeMinutes） */
-  function modeMinutes(records) {
+  function modeMinutes(records, now) {
+    records = scoped(records, now);
     var out = [0, 0, 0, 0, 0, 0];
     for (var i = 0; i < records.length; i++) {
       var r = records[i];
@@ -154,7 +174,8 @@
     if (mode !== 0 && mode >= 0 && mode < DATA.modes.length && tag === '专注') return modeNameOf(mode);
     return tag;
   }
-  function tagMinutes(records) {
+  function tagMinutes(records, now) {
+    records = scoped(records, now);
     var map = {}, out = [];
     for (var i = 0; i < records.length; i++) {
       var r = records[i];
@@ -168,7 +189,8 @@
   }
 
   /* 时段分布：深夜 0–5 / 上午 6–11 / 下午 12–17 / 晚间 18–23 */
-  function hourBuckets(records) {
+  function hourBuckets(records, now) {
+    records = scoped(records, now);
     var buckets = [
       { key: 'night', name: '深夜 0–5 时', minutes: 0, count: 0 },
       { key: 'morning', name: '上午 6–11 时', minutes: 0, count: 0 },
@@ -187,13 +209,12 @@
 
   function summary(records, now) {
     now = now || Date.now();
-    records = Array.isArray(records) ? records : [];
-    // 第十轮：未来时间戳记录（导入脏数据/系统时钟回拨）不得计入任何统计与连续天数
-    records = records.filter(function (r) { return r && isFinite(r.ts) && r.ts <= now; });
-    var totalMin = totalMinutes(records);
-    var mm = modeMinutes(records);
-    var tags = tagMinutes(records);
-    var hours = hourBuckets(records);
+    // 未来 / 非正时间戳的脏记录在入口统一剔除（与各分项函数的 scoped 同一口径）
+    records = scoped(records, now);
+    var totalMin = totalMinutes(records, now);
+    var mm = modeMinutes(records, now);
+    var tags = tagMinutes(records, now);
+    var hours = hourBuckets(records, now);
     var busiest = null;
     for (var i = 0; i < hours.length; i++) {
       if (hours[i].minutes > 0 && (!busiest || hours[i].minutes > busiest.minutes)) busiest = hours[i];
@@ -220,7 +241,7 @@
   }
 
   F.stats = {
-    startOfDay: startOfDay, addDays: addDays, ymd: ymd, dayMap: dayMap,
+    startOfDay: startOfDay, addDays: addDays, ymd: ymd, dayMap: dayMap, scoped: scoped,
     totalMinutes: totalMinutes, todayMinutes: todayMinutes, weekMinutes: weekMinutes,
     streak: streak, last7Days: last7Days, levelOf: levelOf, heatmap: heatmap,
     modeMinutes: modeMinutes, tagMinutes: tagMinutes, hourBuckets: hourBuckets, summary: summary

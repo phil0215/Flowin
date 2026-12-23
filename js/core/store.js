@@ -17,7 +17,6 @@
     n = Math.floor(n);
     return Math.max(lo, Math.min(hi, n));
   }
-  function dayKey(d) { return U.fmt.ymd(d); }
 
   /* ---------------- 各分片清洗函数 ---------------- */
   function soundscapeExists(key) {
@@ -49,11 +48,16 @@
   function sanitizeRecords(raw) {
     if (!Array.isArray(raw)) return [];
     var out = [];
+    // 第十轮（清 O14）：记录只能「落在今天及以前」——非正时间戳（1970/负数）与明天 0 点起的未来日期记录
+    // 视为脏数据（时钟错乱、手改备份）直接拒收，避免污染总时长、今日/本周、连续天数与热力图。
+    var nd = new Date(Date.now());
+    var horizon = new Date(nd.getFullYear(), nd.getMonth(), nd.getDate() + 1).getTime();
     for (var i = 0; i < raw.length && out.length < 10000; i++) {
       var r = raw[i];
       if (!isObj(r)) continue;
       var ts = Number(r.ts), minutes = Number(r.minutes), mode = Math.floor(Number(r.mode));
       if (!isFinite(ts) || !isFinite(minutes)) continue;
+      if (ts <= 0 || ts >= horizon) continue;
       if (!isFinite(mode) || mode < 0 || mode > 5) continue;
       if (minutes < 0 || minutes > 1440) continue;
       var defTag = mode === 0 ? '专注' : ((DATA.modes[mode] && DATA.modes[mode].name) || '专注');
@@ -300,9 +304,7 @@
     set: function (name, value, opts) {
       if (!defs[name]) return value;
       opts = opts || {};
-      state[name] = name === 'mainCityId' || name === 'snooze' || name === 'timers'
-        ? defs[name].sanitize(value, state)
-        : defs[name].sanitize(value, state);
+      state[name] = defs[name].sanitize(value, state);
       if (!opts.silentPersist) schedulePersist(name);
       if (!opts.silent) emit(name);
       return state[name];

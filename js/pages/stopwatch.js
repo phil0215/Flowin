@@ -17,6 +17,8 @@
 
   function saveSession(force) {
     if (!F.storage) return;
+    // 第十轮：同心流页——未恢复过就不得把默认空态写回 swSession，避免在别的页面切后台时冲掉运行中的秒表
+    if (!restored) return;
     var now = Date.now();
     if (!force && now - lastSaveAt < 1000) return;
     lastSaveAt = now;
