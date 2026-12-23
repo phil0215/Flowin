@@ -167,12 +167,10 @@
         input.addEventListener('input', draw);
         input.addEventListener('keydown', function (e) {
           if (e.key !== 'Enter') return;
-          // 第十四轮：电脑 / 2in1 上输入城市名后直接回车是本能操作。只有结果恰好唯一时才回车即添加，
-          // 多个匹配不猜第一项，避免把用户没看清的城市加进去。
-          var rows = host.querySelectorAll('.city-row[data-name]');
-          if (rows.length !== 1) return;
-          if (e.preventDefault) e.preventDefault();
-          addCityByName(rows[0].getAttribute('data-name'), close);
+          e.preventDefault();
+          if (!String(input.value || '').trim()) return;
+          var first = host.querySelector('.city-row:not(.added)');
+          if (first) first.click();
         });
         host.addEventListener('click', function (e) {
           var row = e.target.closest ? e.target.closest('[data-name]') : null;

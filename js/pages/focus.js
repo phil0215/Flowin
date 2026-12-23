@@ -502,10 +502,9 @@
     q('ambSeg').innerHTML = DATA.soundscapes.map(function (sd) {
       return '<button type="button" class="chip' + (sd.key === s.soundscape ? ' active' : '') + '" data-amb="' + sd.key + '" aria-pressed="' + (sd.key === s.soundscape) + '">' + U.esc(sd.name) + '</button>';
     }).join('');
-    // 第十四轮：音量 0 是合法值（静音环境音）。旧写法 `(s.soundVolume || 0.5)` 把 0 当缺省，
-    // 每次设置回填（拖到 0 的 input 事件 / 改任何设置 / 重进心流页）滑块都会被弹回 50，与真实音量自相矛盾。
-    var vol = (typeof s.soundVolume === 'number' && isFinite(s.soundVolume)) ? s.soundVolume : 0.5;
-    q('ambVol').value = Math.round(U.clamp(vol, 0, 1) * 100);
+    // 不能用 || 兜底：音量拖到 0（静音）是合法值，`0 || 0.5` 会让滑块一跳回 50%
+    var volPct = typeof s.soundVolume === 'number' && isFinite(s.soundVolume) ? s.soundVolume : 0.5;
+    q('ambVol').value = Math.round(volPct * 100);
     renderModes();
   }
 
@@ -542,26 +541,11 @@
     q('fOpenAnalytics').textContent = '已完成 ' + F.stats.scoped(records, now).length + ' 次心流 ›';
   }
 
-  /* 第十四轮：心流页挂着跨过午夜时，头部「今日心流 / 连续天数 / 已完成 N 次」要按新的自然日重算。
-   * 旧实现只在 records / settings 变化时才 renderHead——晚上开着心流页过了 0 点，头部整夜显示「昨天」的今日数据，
-   * 和切到专注分析页看到的「今日 0 分钟」自相矛盾。frame 每帧只多一次 ymd 字符串比较。 */
-  var headDayKey = '';
-  function syncHeadDay(nowMs) {
-    var k = U.fmt.ymd(new Date(nowMs));
-    if (k === headDayKey) return false;
-    headDayKey = k;
-    if (view && view.mounted) renderHead();
-    return true;
-  }
-
   function q(id) { return view.el.querySelector('#' + id); }
 
   function mount(el, ctx) {
     restoreSession();
     syncIdleDefaults(settings());
-    // 第十四轮：刷新 / 崩溃恢复后若心流仍是「运行中」，要重新申请屏幕常亮（旧实现只在点「开始」时 request，
-    // 恢复出来的运行态计时在走、常亮却丢了，平板上放着会按系统息屏时间自己黑屏）。申请失败也只是没常亮，不影响计时。
-    if (rt.running) F.wake.request('focus');
     el.innerHTML =
       '<div class="focus-page">' +
         '<div class="card focus-head">' +
@@ -633,9 +617,7 @@
       if (!b) return;
       var next = Number(b.getAttribute('data-mode'));
       if (next === rt.mode) return;
-      // 第十四轮：用 hasActiveProgress() 判断「有没有会被清零的进度」。旧条件 `!rt.running && rt.elapsedMs === 0`
-      // 把「刚刚完成」的会话也当成有进度——用户专注完 25 分钟想接着切到休息，却被「还有进度，切换后会结束并清零」吓一跳；
-      // 已完成记录早已入库，直接切模式不该再拦（暂停中的计时 / 正计时仍会拦）。
+      // 计时型已完成（remainMs=0）的会话没有可丢的进度：直接切，不再弹「还有进度」确认吓人
       if (!hasActiveProgress()) { setMode(next); return; }
       if (modeSwitchPending) return;
       modeSwitchPending = true;
@@ -698,17 +680,20 @@
     view.unsubs.push(store.subscribe('records', function () { renderHead(); }));
     var unKey = F.keys.page('Space', function () { toggleFlow(); return true; });
 
-    headDayKey = U.fmt.ymd(new Date(Date.now()));
     renderHead();
     syncAmbient();
+    // 恢复运行态（刷新 / 重开浏览器）回到心流页时同样要守住屏幕常亮，不能只在 startFlow 里申请
+    if (rt.running && F.wake && F.wake.request) F.wake.request('focus');
     syncPanels();
     updateFrameUI();
 
+    var headDay = U.fmt.ymd(new Date(Date.now()));
     function frame() {
       if (!view || !view.mounted) return;
-      var nowMs = Date.now();
-      if (rt.running) tick(nowMs);
-      syncHeadDay(nowMs);
+      if (rt.running) tick(Date.now());
+      // 跨午夜自动刷新「今日心流 / 连续天数」：夜里挂着页面过了 0 点，数字不能还停在昨天
+      var todayKey = U.fmt.ymd(new Date(Date.now()));
+      if (todayKey !== headDay) { headDay = todayKey; renderHead(); }
       updateFrameUI();
       view.raf = raf(frame);
     }
@@ -738,7 +723,6 @@
     _reset: resetFlow,
     _requestReset: requestReset,
     _hasActiveProgress: hasActiveProgress,
-    _syncHeadDay: syncHeadDay,
     _start: startFlow,
     _pause: pauseFlow,
     _stepDuration: stepDuration,

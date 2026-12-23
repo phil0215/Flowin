@@ -70,29 +70,18 @@
       return { id: id, totalSec: totalSec };
     }
     var r = sanitize(saved.ringing);
-    if (!r) {
-      // 第十四轮：快照里只剩 pending（ringing 字段缺失/损坏，或上一次写快照时只落下了队列）时，
-      // 旧实现把整份快照当坏数据丢掉并清 key——排队等响的计时器就此无声消失。
-      // 现在把队首提升为当前响铃，其余继续排队；只有队列也空才判定为坏存档。
-      var promoted = [];
-      if (Array.isArray(saved.pending)) {
-        for (var pj = 0; pj < saved.pending.length; pj++) {
-          var pitem = sanitize(saved.pending[pj]);
-          if (pitem) promoted.push(pitem);
-        }
-      }
-      if (!promoted.length) { try { F.storage.remove(RING_KEY); } catch (e) {} return; }
-      r = promoted.shift();
-      saved = { ringing: r, pending: promoted };
-    }
-    ringing = r;
-    pending = [];
+    var rest = [];
     if (Array.isArray(saved.pending)) {
       for (var i = 0; i < saved.pending.length; i++) {
         var p = sanitize(saved.pending[i]);
-        if (p) pending.push(p);
+        if (p) rest.push(p);
       }
     }
+    // 存档损坏 / 旧格式：只有排队没有「正在响」时把队首提上来，不能把用户等着的计时提示整队扔掉
+    if (!r) r = rest.shift() || null;
+    if (!r) { try { F.storage.remove(RING_KEY); } catch (e) {} return; }
+    ringing = r;
+    pending = rest.slice(0, DATA.timerMax || 5);
     var s = store.get('settings');
     if (s.timerRingtone !== DATA.ringtoneSilent) F.audio.startAlarmLoop();
     F.notify.show('计时结束', U.fmt.durationText(ringing.totalSec), { tag: 'flowin-timer' });

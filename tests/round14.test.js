@@ -1,15 +1,15 @@
 'use strict';
-/* 随心流 Flowin v2 · 后勤第十四轮（云主机网页端复查，v2.6.7 → v2.6.8）
- * 每条都先在 v2.6.7 代码上跑探针复现「修复前必败」（/tmp/probe14.js → /tmp/probe14.before.json），再修，再固化到这里：
+/* 随心流 Flowin v2 · 后勤第十四轮独立复检（云主机网页端，v2.6.7 → v2.6.8；与并行 round12_logistics 同版互补）
+ * 每条都先在 v2.6.7 代码上跑探针复现「修复前必败」（/tmp/probe14.js → /tmp/probe14.before.json），再对最终合流的 v2.6.8 实现固化：
  *  1 环境音音量拖到 0 不再被 `|| 0.5` 回弹到 50（设置回填 / input 事件 / 重进页面都守住 0）
  *  2 心流完成后切模式不再弹「还有进度…会清零」确认（暂停中 / 运行中仍拦，防误清进度）
  *  3 刷新 / 崩溃恢复为运行中的心流重新申请屏幕常亮（暂停 / 已完成恢复不申请）
  *  4 心流页挂着跨午夜：头部「今日心流」等按新自然日重算
- *  5 专注分析页挂着跨午夜：今日 / 本周 / 连续自动重算（30s 日键检查，卸载清定时器）
+ *  5 专注分析页挂着跨午夜：今日 / 本周 / 连续自动重算（15s 日键检查，卸载清定时器）
  *  6 计时器响铃快照只剩 pending 时提升队首恢复响铃，不再整份丢弃清 key
- *  7 世界时钟添加城市：唯一匹配回车即添加；多匹配 / 空查询回车不猜不加；已添加城市回车不重复加
+ *  7 世界时钟添加城市：回车添加首个未添加的匹配城市；空查询回车不误加；已添加城市回车不重复加；普通按键不触发
  *  8 版本 2.6.8 与资源清单一致；断点与脚本数量口径不变
- * 运行：NODE_PATH=/home/user/flowin_web/node_modules node tests/round14.test.js
+ * 运行：NODE_PATH=<jsdom 所在 node_modules> node tests/round14.test.js
  */
 const fs = require('fs');
 const path = require('path');
@@ -173,12 +173,14 @@ async function run() {
     eq(c.$('#fTodayMin').textContent, '25', '4 当天：今日心流 25 分钟');
     c.flushRaf();
     eq(c.$('#fTodayMin').textContent, '25', '4 同日 flushRaf 不改变今日心流');
-    eq(FOCUS._syncHeadDay(BASE), false, '4 同日 _syncHeadDay 返回 false（不重绘）');
+    c.flushRaf();
+    eq(c.$('#fTodayMin').textContent, '25', '4 同日多次 flushRaf 仍不误改今日心流');
     c.advance(DAY); // 12-24 10:00
     c.flushRaf();
     eq(c.$('#fTodayMin').textContent, '0', '4 跨午夜：今日心流归 0（旧实现仍 25）');
     eq(c.$('#fStreak').textContent, '连续 1 天', '4 跨午夜：昨日记录仍保住连续 1 天（宽容口径）');
-    eq(FOCUS._syncHeadDay(BASE + DAY), false, '4 新的一天内再次调用不再重绘');
+    c.flushRaf();
+    eq(c.$('#fTodayMin').textContent, '0', '4 新的一天内再 flushRaf 不再重绘、数值稳定');
     // 新的一天完成一次 → 正常累加
     c.$('#btnFlowToggle').click();
     c.runIntervals(250);
@@ -194,14 +196,14 @@ async function run() {
   {
     const c = createApp((w) => put(w, 'records', [{ ts: BASE - 3600000, mode: 0, minutes: 25, tag: '专注' }]), '#/analytics');
     eq(c.$('.stat-num').textContent, '25 分钟', '5 当天：今日心流 25 分钟');
-    c.runIntervals(30000);
-    eq(c.$('.stat-num').textContent, '25 分钟', '5 同日 30s 检查不重绘（数值不变）');
+    c.runIntervals(15000);
+    eq(c.$('.stat-num').textContent, '25 分钟', '5 同日 15s 检查不重绘（数值不变）');
     c.advance(DAY);
-    c.runIntervals(30000);
+    c.runIntervals(15000);
     eq(c.$('.stat-num').textContent, '0 分钟', '5 跨午夜：今日心流 0 分钟（旧实现仍 25）');
     ok(c.$('#app').textContent.indexOf('昨日') < 0, '5 跨午夜无脏文案');
     c.nav('settings');
-    ok(!Array.from(c.intervals.values()).some((it) => it.ms === 30000), '5 离开分析页后 30s 定时器已清');
+    ok(!Array.from(c.intervals.values()).some((it) => it.ms === 15000), '5 离开分析页后 15s 定时器已清');
     ok(c.pageErrors.length === 0, '5 无页面错误 ' + c.pageErrors.join('|'));
   }
 
@@ -245,52 +247,58 @@ async function run() {
     const cityCount = () => (c.F.store.get('cities') || []).length;
     const base = cityCount(); // 默认已有 北京 / 伦敦 / 巴黎
     eq(base, 3, '7 默认 3 个城市');
+
+    // 空查询回车：不误加任何城市，弹层不关
     c.$('#btnAddCity').click();
     await wait();
     let inp = c.$('#citySearch');
-    const type = (v) => { inp.value = v; inp.dispatchEvent(new c.window.Event('input', { bubbles: true })); };
-    const enter = () => inp.dispatchEvent(new c.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-
-    type('日本'); // 多匹配
-    const multi = c.doc.querySelectorAll('#cityResults .city-row').length;
-    ok(multi > 1, '7 查询「日本」命中多城 ' + multi);
-    enter(); await wait();
-    eq(cityCount(), base, '7 多匹配回车不猜不加');
-    ok(!!c.$('#citySearch'), '7 多匹配回车后弹层仍开着');
-
-    type(''); // 空查询 = 全部城市
-    enter(); await wait();
-    eq(cityCount(), base, '7 空查询回车不加任何城市');
-
-    type('东京'); // 唯一匹配
-    eq(c.doc.querySelectorAll('#cityResults .city-row').length, 1, '7 查询「东京」唯一命中');
-    enter(); await wait();
-    const cities = c.F.store.get('cities') || [];
-    eq(cities.length, base + 1, '7 唯一匹配回车即添加（旧实现不添加）');
-    const tokyo = cities[cities.length - 1];
-    eq(tokyo && tokyo.name, '东京', '7 添加的是东京');
-    eq(tokyo && tokyo.offset, 9, '7 东京偏移 +9');
-    ok(!c.$('#citySearch'), '7 添加成功后弹层关闭');
-
-    // 已添加过的城市再次回车：只提示不重复加，弹层不关
-    c.$('#btnAddCity').click();
+    inp.value = '';
+    inp.dispatchEvent(new c.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     await wait();
-    inp = c.$('#citySearch');
-    type('东京');
-    eq(c.doc.querySelectorAll('#cityResults .city-row').length, 1, '7 再次查询「东京」仍唯一（带已添加标记）');
-    ok(c.$('#cityResults .city-row').classList.contains('added'), '7 已添加城市行带 added 标记');
-    enter(); await wait();
-    eq(cityCount(), base + 1, '7 已添加城市回车不重复加');
-    ok(!!c.$('#citySearch'), '7 已添加城市回车后弹层仍开着');
-    // 非 Enter 键不触发添加
-    inp.value = '大阪';
+    eq(cityCount(), base, '7 空查询回车不加任何城市');
+    ok(!!c.$('#citySearch'), '7 空查询回车后弹层仍开着');
+
+    // 普通按键不触发添加
+    inp.value = '札幌';
     inp.dispatchEvent(new c.window.Event('input', { bubbles: true }));
     inp.dispatchEvent(new c.window.KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true }));
     await wait();
-    eq(cityCount(), base + 1, '7 普通按键不触发添加');
-    enter(); await wait();
+    eq(cityCount(), base, '7 普通按键不触发添加');
+
+    // 多匹配回车：添加列表中首个未添加城市（东京，按分组键排序排最前）
+    inp.value = '日本';
+    inp.dispatchEvent(new c.window.Event('input', { bubbles: true }));
+    const multi = c.doc.querySelectorAll('#cityResults .city-row').length;
+    ok(multi > 1, '7 查询「日本」命中多城 ' + multi);
+    inp.dispatchEvent(new c.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await wait();
+    eq(cityCount(), base + 1, '7 回车即添加首个匹配城市（旧实现回车无反应）');
+    const tokyo = (c.F.store.get('cities') || [])[cityCount() - 1];
+    eq(tokyo && tokyo.name, '东京', '7 添加的是分组排首位的东京');
+    eq(tokyo && tokyo.offset, 9, '7 东京偏移 +9');
+    ok(!c.$('#citySearch'), '7 添加成功后弹层关闭');
+
+    // 已添加过的城市再次回车：没有未添加项可点 → 不重复加，弹层不关
+    c.$('#btnAddCity').click();
+    await wait();
+    inp = c.$('#citySearch');
+    inp.value = '东京';
+    inp.dispatchEvent(new c.window.Event('input', { bubbles: true }));
+    eq(c.doc.querySelectorAll('#cityResults .city-row').length, 1, '7 再次查询「东京」仍唯一（带已添加标记）');
+    ok(c.$('#cityResults .city-row').classList.contains('added'), '7 已添加城市行带 added 标记');
+    inp.dispatchEvent(new c.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await wait();
+    eq(cityCount(), base + 1, '7 已添加城市回车不重复加');
+    ok(!!c.$('#citySearch'), '7 已添加城市回车后弹层仍开着');
+
+    // 换一个未添加城市回车 → 正常添加并关弹层
+    inp.value = '大阪';
+    inp.dispatchEvent(new c.window.Event('input', { bubbles: true }));
+    inp.dispatchEvent(new c.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    await wait();
     eq(cityCount(), base + 2, '7 回车添加第二个城市大阪');
-    ok(c.pageErrors.length === 0, '7 无页面错误 ' + c.pageErrors.join('|'));
+    ok(!c.$('#citySearch'), '7 第二个城市添加后弹层关闭');
+    eq(c.pageErrors.length, 0, '7 无页面错误 ' + c.pageErrors.join('|'));
   }
 
   /* 8. 版本 2.6.8 与资源清单一致；断点与脚本数量口径不变 */
