@@ -19,6 +19,19 @@
   var SESSION_KEY = 'focusSession';
   var lastSaveAt = 0;
   var restored = false;
+  var hbTimer = 0;
+
+  /* 后台心跳：心流计数不能只靠 rAF（切路由 / 后台标签 rAF 会被暂停），
+   * 只要在运行就由 250ms 定时器按 Date.now 推进，跨路由与后台照样到点完成。 */
+  function startHeartbeat() {
+    if (hbTimer) return;
+    hbTimer = setInterval(function () {
+      if (rt.running) tick(Date.now());
+    }, 250);
+  }
+  function stopHeartbeat() {
+    if (hbTimer) { clearInterval(hbTimer); hbTimer = 0; }
+  }
 
   function settings() { return store.get('settings'); }
   function modeOf(mode) { return DATA.modes[mode] || DATA.modes[0]; }
@@ -155,8 +168,8 @@
           rt.remainMs = dur - rt.elapsedMs;
           rt.running = true;
           rt.breathText = '准备';
-          // 离开期间交给 mount 后的下一次 tick 补算（到点照常走 complete：提示音/振动/toast）
-          rt.leftAt = savedAt;
+          // 后台心跳按 savedAt 补算离开期间（到点照常走 complete：提示音/振动/toast）
+          rt.lastTickAt = savedAt;
         }
       } else {
         rt.elapsedMs = Math.min(elapsedSaved, dur);
@@ -177,6 +190,8 @@
         rt.cycleProgress = b.cycleProgress;
       }
     }
+    // 恢复为运行态时立刻挂上后台心跳（即使还没挂载 / 已切到别的路由也照常走）
+    if (rt.running) startHeartbeat();
     // 不在这里落盘：计时恢复态把离开期间交给下一次 tick 补算，此刻写盘会把旧 elapsed 配新 savedAt
   }
 
@@ -210,6 +225,7 @@
 
   function complete() {
     rt.running = false;
+    stopHeartbeat();
     rt.lastTickAt = 0;
     rt.remainMs = 0;
     rt.breathText = '完 成';
@@ -236,6 +252,7 @@
     }
     rt.running = true;
     rt.lastTickAt = 0;
+    startHeartbeat();
     var s = settings();
     F.audio.unlock();
     if (s.soundEnabled && s.soundscape !== 'none') F.audio.setAmbient(s.soundscape, s.soundVolume);
@@ -246,6 +263,7 @@
   function pauseFlow() {
     if (!rt.running) return;
     rt.running = false;
+    stopHeartbeat();
     rt.lastTickAt = 0;
     F.audio.stopAmbient();
     F.wake.release();
@@ -255,6 +273,7 @@
   function toggleFlow() { if (rt.running) pauseFlow(); else startFlow(); }
 
   function resetFlow() {
+    stopHeartbeat();
     rt.running = false;
     rt.lastTickAt = 0;
     rt.elapsedMs = 0;
@@ -332,7 +351,8 @@
     q('durPlus').disabled = rt.running;
     q('durPresets').innerHTML = DATA.quickMinutes.map(function (m) {
       return '<button type="button" class="chip' + (m === mins ? ' active' : '') + '" data-min="' + m + '"' + (rt.running ? ' disabled' : '') + '>' + m + '</button>';
-    }).join('') + '<span class="side-hint inline">' + U.esc('呼吸 ' + rhythmText(DATA.timedRhythm)) + '</span>';
+    }).join('');
+    q('durHint').textContent = '呼吸 ' + rhythmText(DATA.timedRhythm);
 
     q('rhythmSeg').innerHTML = DATA.rhythms.map(function (r, i) {
       return '<button type="button" class="chip' + (i === rt.rhythmIndex ? ' active' : '') + '" data-rhythm="' + i + '">' + U.esc(r.name) + '</button>';
@@ -427,6 +447,7 @@
                 '<button type="button" class="stepper-btn" id="durPlus" aria-label="增加时长">+</button>' +
               '</div>' +
               '<div class="chip-row" id="durPresets"></div>' +
+              '<p class="side-hint" id="durHint"></p>' +
             '</section>' +
             '<section class="card side-card" id="panelRhythm">' +
               '<h3 class="side-title">呼吸节奏</h3>' +
@@ -452,9 +473,6 @@
       '</div>';
 
     view = { el: el, mounted: true, raf: 0, unsubs: [] };
-
-    // 离开期间仍在运行：把空白时间交给下一次 tick 补算
-    if (rt.running && rt.leftAt) { rt.lastTickAt = rt.leftAt; rt.leftAt = 0; }
 
     F.ring.build(q('orbRing'));
 
@@ -540,7 +558,6 @@
       try { caf(view.raf); } catch (e) {}
       view.unsubs.forEach(function (fn) { try { fn(); } catch (e) {} });
       try { unKey(); } catch (e) {}
-      if (rt.running) rt.leftAt = Date.now();
       saveSession(true);
       view = null;
     };
@@ -563,6 +580,7 @@
     _applyDuration: applyDuration,
     _selectRhythm: selectRhythm,
     _saveSession: saveSession,
-    _restoreSession: restoreSession
+    _restoreSession: restoreSession,
+    _heartbeatActive: function () { return !!hbTimer; }
   };
 })(window);

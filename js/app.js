@@ -29,7 +29,9 @@
     var btn = byId('btnTheme');
     if (btn) {
       var dark = F.theme.resolved() === 'dark';
-      btn.textContent = dark ? '☀' : '☾';
+      btn.innerHTML = dark
+        ? '<svg class="ico-svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.2M12 19.8V22M2 12h2.2M19.8 12H22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/></svg>'
+        : '<svg class="ico-svg" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11z"/></svg>';
       var label = dark ? '切换为浅色模式' : '切换为深色模式';
       btn.setAttribute('aria-label', label);
       btn.setAttribute('title', label);

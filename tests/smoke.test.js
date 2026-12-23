@@ -146,7 +146,7 @@ async function main() {
   const rt = () => F.pages.focus._rt;
 
   ok(!!F, 'window.FLOWIN 已创建');
-  eq(F.VERSION, '2.1.0', '版本号 2.1.0');
+  eq(F.VERSION, '2.2.0', '版本号 2.2.0');
   ok(F.app.booted === true, 'boot 已执行');
   ok(!doc.getElementById('bootSkeleton'), '骨架屏 #bootSkeleton 已移除');
   ok(!doc.getElementById('appShell').hasAttribute('hidden'), '#appShell 已显示');
@@ -167,8 +167,7 @@ async function main() {
   eq(st.get('records').length, 0, '默认无记录');
   eq(st.get('cities').map((c) => c.name).join(','), '北京,伦敦,巴黎', '默认三座城市');
   eq(st.get('mainCityId'), st.get('cities')[0].id, '主城市默认第一座');
-  eq(st.get('alarms').length, 3, '默认 3 个闹钟');
-  ok(st.get('alarms').every((a) => a.enabled === false), '默认闹钟全部关闭');
+  eq(st.get('alarms').length, 0, '默认无预置闹钟');
   eq(st.get('snooze').length, 0, '默认 snooze 空');
   eq(st.get('timers').length, 0, '默认 timers 空');
   ok(Array.from(ctx.intervals.values()).every((i) => i.ms === 1000 || i.ms === 250), '后台定时器：闹钟 1s + 计时器 250ms');
@@ -292,7 +291,7 @@ async function main() {
   ok($('#usageText').textContent.indexOf('条专注记录') >= 0, '用量统计文案');
   ok($('.about-name').textContent.indexOf('随心流 · Flowin') >= 0, '关于名称');
   const aboutAll = $$('.about-desc').map((e) => e.textContent).join(' | ');
-  ok(aboutAll.indexOf('2.1.0') >= 0 && aboutAll.indexOf('Flowin Studio') >= 0 && aboutAll.indexOf('2024-2026') >= 0, '关于版本 / 开发者 / 版权: ' + aboutAll);
+  ok(aboutAll.indexOf('2.2.0') >= 0 && aboutAll.indexOf('Flowin Studio') >= 0 && aboutAll.indexOf('2024-2026') >= 0, '关于版本 / 开发者 / 版权: ' + aboutAll);
   eq($('#swStatus').textContent, '离线缓存：当前浏览器不支持', 'SW 状态 unsupported');
 
   click('.seg[data-key="colorMode"] button[data-val="2"]');
@@ -407,7 +406,7 @@ async function main() {
   eq(st.get('records').length, 0, '清空全部后记录 0');
   eq(st.get('settings').focusMin, 25, '清空全部后设置默认');
   eq(st.get('cities').map((c) => c.name).join(','), '北京,伦敦,巴黎', '清空全部后城市默认');
-  eq(st.get('alarms').length, 3, '清空全部后闹钟默认 3 个');
+  eq(st.get('alarms').length, 0, '清空全部后闹钟为空');
   eq(lastToast(), '已清空全部数据', '清空全部 toast');
 
   // 诊断信息
@@ -452,10 +451,10 @@ async function main() {
   // 顶栏主题切换按钮
   click('#btnTheme');
   eq(doc.documentElement.dataset.theme, 'dark', '按钮切到深色');
-  eq($('#btnTheme').textContent, '☀', '深色下按钮图标 ☀');
+  ok($('#btnTheme').innerHTML.indexOf('<svg') >= 0 && /浅色模式/.test($('#btnTheme').getAttribute('aria-label')), '深色下按钮图标为太阳并提示切换浅色');
   click('#btnTheme');
   eq(doc.documentElement.dataset.theme, 'light', '按钮切回浅色');
-  eq($('#btnTheme').textContent, '☾', '浅色下按钮图标 ☾');
+  ok($('#btnTheme').innerHTML.indexOf('<svg') >= 0 && /深色模式/.test($('#btnTheme').getAttribute('aria-label')), '浅色下按钮图标为月亮并提示切换深色');
 
   section('四、心流页：六模式 / 面板切换 / 时长 / 呼吸 / 完成写记录 / 落盘');
   nav('focus');
@@ -677,8 +676,17 @@ async function main() {
   ok($('#alarmDate').textContent.indexOf(U.fmt.dateCN(nowD)) >= 0, '闹钟页日期');
   ok($('#alarmDate').textContent.indexOf(D.weekdays[nowD.getDay()]) >= 0, '闹钟页星期');
   eq($('#alarmNextText').textContent, '暂无开启的闹钟', '初始无开启闹钟');
-  eq($$('#alarmList .alarm-item').length, 3, '默认 3 个闹钟项');
-  ok($$('#alarmList .alarm-toggle').every((c) => !c.checked), '默认开关全关');
+  eq($$('#alarmList .alarm-item').length, 0, '初始无预置闹钟项');
+  ok($('#alarmList .empty-hint') !== null, '初始空态提示');
+  ok(!$('#alarmNextText').classList.contains('has-alarm'), '无开启闹钟时摘要不高亮');
+  // 预置 3 条关闭的基础闹钟，供后续添加 / 开关 / 编辑 / 删除用例沿用原 id 序列
+  st.set('alarms', [
+    { id: 1, hour: 7, minute: 0, enabled: false, repeatMode: 0, repeatDays: [], label: '闹钟', ringtone: '系统铃声', snoozeMinutes: 10, snoozeTimes: 3, date: '' },
+    { id: 2, hour: 9, minute: 0, enabled: false, repeatMode: 0, repeatDays: [], label: '闹钟', ringtone: '系统铃声', snoozeMinutes: 10, snoozeTimes: 3, date: '' },
+    { id: 3, hour: 14, minute: 0, enabled: false, repeatMode: 0, repeatDays: [], label: '闹钟', ringtone: '系统铃声', snoozeMinutes: 10, snoozeTimes: 3, date: '' }
+  ]);
+  eq($$('#alarmList .alarm-item').length, 3, '预置 3 条后列表 3 项');
+  ok($$('#alarmList .alarm-toggle').every((c) => !c.checked), '预置开关全关');
 
   // 添加 10:01 单次今天
   click('#btnAddAlarm');
@@ -924,7 +932,7 @@ async function main() {
   section('八、多计时器：初始 / 校验 / 快捷 / 上限 5 / 暂停继续 / 到点响铃排队 / 跨页面');
   nav('clock/timer');
   eq($('#tmHour').value, '0', '计时器默认 0 时');
-  eq($('#tmMin').value, '2', '计时器默认 2 分');
+  eq($('#tmMin').value, '5', '计时器首次默认 5 分');
   eq($('#tmSec').value, '0', '计时器默认 0 秒');
   ok($('#timerList .empty-hint') !== null, '初始空提示');
   setVal($('#tmHour'), '0'); setVal($('#tmMin'), '0'); setVal($('#tmSec'), '0');

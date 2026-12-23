@@ -47,6 +47,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 .icon-btn:hover { background: var(--surface-2); color: var(--text-primary); }
+.icon-btn .ico-svg { width: 20px; height: 20px; display: block; }
 
 .link-btn {
   border: none;

@@ -229,7 +229,12 @@
     var secEl = q('alarmNowSec');
     if (secEl) { secEl.textContent = ':' + U.pad(now.getSeconds()); secEl.classList.toggle('hidden', s.showSecond === false); }
     var dateEl = q('alarmDate'); if (dateEl) dateEl.textContent = U.fmt.dateCN(now) + ' ' + U.fmt.weekday(now);
-    var nextEl = q('alarmNextText'); if (nextEl) nextEl.textContent = nextAlarmSummary(now.getTime());
+    var nextEl = q('alarmNextText');
+    if (nextEl) {
+      var nextTxt = nextAlarmSummary(now.getTime());
+      nextEl.textContent = nextTxt;
+      nextEl.classList.toggle('has-alarm', nextTxt.indexOf('下次闹钟') === 0);
+    }
     updateWhen();
     var btn = q('btnNotify');
     if (btn) btn.classList.toggle('hidden', !(F.notify.supported && F.notify.permission() === 'default'));

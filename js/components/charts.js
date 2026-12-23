@@ -10,9 +10,9 @@
     var html = '<div class="bars" role="img" aria-label="近 7 天专注分钟">';
     for (var j = 0; j < days.length; j++) {
       var d = days[j];
-      var h = d.minutes > 0 ? Math.max(8, Math.round(d.minutes / max * 100)) : 2;
+      var h = d.minutes > 0 ? Math.max(8, Math.round(d.minutes / max * 100)) : 0;
       html += '<div class="bar-col' + (d.isToday ? ' today' : '') + '" title="' + U.esc(d.date + ' · ' + d.minutes + ' 分钟') + '">' +
-        '<div class="bar-val">' + (d.minutes > 0 ? d.minutes : '') + '</div>' +
+        '<div class="bar-val">' + d.minutes + '</div>' +
         '<div class="bar-track"><div class="bar-fill" style="height:' + h + '%"></div></div>' +
         '<div class="bar-label">' + U.esc(d.label) + '</div></div>';
     }

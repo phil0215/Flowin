@@ -109,6 +109,11 @@
       try { onMount(el, function () { overlayClose(id); }); }
       catch (e) { F.errors && F.errors.push('err', 'overlay ' + id + ': ' + ((e && e.message) || e), '', 0); }
     }
+    // 全屏浮层（闹钟/计时器响铃）主动把焦点放到主按钮（停止），键盘 Enter/Space 可直接关闭
+    try {
+      var primary = el.querySelector('.btn.primary') || el.querySelector('button');
+      if (primary && typeof primary.focus === 'function') primary.focus();
+    } catch (e) {}
     return el;
   }
   function overlayClose(id) {

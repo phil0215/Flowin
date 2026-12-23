@@ -19,7 +19,7 @@
   function template() {
     return '' +
       '<div class="page-head"><h1 class="page-title">设置</h1></div>' +
-      '<div class="settings-page">' +
+      '<div class="settings-page"><div class="set-col">' +
 
         '<section class="card set-card">' +
           '<h2 class="section-title">外观</h2>' +
@@ -42,6 +42,7 @@
           '<div class="set-row"><span class="set-label">完成提示音</span><label class="switch"><input type="checkbox" data-bool="soundEnabled" aria-label="完成提示音"><span class="switch-track"></span></label></div>' +
           '<div class="set-row"><span class="set-label">震动反馈</span><label class="switch"><input type="checkbox" data-bool="vibrate" aria-label="震动反馈"><span class="switch-track"></span></label></div>' +
         '</section>' +
+        '</div><div class="set-col">' +
 
         '<section class="card set-card">' +
           '<h2 class="section-title">时钟</h2>' +
@@ -84,7 +85,7 @@
             '<button type="button" class="btn ghost sm" id="btnDiagnostics">诊断信息</button>' +
           '</div>' +
         '</section>' +
-
+        '</div>' +
       '</div>';
   }
 

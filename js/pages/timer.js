@@ -11,6 +11,21 @@
   var tickTimer = 0;
   var view = null;
   var nowFn = function () { return Date.now(); };
+  var LAST_KEY = 'timerLast';
+
+  /* 记住上次设置的计时时长；首次使用默认 5 分钟（不再写死 2:00） */
+  function defaultPicker() {
+    var last = null;
+    try { last = F.storage.get(LAST_KEY, null); } catch (e) {}
+    if (last && typeof last === 'object') {
+      var h = U.clampInt(last.h, 0, 23), m = U.clampInt(last.m, 0, 59), s = U.clampInt(last.s, 0, 59);
+      if (h * 3600 + m * 60 + s > 0) return { h: h, m: m, s: s };
+    }
+    return { h: 0, m: 5, s: 0 };
+  }
+  function rememberPicker(p) {
+    try { F.storage.set(LAST_KEY, { h: p.h, m: p.m, s: p.s }); } catch (e) {}
+  }
 
   function list() { return store.get('timers') || []; }
   function findTimer(id) {
@@ -137,6 +152,7 @@
     var now = nowFn();
     var timer = { id: maxId + 1, totalSec: p.total, remainMs: p.total * 1000, endAt: now + p.total * 1000, running: true };
     arr.push(timer);
+    rememberPicker(p);
     store.set('timers', arr);
     F.audio.unlock();
     return timer;
@@ -175,14 +191,15 @@
   }
 
   function mount(el, ctx) {
+    var dp = defaultPicker();
     el.innerHTML =
       '<div class="timer-layout">' +
         '<section class="card timer-picker" id="timerPicker">' +
           '<h2 class="section-title">计时器</h2>' +
           '<div class="timer-inputs">' +
-            '<label class="timer-input"><input id="tmHour" class="input num" type="number" min="0" max="23" value="0" inputmode="numeric" aria-label="小时"><span>时</span></label>' +
-            '<label class="timer-input"><input id="tmMin" class="input num" type="number" min="0" max="59" value="2" inputmode="numeric" aria-label="分钟"><span>分</span></label>' +
-            '<label class="timer-input"><input id="tmSec" class="input num" type="number" min="0" max="59" value="0" inputmode="numeric" aria-label="秒"><span>秒</span></label>' +
+            '<label class="timer-input"><input id="tmHour" class="input num" type="number" min="0" max="23" value="' + dp.h + '" inputmode="numeric" aria-label="小时"><span>时</span></label>' +
+            '<label class="timer-input"><input id="tmMin" class="input num" type="number" min="0" max="59" value="' + dp.m + '" inputmode="numeric" aria-label="分钟"><span>分</span></label>' +
+            '<label class="timer-input"><input id="tmSec" class="input num" type="number" min="0" max="59" value="' + dp.s + '" inputmode="numeric" aria-label="秒"><span>秒</span></label>' +
           '</div>' +
           '<div class="chip-row" id="tmQuick">' + DATA.timerQuickMinutes.map(function (m) {
             return '<button type="button" class="chip" data-qmin="' + m + '">' + m + ' 分钟</button>';
@@ -217,7 +234,7 @@
 
   F.pages = F.pages || {};
   F.pages.timer = {
-    mount: mount, init: init, tick: tick,
+    mount: mount, init: init, tick: tick, _defaultPicker: defaultPicker,
     _test: {
       startFromPicker: startFromPicker, toggleTimer: toggleTimer, cancelTimer: cancelTimer,
       stopRinging: stopRinging, ringing: function () { return ringing; },
