@@ -259,6 +259,7 @@
   var state = {};
   function loadAll(silent) {
     migratedNames = [];
+    ORDER.forEach(function (name) { dirty[name] = true; });
     var raws = {};
     ORDER.forEach(function (name) {
       var r = readRaw(name);
@@ -281,6 +282,11 @@
    * 内存 state 与 UI 仍即时更新，但订阅里的 flushOne 先跳过，交给 PERSIST_DELAY 防抖定时器只写一次；
    * 普通 store.update/set 不带 deferFlush 时仍保持「立即落盘该分片」的既有契约。 */
   var deferred = {};
+  /* 第二十轮：记录各分片是否有未落盘改动。
+   * 以前 pagehide / visibilitychange 的 saveNow() 每次都全量写 7 个分片（含整份 records），
+   * 导入 / 清空后 persistNow 已写过 7 片，emitAll 又让 * 订阅再写一轮；移动端切后台反复触发很浪费。
+   * 现在只有 dirty 分片才写，首次加载仍保持旧行为（全部标 dirty，smoke 的首次 saveNow 仍写出 7 片）。 */
+  var dirty = {};
 
   function callSub(fn, args, label) {
     try { fn.apply(null, args); } catch (e) { F.errors && F.errors.push('err', 'store subscriber ' + label + ': ' + ((e && e.message) || e), '', 0); }
@@ -302,9 +308,11 @@
     if (!ok && Array.isArray(state.records) && state.records.length > 600) {
       state.records = state.records.slice(0, 600);
       var freed = S.set('records', state.records);
+      if (freed) delete dirty.records;
       ok = name === 'records' ? freed : S.set(name, state[name]);
       emit('records');
     }
+    if (ok) delete dirty[name];
     return ok;
   }
   function schedulePersist(name) {
@@ -327,6 +335,7 @@
       if (!defs[name]) return value;
       opts = opts || {};
       state[name] = defs[name].sanitize(value, state);
+      dirty[name] = true;
       if (opts.deferFlush) deferred[name] = true;
       else delete deferred[name];
       if (!opts.silentPersist) schedulePersist(name);
@@ -334,6 +343,7 @@
       return state[name];
     },
     isDeferred: function (name) { return !!deferred[name]; },
+    isDirty: function (name) { return !!dirty[name]; },
     update: function (name, fn, opts) {
       var next = fn(state[name]);
       return store.set(name, next === undefined ? state[name] : next, opts);
@@ -346,13 +356,13 @@
       var a = subs[name]; if (!a) return;
       var i = a.indexOf(fn); if (i >= 0) a.splice(i, 1);
     },
-    saveNow: function () { cancelPending(); ORDER.forEach(persistNow); },
+    saveNow: function () { cancelPending(); ORDER.forEach(function (name) { if (dirty[name]) persistNow(name); }); },
     /* 第十五轮：只立即落盘指定分片（取消该分片的防抖定时器，不重写其它 6 个分片）。
      * 旧实现任意分片变更都 saveNow() 全量写 7 个分片 —— 拖一次音量滑杆要写 7 次 JSON。 */
     flushOne: function (name) {
       if (timers[name]) { clearTimeout(timers[name]); delete timers[name]; }
       delete deferred[name];
-      if (defs[name]) persistNow(name);
+      if (defs[name] && dirty[name]) persistNow(name);
     },
     /* 备份导入：存在的分片替换，缺失的分片保留当前数据（残缺备份不能把记录/闹钟清空） */
     applyData: function (data) {

@@ -129,7 +129,7 @@
     var queueHtml = '';
     if (pending.length) {
       var queueText = pending.map(function (p) { return U.fmt.durationText(p.totalSec); }).join('、');
-      queueHtml = '<div class="ring-date" id="timerRingQueue">接下来还有 ' + pending.length + ' 个计时器：' + U.esc(queueText) + '</div>';
+      queueHtml = '<div class="ring-date ring-queue" id="timerRingQueue">接下来还有 ' + pending.length + ' 个计时器：' + U.esc(queueText) + '</div>';
     }
     var describedBy = pending.length ? 'timerRingLabel timerRingQueue' : 'timerRingLabel';
     var html = '<div class="ring-screen" role="alertdialog" aria-modal="true" aria-label="计时结束" aria-describedby="' + describedBy + '">' +

@@ -385,6 +385,8 @@ select.input { appearance: auto; }
 }
 .ring-label { font-size: 1.0625rem; font-weight: 600; color: #FFFFFF; }
 .ring-date { font-size: 0.875rem; color: #A6A9B0; }
+/* 排队计时器列表在 320px 窄屏 / 多段长时长时自然换行，不撑破响铃浮层宽度 */
+.ring-queue { max-width: 100%; line-height: 1.45; overflow-wrap: anywhere; }
 .ring-actions { display: flex; flex-direction: column; gap: 10px; width: 100%; margin-top: 26px; }
 .ring-actions .btn.lg { width: 100%; }
 .ring-actions .btn.ghost { background: rgba(255, 255, 255, 0.14); color: #FFFFFF; }

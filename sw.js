@@ -6,7 +6,7 @@
  */
 'use strict';
 
-var CACHE_VERSION = 'flowin-v2.6.9.14.1';
+var CACHE_VERSION = 'flowin-v2.6.9.14.2';
 var ASSET_MANIFEST = 'offline-manifest.json';
 var FALLBACK_ASSETS = ['index.html', 'offline.html', 'manifest.webmanifest', 'assets/logo.png'];
 
@@ -103,8 +103,9 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
+  var baseUrl = new URL(url.pathname, self.location.origin).href;
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then(function (hit) {
+    caches.match(req).then(function (hit) {
       if (hit) return hit;
       return fetch(req).then(function (res) {
         if (res && res.ok && (res.type === 'basic' || res.type === 'default')) {
@@ -113,8 +114,12 @@ self.addEventListener('fetch', function (event) {
         }
         return res;
       }).catch(function () {
-        return caches.match(new URL('offline.html', self.registration.scope).href).then(function (off) {
-          return off || new Response('offline', { status: 503, statusText: 'Offline' });
+        // 离线时再回退到预缓存的无查询串基址（install 按 offline-manifest 路径缓存）；
+        // 在线时先按精确 URL 取网络，避免新 index.html?新版本 配上旧缓存的同名 JS（ignoreSearch 会把旧版脚本喂给新页面）。
+        return caches.match(baseUrl).then(function (baseHit) {
+          return baseHit || caches.match(new URL('offline.html', self.registration.scope).href).then(function (off) {
+            return off || new Response('offline', { status: 503, statusText: 'Offline' });
+          });
         });
       });
     })
