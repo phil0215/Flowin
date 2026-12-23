@@ -528,15 +528,21 @@
     el.classList.toggle('hidden', !show);
   }
 
+  function setText(el, text) {
+    if (el && el.textContent !== text) el.textContent = text;
+  }
   function updateFrameUI() {
     if (!view || !view.mounted) return;
-    q('flowTime').textContent = timeText();
-    q('breathText').textContent = rt.breathText;
-    q('orb').style.transform = 'scale(' + rt.breathScale.toFixed(3) + ')';
-    q('flowStatus').textContent = statusText();
-    q('hintText').textContent = hintText();
+    // rAF 每帧都会进来：只在文案/变换真的变了才写 DOM，暂停或未开始时不再空写 6 个节点
+    setText(q('flowTime'), timeText());
+    setText(q('breathText'), rt.breathText);
+    var orb = q('orb');
+    var tf = 'scale(' + rt.breathScale.toFixed(3) + ')';
+    if (orb && orb.style.transform !== tf) orb.style.transform = tf;
+    setText(q('flowStatus'), statusText());
+    setText(q('hintText'), hintText());
     var paused = rt.elapsedMs > 0 && (!F.timed(rt.mode) || rt.remainMs > 0);
-    q('btnFlowToggle').textContent = rt.running ? '暂停' : (paused ? '继续' : '开始');
+    setText(q('btnFlowToggle'), rt.running ? '暂停' : (paused ? '继续' : '开始'));
     F.ring.update(q('orbRing'), progress(), settings().progressMode);
   }
 
@@ -635,7 +641,14 @@
       var next = Number(b.getAttribute('data-mode'));
       if (next === rt.mode) return;
       // 计时型已完成（remainMs=0）的会话没有可丢的进度：直接切，不再弹「还有进度」确认吓人
-      if (!hasActiveProgress()) { setMode(next); return; }
+      if (!hasActiveProgress()) {
+        setMode(next);
+        // setMode 会重建模式栏按钮：鼠标点还行，键盘 Enter/Space 激活后旧按钮被移除，焦点会掉回 body；
+        // 统一把焦点交给新激活的页签，和方向键切换保持同一焦点口径。
+        var nb0 = el.querySelector('#focusModes [data-mode="' + rt.mode + '"]');
+        if (nb0 && nb0.focus) nb0.focus();
+        return;
+      }
       if (modeSwitchPending) return;
       modeSwitchPending = true;
       F.ui.confirm({

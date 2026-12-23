@@ -210,9 +210,9 @@
     var snoozeAt = canSnooze ? new Date(now.getTime() + a.snoozeMinutes * 60000) : null;
     var firedSnooze = Number(ringing.snoozeAt) > 0 ? new Date(Number(ringing.snoozeAt)) : null;
     var clockText = firedSnooze ? U.fmt.hm(firedSnooze.getHours(), firedSnooze.getMinutes()) : hm(a);
-    var html = '<div class="ring-screen" role="alertdialog" aria-modal="true" aria-label="闹钟响铃">' +
+    var html = '<div class="ring-screen" role="alertdialog" aria-modal="true" aria-label="闹钟响铃" aria-describedby="ringLabel ringDate">' +
       '<div class="ring-clock">' + clockText + '</div>' +
-      '<div class="ring-label">' + U.esc(a.label) + ' · ' + U.esc(U.fmt.repeatText(a.repeatMode, a.repeatDays)) + (firedSnooze ? ' · 稍后提醒' : '') + '</div>' +
+      '<div class="ring-label" id="ringLabel">' + U.esc(a.label) + ' · ' + U.esc(U.fmt.repeatText(a.repeatMode, a.repeatDays)) + (firedSnooze ? ' · 稍后提醒' : '') + '</div>' +
       '<div class="ring-date" id="ringDate">' + U.esc(U.fmt.dateCN(now) + ' ' + U.fmt.weekday(now)) + '</div>' +
       '<div class="ring-actions">' +
         (canSnooze ? '<button type="button" class="btn ghost lg" id="ringSnooze">稍后提醒（' + U.fmt.hm(snoozeAt.getHours(), snoozeAt.getMinutes()) + ' 再响 · 剩 ' + ringing.left + ' 次）</button>' : '') +
@@ -455,6 +455,15 @@
     });
   }
 
+  function focusAlarmMain(id) {
+    if (!view || !view.mounted) return;
+    var target = id ? view.el.querySelector('.alarm-main[data-id="' + id + '"]') : null;
+    if (!target) target = q('btnAddAlarm');
+    if (target && target.focus) {
+      try { target.focus({ preventScroll: true }); } catch (e) { try { target.focus(); } catch (e2) {} }
+    }
+  }
+
   function refreshPage() {
     if (!view || !view.mounted) return;
     var s = store.get('settings');
@@ -644,6 +653,8 @@
           close();
           renderList();
           refreshPage();
+          // 保存后列表已重绘，modal 关闭时的 lastFocus 指向被移除的旧卡片，焦点会掉回 body：接到刚保存的闹钟
+          focusAlarmMain(editing && alarm ? alarm.id : (typeof created !== 'undefined' && created ? created.id : 0));
         }
 
         box.querySelector('#aeSave').addEventListener('click', save);
@@ -662,12 +673,18 @@
             deletePending = false;
             if (!ok) return;
             if (!findAlarm(alarm.id)) { close(); return; }
+            var beforeList = store.get('alarms') || [];
+            var removedAt = -1;
+            for (var ai = 0; ai < beforeList.length; ai++) if (beforeList[ai].id === alarm.id) { removedAt = ai; break; }
             dropSnoozeForAlarm(alarm.id);
             store.update('alarms', function (list) { return (list || []).filter(function (x) { return x.id !== alarm.id; }); });
             F.ui.toast('已删除');
             close();
             renderList();
             refreshPage();
+            var afterList = store.get('alarms') || [];
+            var nextAlarm = afterList.length ? afterList[Math.min(removedAt < 0 ? 0 : removedAt, afterList.length - 1)] : null;
+            focusAlarmMain(nextAlarm ? nextAlarm.id : 0);
           });
         });
         var form = box.querySelector('#alarmForm');

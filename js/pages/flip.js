@@ -10,8 +10,8 @@
         '<div class="flip-clock" id="flipClock" aria-label="叶片时钟"></div>' +
         '<div class="flip-sub"><span id="flipWeekday"></span><span class="flip-dot">·</span><span id="flipDateCN"></span></div>' +
         '<div class="flip-tools">' +
-          '<button type="button" class="btn ghost sm" id="flipFullscreen">全屏</button>' +
-          '<button type="button" class="btn ghost sm" id="flipWake">保持常亮</button>' +
+          '<button type="button" class="btn ghost sm" id="flipFullscreen" aria-pressed="false">全屏</button>' +
+          '<button type="button" class="btn ghost sm" id="flipWake" aria-pressed="false">保持常亮</button>' +
         '</div>' +
         '<p class="flip-hint">24 小时制 · 每秒翻页</p>' +
       '</div>';
@@ -38,17 +38,28 @@
     var fsBtn = el.querySelector('#flipFullscreen');
     var wakeBtn = el.querySelector('#flipWake');
 
-    function onFsChange() { if (fsBtn) fsBtn.textContent = document.fullscreenElement ? '退出全屏' : '全屏'; }
+    function onFsChange() {
+      if (!fsBtn) return;
+      var on = !!document.fullscreenElement;
+      fsBtn.textContent = on ? '退出全屏' : '全屏';
+      fsBtn.setAttribute('aria-pressed', String(on));
+    }
     fsBtn.addEventListener('click', function () {
       try {
         if (document.fullscreenElement) {
-          if (document.exitFullscreen) document.exitFullscreen();
+          if (document.exitFullscreen) {
+            var ep = document.exitFullscreen();
+            if (ep && typeof ep.then === 'function') ep.then(onFsChange, function () { F.ui.toast('退出全屏失败，请按 Esc 退出', { type: 'warn' }); });
+          }
           return;
         }
         var root = document.documentElement;
         if (root && typeof root.requestFullscreen === 'function') {
           var p = root.requestFullscreen();
-          if (p && typeof p.catch === 'function') p.catch(function () {});
+          // 旧实现把 reject 吞掉：点了「全屏」没反应也没提示，用户以为按钮坏了
+          if (p && typeof p.then === 'function') {
+            p.then(onFsChange, function () { F.ui.toast('无法进入全屏，请检查浏览器权限', { type: 'warn' }); });
+          }
         } else {
           F.ui.toast('当前浏览器不支持全屏', { type: 'warn' });
         }
@@ -56,7 +67,12 @@
     });
     document.addEventListener('fullscreenchange', onFsChange);
 
-    function syncWakeBtn() { if (wakeBtn) wakeBtn.textContent = F.wake.active('flip') ? '常亮已开' : '保持常亮'; }
+    function syncWakeBtn() {
+      if (!wakeBtn) return;
+      var on = F.wake.active('flip');
+      wakeBtn.textContent = on ? '常亮已开' : '保持常亮';
+      wakeBtn.setAttribute('aria-pressed', String(on));
+    }
     wakeBtn.addEventListener('click', function () {
       if (F.wake.active('flip')) { F.wake.release('flip'); syncWakeBtn(); return; }
       if (!F.wake.supported) { F.ui.toast('当前浏览器不支持屏幕常亮', { type: 'warn' }); return; }

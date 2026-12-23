@@ -123,9 +123,9 @@
   }
   function renderRingOverlay() {
     if (!ringing) { F.ui.overlayClose('timerRingOverlay'); return; }
-    var html = '<div class="ring-screen" role="alertdialog" aria-modal="true" aria-label="计时结束">' +
+    var html = '<div class="ring-screen" role="alertdialog" aria-modal="true" aria-label="计时结束" aria-describedby="timerRingLabel">' +
       '<div class="ring-clock">计时结束</div>' +
-      '<div class="ring-label">' + U.esc(U.fmt.durationText(ringing.totalSec)) + '</div>' +
+      '<div class="ring-label" id="timerRingLabel">' + U.esc(U.fmt.durationText(ringing.totalSec)) + '</div>' +
       '<div class="ring-actions"><button type="button" class="btn primary lg" id="timerRingStop">停止</button></div>' +
       '</div>';
     F.ui.overlay('timerRingOverlay', html, function (el) {

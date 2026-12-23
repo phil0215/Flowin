@@ -140,6 +140,9 @@
       var st = store.state, usage = F.storage.usage();
       var ut = q('#usageText');
       if (ut) ut.textContent = '已用 ' + U.bytes(usage.bytes) + '（' + st.records.length + ' 条心流记录 · ' + st.alarms.length + ' 个闹钟 · ' + st.cities.length + ' 个城市 · ' + st.timers.length + ' 个计时器）';
+      // 没有记录时「清空心流记录」无可清内容：与专注分析页同口径，禁用而不是弹一个删空气的确认框
+      var clearRec = q('#btnClearRecords');
+      if (clearRec) clearRec.disabled = st.records.length === 0;
       var sw = q('#swStatus');
       if (sw) {
         var map = {
@@ -223,8 +226,16 @@
         return;
       }
       if (t.closest('#btnClearRecords')) {
+        if (store.get('records').length === 0) return;
         F.ui.confirm({ title: '清空心流记录', body: '将删除全部心流记录与统计数据，设置和闹钟不受影响。', okText: '清空', danger: true })
-          .then(function (ok) { if (ok) { store.set('records', []); F.ui.toast('已清空心流记录'); } });
+          .then(function (ok) {
+            if (!ok) return;
+            store.set('records', []);
+            F.ui.toast('已清空心流记录');
+            // 记录清空后该按钮会被禁用，焦点不能留在被禁用按钮上掉回 body；交给稳定的相邻操作「导出备份」
+            var next = q('#btnExport');
+            if (next && next.focus) { try { next.focus({ preventScroll: true }); } catch (e) { try { next.focus(); } catch (e2) {} } }
+          });
         return;
       }
       if (t.closest('#btnResetSettings')) {

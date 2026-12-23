@@ -13,6 +13,9 @@
     return U.pad(p.h) + ':' + U.pad(p.mi) + (showSecond ? ':' + U.pad(p.s) : '');
   }
 
+  function setText(el, text) {
+    if (el && el.textContent !== text) el.textContent = text;
+  }
   function updateClocks() {
     if (!view || !view.mounted) return;
     var now = Date.now();
@@ -23,10 +26,11 @@
       var cityOff = U.cityOffset(ref.city, now);
       var p = U.cityParts(now, ref.city);
       ref.analog.set(p.h, p.mi, p.s);
-      if (ref.digital) ref.digital.textContent = digits(p, showSecond);
-      if (ref.diff) ref.diff.textContent = U.fmt.offsetDesc(cityOff, lo, p.dayLabel);
-      if (ref.date) ref.date.textContent = p.y + ' 年 ' + p.m + ' 月 ' + p.d + ' 日 ' + p.weekday;
-      if (ref.region) ref.region.textContent = [ref.city.region, ref.city.tzName, U.fmt.utcOffset(cityOff)].filter(Boolean).join(' · ');
+      // 500ms 刷新一次：文本没变就不写 DOM（隐藏秒时每分钟才需要改数字，时差/地区/日期同理）
+      if (ref.digital) setText(ref.digital, digits(p, showSecond));
+      if (ref.diff) setText(ref.diff, U.fmt.offsetDesc(cityOff, lo, p.dayLabel));
+      if (ref.date) setText(ref.date, p.y + ' 年 ' + p.m + ' 月 ' + p.d + ' 日 ' + p.weekday);
+      if (ref.region) setText(ref.region, [ref.city.region, ref.city.tzName, U.fmt.utcOffset(cityOff)].filter(Boolean).join(' · '));
     }
   }
 
@@ -122,21 +126,32 @@
     var maxId = 0;
     cities.forEach(function (c) { if (c.id > maxId) maxId = c.id; });
     var wasEmpty = cities.length === 0;
+    var newId = maxId + 1;
     cities.push({
-      id: maxId + 1, name: seed.name, region: seed.region || '', offset: seed.offset,
+      id: newId, name: seed.name, region: seed.region || '', offset: seed.offset,
       tzName: seed.tzName || '', pinyin: seed.pinyin || ''
     });
     store.set('cities', cities);
-    if (wasEmpty || !store.get('mainCityId')) store.set('mainCityId', maxId + 1);
+    var setAsMain = wasEmpty || !store.get('mainCityId');
+    if (setAsMain) store.set('mainCityId', newId);
     F.ui.toast('已添加 ' + name, { type: 'ok' });
     if (typeof close === 'function') close();
+    // 新城市渲染后，弹层关闭时原「添加城市」按钮可能已被重绘移除：焦点明确落到新城市（或新主城卡）
+    if (view && view.mounted) {
+      if (setAsMain) {
+        focusHero();
+        if (!view.el.querySelector('.world-hero')) focusCityButton(newId);
+      } else {
+        focusCityButton(newId);
+      }
+    }
     return true;
   }
 
   function openAddCity() {
     F.ui.modal({
       title: '添加城市', size: 'lg',
-      content: '<input type="text" id="citySearch" class="input" placeholder="搜索城市 / 拼音 / 地区，如 东京 / dongjing / 日本" autocomplete="off" spellcheck="false">' +
+      content: '<input type="text" id="citySearch" class="input" placeholder="搜索城市 / 拼音 / 地区，如 东京 / dongjing / 日本" autocomplete="off" spellcheck="false" aria-label="搜索城市">' +
                '<div id="cityResults" class="city-results"></div>',
       onMount: function (box, close) {
         var input = box.querySelector('#citySearch');
@@ -173,7 +188,9 @@
           e.preventDefault();
           if (!String(input.value || '').trim()) return;
           var first = host.querySelector('.city-row:not(.added)');
-          if (first) first.click();
+          if (first) { first.click(); return; }
+          var added = host.querySelector('.city-row.added');
+          if (added) F.ui.toast('已添加过 ' + added.getAttribute('data-name'), { type: 'warn' });
         });
         host.addEventListener('click', function (e) {
           var row = e.target.closest ? e.target.closest('[data-name]') : null;
@@ -185,23 +202,57 @@
     });
   }
 
+  function focusEl(el) {
+    if (!el || !el.focus) return false;
+    try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (e2) {} }
+    return true;
+  }
   function focusHero() {
-    if (!view || !view.mounted) return;
-    var hero = view.el.querySelector('.world-hero');
-    if (hero && hero.focus) {
-      try { hero.focus({ preventScroll: true }); } catch (e) { try { hero.focus(); } catch (e2) {} }
-    }
+    if (!view || !view.mounted) return false;
+    return focusEl(view.el.querySelector('.world-hero'));
+  }
+  function focusCityButton(id) {
+    if (!view || !view.mounted) return false;
+    var btn = view.el.querySelector('.city-card[data-cid="' + id + '"] .city-main-btn');
+    return focusEl(btn);
+  }
+  function focusAddButton() {
+    if (!view || !view.mounted) return false;
+    return focusEl(view.el.querySelector('.empty-state [data-act="add-city"]') || view.el.querySelector('[data-act="add-city"]'));
   }
 
   function deleteCity(id) {
     var cities = (store.get('cities') || []).slice();
-    var target = null;
-    var next = cities.filter(function (c) { if (c.id === id) { target = c; return false; } return true; });
+    var target = null, idx = -1;
+    for (var ci = 0; ci < cities.length; ci++) if (cities[ci].id === id) { target = cities[ci]; idx = ci; break; }
     if (!target) return;
+    // 记录删除前谁是主城（兼容 mainCityId 失效时页面按首城显示主城的兜底）
+    var mainId = store.get('mainCityId');
+    var mainCity = null;
+    for (var mi = 0; mi < cities.length; mi++) if (cities[mi].id === mainId) { mainCity = cities[mi]; break; }
+    if (!mainCity && cities.length) mainCity = cities[0];
+    var wasMain = !!(mainCity && mainCity.id === id);
+    var next = cities.filter(function (c) { return c.id !== id; });
     store.set('cities', next);
-    if (store.get('mainCityId') === id) store.set('mainCityId', next.length ? next[0].id : 0);
-    // 删除后原按钮已从 DOM 移除，键盘/读屏焦点不能掉回 body：接到新的主城卡上
-    focusHero();
+    if (wasMain || mainId === id) store.set('mainCityId', next.length ? next[0].id : 0);
+    // 删除后原按钮已从 DOM 移除，焦点不能掉回 body，也不能把删除副城市的用户强行拽去主城卡：
+    // 删主城 → 新主城卡；删副城市 → 邻近城市卡的主城按钮；只剩空列表 → 添加城市按钮。
+    if (wasMain) {
+      if (!focusHero()) focusAddButton();
+    } else {
+      var otherBtn = view && view.mounted ? view.el.querySelector('.city-card .city-main-btn') : null;
+      var targetId = otherBtn ? Number(otherBtn.closest('.city-card').getAttribute('data-cid')) : 0;
+      // 优先按原位置挑邻近的剩余副城市，避免每次都跳回第一张卡
+      if (view && view.mounted && next.length > 1) {
+        var mainNow = store.get('mainCityId');
+        var others = next.filter(function (c) { return c.id !== mainNow; });
+        if (others.length) {
+          var pick = others[Math.min(idx, others.length - 1)];
+          if (!focusCityButton(pick.id)) focusCityButton(others[0].id);
+        } else focusAddButton();
+      } else if (targetId) focusCityButton(targetId);
+      else focusAddButton();
+    }
     F.ui.toast('已删除 ' + target.name);
   }
   function requestDeleteCity(id) {
@@ -235,12 +286,11 @@
   function onKeyDown(e) {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     var card = e.target && e.target.closest ? e.target.closest('.city-card[data-cid]') : null;
-    // 只有城市卡本身聚焦时才设为主城；卡内的删除按钮/链接交给它们自己的键盘激活
+    // 保留历史键盘兜底（hourly3 回归按卡片本身派发 Enter）；卡内删除按钮/主城按钮由各自原生键盘激活处理
     if (!card || e.target !== card) return;
     if (e.preventDefault) e.preventDefault();
     setMain(Number(card.getAttribute('data-cid')));
   }
-
   function mount(el, ctx) {
     view = { el: el, mounted: true, timer: 0, unsubs: [] };
     el.classList.add('world-pane');
