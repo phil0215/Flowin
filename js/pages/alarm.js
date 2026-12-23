@@ -155,7 +155,9 @@
     var r = ringing;
     var fireAt = nowFn() + Math.max(1, r.alarm.snoozeMinutes) * 60000;
     var q = (store.get('snooze') || []).slice();
-    q.push({ fireAt: fireAt, alarmId: r.alarm.id, left: r.left - 1 });
+    // createdAt 记录「点击稍后提醒」的时刻：响铃浮层可能挂了很久（比如睡过头 40 分钟才点稍后），
+    // 过期清理按点击时刻而不是原目标时刻起算合理窗口，见 expireOnceAlarms。
+    q.push({ fireAt: fireAt, alarmId: r.alarm.id, left: r.left - 1, createdAt: nowFn() });
     q.sort(function (a, b) { return a.fireAt - b.fireAt; });
     store.set('snooze', q);
     F.audio.stopAlarmLoop();
@@ -186,10 +188,14 @@
       var hasLiveSnooze = false;
       for (var k = 0; k < snoozeQ.length; k++) {
         if (snoozeQ[k].alarmId !== a.id) continue;
-        // 只认挂在原目标时刻之后合理尾巴内的稍后提醒；几天前的陈旧 snooze 不能把过期单次闹钟“续命”
+        // 只认挂在原目标时刻之后合理尾巴内的稍后提醒；几天前的陈旧 snooze 不能把过期单次闹钟“续命”。
+        // 若是响铃浮层停留很久后才点的稍后提醒（createdAt > target），尾巴改从点击时刻起算，
+        // 避免刚点完稍后提醒、下一秒就被过期清掉（toast 说会响，实际不响）。
         var maxTail = (Math.max(1, Number(a.snoozeMinutes) || 1) * Math.max(1, Number(a.snoozeTimes) || 1) + 5) * 60000;
         var fireAt = Number(snoozeQ[k].fireAt);
-        if (isFinite(fireAt) && fireAt >= target - 60000 && fireAt <= target + maxTail) { hasLiveSnooze = true; break; }
+        var createdAt = Number(snoozeQ[k].createdAt);
+        var anchor = (isFinite(createdAt) && createdAt > target) ? createdAt : target;
+        if (isFinite(fireAt) && fireAt >= target - 60000 && fireAt <= anchor + maxTail) { hasLiveSnooze = true; break; }
       }
       if (hasLiveSnooze) continue;
       expired.push(a.id);
@@ -383,7 +389,15 @@
     var initDays = editing ? (alarm.repeatDays || []) : [];
     var initDate = editing && alarm.date ? alarm.date : defaultSingleDate(initHour, initMin);
     // 已错过的单次闹钟（已自动关闭）再打开编辑时：日期回填为今天未过或明天，避免直接点保存报「请选择今天或之后」
-    if (editing && initRepeat === 0 && initDate < dayKey(new Date(nowFn()))) initDate = defaultSingleDate(initHour, initMin);
+    // 当天已错过的（日期=今天但时刻已过）同样回填到明天同一时刻，免得表单里显示一个已经过去的「今天 07:00」
+    if (editing && initRepeat === 0) {
+      var nowD = new Date(nowFn());
+      var todayK = dayKey(nowD);
+      if (initDate < todayK ||
+        (alarm.missed === true && initDate === todayK && (initHour * 60 + initMin) <= (nowD.getHours() * 60 + nowD.getMinutes()))) {
+        initDate = defaultSingleDate(initHour, initMin);
+      }
+    }
     var initLabel = editing ? (alarm.label || '') : '闹钟';
     var initRing = editing ? alarm.ringtone : DATA.ringtoneSystem;
     var initSm = editing ? alarm.snoozeMinutes : 10;
@@ -471,7 +485,8 @@
             if (!existing) { close(); return; }
             var updated = Object.assign({}, existing, base);
             // 已错过的单次闹钟（被自动关闭）重新编辑保存：新日期已在未来，顺手恢复开启，免得用户以为改好了却不响
-            if (repeatMode === 0 && existing.date && existing.date < today) updated.enabled = true;
+            // 含当天错过的（existing.date === today 但 missed === true，例如 07:00 没听见、10:00 改成 20:00 保存）
+            if (repeatMode === 0 && (existing.missed === true || (existing.date && existing.date < today))) updated.enabled = true;
             if (repeatMode !== 0) updated.date = '';
             // 改时间/日期/重复规则后，旧的稍后提醒队列不再对应当前设置，一并清掉，避免按旧时刻多响一次
             dropSnoozeForAlarm(alarm.id);

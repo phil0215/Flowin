@@ -179,7 +179,11 @@
       if (Number(q.fireAt) < now - 3600000) continue;
       var exists = alarms.some(function (a) { return a.id === Number(q.alarmId); });
       if (!exists) continue;
-      out.push({ fireAt: Number(q.fireAt), alarmId: Number(q.alarmId), left: intIn(q.left, 0, 10, 0) });
+      var item = { fireAt: Number(q.fireAt), alarmId: Number(q.alarmId), left: intIn(q.left, 0, 10, 0) };
+      // createdAt：用户点「稍后提醒」的时刻（旧数据没有该字段，按缺失处理）
+      var cAt = Number(q.createdAt);
+      if (isFinite(cAt) && cAt > 0) item.createdAt = cAt;
+      out.push(item);
     }
     out.sort(function (a, b) { return a.fireAt - b.fireAt; });
     return out.slice(0, 50);
