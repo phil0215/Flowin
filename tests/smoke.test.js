@@ -146,7 +146,7 @@ async function main() {
   const rt = () => F.pages.focus._rt;
 
   ok(!!F, 'window.FLOWIN 已创建');
-  eq(F.VERSION, '2.4.0', '版本号 2.4.0');
+  eq(F.VERSION, '2.4.1', '版本号 2.4.1');
   ok(F.app.booted === true, 'boot 已执行');
   ok(!doc.getElementById('bootSkeleton'), '骨架屏 #bootSkeleton 已移除');
   ok(!doc.getElementById('appShell').hasAttribute('hidden'), '#appShell 已显示');
@@ -291,7 +291,7 @@ async function main() {
   ok($('#usageText').textContent.indexOf('条心流记录') >= 0, '用量统计文案');
   ok($('.about-name').textContent.indexOf('随心流 · Flowin') >= 0, '关于名称');
   const aboutAll = $$('.about-desc').map((e) => e.textContent).join(' | ');
-  ok(aboutAll.indexOf('2.4.0') >= 0 && aboutAll.indexOf('Flowin Studio') >= 0 && aboutAll.indexOf('2024-2026') >= 0, '关于版本 / 开发者 / 版权: ' + aboutAll);
+  ok(aboutAll.indexOf('2.4.1') >= 0 && aboutAll.indexOf('Flowin Studio') >= 0 && aboutAll.indexOf('2024-2026') >= 0, '关于版本 / 开发者 / 版权: ' + aboutAll);
   eq($('#swStatus').textContent, '离线缓存：当前浏览器不支持', 'SW 状态 unsupported');
 
   click('.seg[data-key="colorMode"] button[data-val="2"]');
@@ -804,8 +804,9 @@ async function main() {
   ok(!AT.alarmMatchesDate({ repeatMode: 0, date: '2026-12-24' }, wed), '单次 日期不匹配');
   ok(AT.alarmMatchesDate({ repeatMode: 1, repeatDays: [] }, sun), '每天 任意 true');
   eq(AT.nextRingAt({ hour: 10, minute: 5, enabled: true, repeatMode: 1, repeatDays: [], date: '' }, T), new Date(2026, 11, 23, 10, 5).getTime(), 'nextRingAt 每天 今天 10:05');
-  eq(AT.nextRingAt({ hour: 9, minute: 5, enabled: true, repeatMode: 0, repeatDays: [], date: '2026-12-20' }, T), new Date(2026, 11, 24, 9, 5).getTime(), 'nextRingAt 单次过期且今日时刻已过 → 明天 09:05');
-  eq(AT.nextRingAt({ hour: 10, minute: 5, enabled: true, repeatMode: 0, repeatDays: [], date: '2026-12-20' }, T), new Date(2026, 11, 23, 10, 5).getTime(), 'nextRingAt 单次过期但今日时刻未到 → 今天 10:05');
+  eq(AT.nextRingAt({ hour: 9, minute: 5, enabled: true, repeatMode: 0, repeatDays: [], date: '2026-12-20' }, T), null, 'nextRingAt 单次已过期 → null（不再偷偷滚到明天）');
+  eq(AT.nextRingAt({ hour: 10, minute: 5, enabled: true, repeatMode: 0, repeatDays: [], date: '2026-12-20' }, T), null, 'nextRingAt 过期单次哪怕今日时刻未到也是 null（日期已过）');
+  eq(AT.nextRingAt({ hour: 10, minute: 5, enabled: true, repeatMode: 0, repeatDays: [], date: '' }, T), new Date(2026, 11, 23, 10, 5).getTime(), 'nextRingAt 无日期兜底：今日 10:05 未到 → 今天');
   eq(AT.nextRingAt({ hour: 10, minute: 5, enabled: false, repeatMode: 1, repeatDays: [], date: '' }, T), null, 'nextRingAt 关闭 → null');
   eq(AT.nextRingAt({ hour: 10, minute: 0, enabled: true, repeatMode: 2, repeatDays: [], date: '' }, new Date(2026, 11, 25, 10, 0).getTime()), new Date(2026, 11, 28, 10, 0).getTime(), 'nextRingAt 工作日周五 10:00 过后 → 下周一 10:00');
 

@@ -238,9 +238,9 @@ async function run() {
 
   /* 6. 版本与 SW 兼容性源码检查 */
   {
-    ok(HTML.indexOf('?v=2.4.0') >= 0 && HTML.indexOf('?v=2.3.0') < 0, '6 index 全部资源版本 2.4.0');
+    ok(HTML.indexOf('?v=2.4.1') >= 0 && HTML.indexOf('?v=2.3.0') < 0, '6 index 全部资源版本 2.4.1');
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.4.0'") >= 0, '6 SW 缓存版本 2.4.0');
+    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.4.1'") >= 0, '6 SW 缓存版本 2.4.1');
     ok(sw.indexOf('cacheAll(cache, absUrls(assets))') >= 0 && sw.indexOf('cache.addAll') < 0, '6 SW 改逐项缓存而非原子 addAll');
     ok(sw.indexOf('fetchAsset(url, 2)') >= 0 && sw.indexOf('fetchAsset(manifestUrl, 3)') >= 0, '6 SW 单资源与清单均带重试');
     const app = fs.readFileSync(path.join(ROOT, 'js/app.js'), 'utf8');

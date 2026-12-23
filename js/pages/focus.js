@@ -36,6 +36,11 @@
   function settings() { return store.get('settings'); }
   function modeOf(mode) { return DATA.modes[mode] || DATA.modes[0]; }
   function modeName(mode) { return modeOf(mode).name; }
+  /* 记录标签：专注模式用用户选的专注标签；休息 / 睡眠不冒用「专注」，默认记模式名（休息 / 睡眠） */
+  function recordTag(mode, tag) {
+    if (typeof tag === 'string' && tag && !(mode !== 0 && tag === '专注')) return tag;
+    return mode === 0 ? '专注' : modeName(mode);
+  }
 
   function defaultMinutesFor(mode) {
     var s = settings();
@@ -144,7 +149,10 @@
     rt.mode = mode;
     rt.rhythmIndex = U.clampInt(Number(s.rhythmIndex) || 0, 0, DATA.rhythms.length - 1);
     rt.moodIndex = U.clampInt(Number(s.moodIndex) || 0, 0, DATA.moods.length - 1);
-    rt.tag = typeof s.tag === 'string' && DATA.tags.indexOf(s.tag) >= 0 ? s.tag : '专注';
+    var defTag = mode === 0 ? '专注' : modeName(mode);
+    var savedTag = typeof s.tag === 'string' ? s.tag : '';
+    if (mode !== 0 && savedTag === '专注') savedTag = ''; // 旧版本把休息/睡眠也记成「专注」标签，恢复时归一为模式名
+    rt.tag = (savedTag && (DATA.tags.indexOf(savedTag) >= 0 || savedTag === defTag)) ? savedTag : defTag;
     rt.durationMs = dur;
     rt.lastTickAt = 0;
     rt.breathScale = 1;
@@ -159,7 +167,7 @@
           rt.running = false;
           rt.breathText = '完 成';
           var doneAt = savedAt > 0 ? savedAt + Math.max(0, dur - Math.min(elapsedSaved, dur)) : Date.now();
-          var rec = { ts: doneAt, mode: mode, minutes: Math.max(1, Math.round(dur / 60000)), tag: rt.tag };
+          var rec = { ts: doneAt, mode: mode, minutes: Math.max(1, Math.round(dur / 60000)), tag: recordTag(mode, rt.tag) };
           store.update('records', function (list) { return [rec].concat(list || []).slice(0, 10000); });
           // 完成态立刻覆盖旧快照，避免再次刷新时用 running=true 的旧快照重复补记
           saveSession(true);
@@ -216,14 +224,16 @@
     if (F.timed(rt.mode)) {
       rt.remainMs = rt.durationMs - rt.elapsedMs;
       if (rt.remainMs <= 0) {
+        // 后台标签被节流（隐藏 >5 分钟回调可能晚到）：按溢出量回推真实完成时刻，记录时间不漂移
+        var doneAt = now - Math.max(0, rt.elapsedMs - rt.durationMs);
         rt.remainMs = 0;
-        complete();
+        complete(doneAt);
       }
     }
     saveSession(false);
   }
 
-  function complete() {
+  function complete(doneAt) {
     rt.running = false;
     stopHeartbeat();
     rt.lastTickAt = 0;
@@ -232,7 +242,8 @@
     rt.breathScale = 1;
     var s = settings();
     var minutes = Math.max(1, Math.round(rt.durationMs / 60000));
-    var rec = { ts: Date.now(), mode: rt.mode, minutes: minutes, tag: rt.tag || '专注' };
+    var ts = (typeof doneAt === 'number' && isFinite(doneAt) && doneAt > 0) ? Math.round(doneAt) : Date.now();
+    var rec = { ts: ts, mode: rt.mode, minutes: minutes, tag: recordTag(rt.mode, rt.tag) };
     store.update('records', function (list) { return [rec].concat(list || []).slice(0, 10000); });
     F.audio.stopAmbient();
     F.wake.release('focus');
@@ -339,6 +350,8 @@
     if (!(mode >= 0 && mode < DATA.modes.length) || mode === rt.mode) return;
     rt.running = false;
     rt.mode = mode;
+    // 切模式时标签回到该模式的默认语义：专注→专注；休息/睡眠→模式名，避免把休息记成「专注」标签
+    rt.tag = mode === 0 ? '专注' : modeName(mode);
     if (!F.timed(mode)) rt.rhythmIndex = U.clampInt(settings().rhythm, 0, DATA.rhythms.length - 1);
     resetFlow();
   }

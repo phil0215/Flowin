@@ -43,7 +43,7 @@
           '<span class="rec-when">' + recWhen(r.ts) + '</span>' +
           '<span class="rec-mode">' + U.esc(m.name) + '</span>' +
           '<span class="rec-min">' + r.minutes + ' 分钟</span>' +
-          '<span class="rec-tag">' + U.esc(r.tag || '专注') + '</span>' +
+          '<span class="rec-tag">' + U.esc(r.mode === 0 ? (r.tag || '专注') : (r.tag && r.tag !== '专注' ? r.tag : m.name)) + '</span>' +
           '<button type="button" class="icon-btn rec-del" data-i="' + i + '" aria-label="删除这条记录">✕</button>' +
         '</div>';
       }).join('') + '</div>';

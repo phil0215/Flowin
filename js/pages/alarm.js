@@ -31,19 +31,27 @@
     return false;
   }
 
+  /* 单次闹钟的目标时刻（date@hour:minute）；无 date 或 date 非法返回 null */
+  function onceTarget(a) {
+    if (!a || !a.date) return null;
+    var p = String(a.date).split('-');
+    if (p.length !== 3) return null;
+    var t = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), a.hour, a.minute, 0, 0).getTime();
+    return isFinite(t) ? t : null;
+  }
+
   /* 下一次响铃时间戳（找不到返回 null）
-   * 单次：指定日期在未来 → 该日期；今天且时刻已过（或日期为空/已过期）→ 今天该时刻未过则今天，否则明天。
+   * 单次：有 date → 只认该日期该时刻，已过期返回 null（错过的单次不再偷偷滚到明天，由 expireOnceAlarms 自动关闭）；
+   *      无 date（旧数据兜底）→ 今天该时刻未过则今天，否则明天。
    * 周期：从今天起最多向后找 370 天，命中第一条匹配规则的日期。 */
   function nextRingAt(a, fromTs) {
     if (!a || !a.enabled) return null;
     var baseTs = fromTs == null ? nowFn() : fromTs;
     var base = new Date(baseTs);
     if (a.repeatMode === 0) {
-      var todayKey = dayKey(base);
-      if (a.date && a.date > todayKey) {
-        var p = String(a.date).split('-');
-        var target = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]), a.hour, a.minute, 0, 0).getTime();
-        return target > baseTs ? target : null;
+      if (a.date) {
+        var target = onceTarget(a);
+        return (target !== null && target > baseTs) ? target : null;
       }
       var todayAt = new Date(base.getFullYear(), base.getMonth(), base.getDate(), a.hour, a.minute, 0, 0).getTime();
       if (todayAt > baseTs) return todayAt;
@@ -133,6 +141,32 @@
     ringing = null;
     drainRings(nowFn());
     refreshPage();
+    // 点了稍后提醒后给一个明确的落地反馈：再次响铃的具体时刻 + 剩余次数（浮层已关，不能静默）
+    var nd = new Date(fireAt);
+    F.ui.toast('已稍后提醒 · ' + U.fmt.hm(nd.getHours(), nd.getMinutes()) + ' 再次响铃（剩 ' + (r.left - 1) + ' 次）', { type: 'ok' });
+  }
+
+  /* 错过的单次闹钟自动关闭：目标时刻已过且不在响铃/排队中 → enabled=false 并清掉它的稍后提醒，
+   * 避免「昨天 07:00 的单次闹钟」明天又响，或永远显示「下次 明天 07:00」。 */
+  function expireOnceAlarms(nowTs) {
+    var list = store.get('alarms') || [], expired = [];
+    for (var i = 0; i < list.length; i++) {
+      var a = list[i];
+      if (!a.enabled || a.repeatMode !== 0 || !a.date) continue;
+      var target = onceTarget(a);
+      if (target === null || target > nowTs) continue;
+      if (ringing && ringing.alarm && ringing.alarm.id === a.id) continue;
+      var inPending = false;
+      for (var j = 0; j < pending.length; j++) if (pending[j].alarm.id === a.id) { inPending = true; break; }
+      if (inPending) continue;
+      expired.push(a.id);
+    }
+    if (!expired.length) return;
+    store.update('alarms', function (arr) {
+      return (arr || []).map(function (x) { return expired.indexOf(x.id) >= 0 ? Object.assign({}, x, { enabled: false }) : x; });
+    });
+    var q = (store.get('snooze') || []).filter(function (x) { return expired.indexOf(x.alarmId) < 0; });
+    store.set('snooze', q);
   }
 
   function stopRing() {
@@ -194,6 +228,7 @@
       }
     }
     drainRings(now.getTime());
+    expireOnceAlarms(now.getTime());
   }
 
   function setAlarmEnabled(id, enabled) {
@@ -210,6 +245,8 @@
     var next = Object.assign({}, a, { enabled: true });
     if (a.repeatMode === 0) {
       var at = nextRingAt(next, nowFn());
+      // 已过期的单次闹钟重新打开：按「今天未过用今天，否则明天」重新排期
+      if (at === null) at = nextRingAt(Object.assign({}, next, { date: '' }), nowFn());
       next.date = at ? dayKey(new Date(at)) : dayKey(new Date(nowFn() + 86400000));
     }
     store.update('alarms', function (list) {
@@ -226,6 +263,7 @@
     U.$$('.alarm-when', view.el).forEach(function (el) {
       var a = findAlarm(Number(el.getAttribute('data-when')));
       if (!a) { el.textContent = ''; return; }
+      if (a.enabled && ringing && ringing.alarm && ringing.alarm.id === a.id) { el.textContent = '响铃中'; return; }
       el.textContent = a.enabled ? '下次 ' + nextDesc(a, nowTs) : '已关闭';
     });
   }
@@ -300,6 +338,8 @@
     var initRepeat = editing ? alarm.repeatMode : 0;
     var initDays = editing ? (alarm.repeatDays || []) : [];
     var initDate = editing && alarm.date ? alarm.date : defaultSingleDate(initHour, initMin);
+    // 已错过的单次闹钟（已自动关闭）再打开编辑时：日期回填为今天未过或明天，避免直接点保存报「请选择今天或之后」
+    if (editing && initRepeat === 0 && initDate < dayKey(new Date(nowFn()))) initDate = defaultSingleDate(initHour, initMin);
     var initLabel = editing ? (alarm.label || '') : '闹钟';
     var initRing = editing ? alarm.ringtone : DATA.ringtoneSystem;
     var initSm = editing ? alarm.snoozeMinutes : 10;
@@ -386,6 +426,8 @@
             var existing = findAlarm(alarm.id);
             if (!existing) { close(); return; }
             var updated = Object.assign({}, existing, base);
+            // 已错过的单次闹钟（被自动关闭）重新编辑保存：新日期已在未来，顺手恢复开启，免得用户以为改好了却不响
+            if (repeatMode === 0 && existing.date && existing.date < today) updated.enabled = true;
             if (repeatMode !== 0 && existing.repeatMode === 0 && alarm.date) { /* 单次改周期：清掉 date */ }
             if (repeatMode !== 0) updated.date = '';
             store.update('alarms', function (list) { return (list || []).map(function (x) { return x.id === alarm.id ? updated : x; }); });
@@ -521,7 +563,7 @@
       checkAlarms: checkAlarms, nextRingAt: nextRingAt, nextDesc: nextDesc, nextAlarmSummary: nextAlarmSummary,
       defaultNewAlarm: defaultNewAlarm,
       alarmMatchesDate: alarmMatchesDate, toggleAlarm: toggleAlarm, startRinging: startRinging,
-      snoozeRing: snoozeRing, stopRing: stopRing,
+      snoozeRing: snoozeRing, stopRing: stopRing, onceTarget: onceTarget, expireOnceAlarms: expireOnceAlarms,
       ringing: function () { return ringing; },
       pending: function () { return pending.slice(); },
       reset: function () { ringing = null; pending = []; lastMinuteKey = ''; }
