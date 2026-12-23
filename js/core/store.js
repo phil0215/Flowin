@@ -331,12 +331,18 @@
       if (timers[name]) { clearTimeout(timers[name]); delete timers[name]; }
       if (defs[name]) persistNow(name);
     },
-    /* 备份导入：校验后整体替换所有分片 */
+    /* 备份导入：存在的分片替换，缺失的分片保留当前数据（残缺备份不能把记录/闹钟清空） */
     applyData: function (data) {
       if (!isObj(data)) throw new Error('备份数据格式错误');
       var incoming = {};
       ORDER.forEach(function (name) { incoming[name] = data[name]; });
-      ORDER.forEach(function (name) { state[name] = defs[name].sanitize(incoming[name] === undefined ? null : incoming[name], state); });
+      ORDER.forEach(function (name) {
+        if (incoming[name] === undefined) return;
+        state[name] = defs[name].sanitize(incoming[name], state);
+      });
+      // 主城市 / 稍后提醒依赖城市与闹钟：缺失时按新分片重算，避免悬空引用
+      if (incoming.mainCityId === undefined) state.mainCityId = resolveMainCity(state.mainCityId, state.cities);
+      if (incoming.snooze === undefined) state.snooze = loadSnooze(state.snooze, state.alarms);
       cancelPending();
       ORDER.forEach(function (name) { persistNow(name); });
       emitAll();

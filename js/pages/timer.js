@@ -240,6 +240,8 @@
     var arr = list().slice();
     if (arr.length >= DATA.timerMax) { F.ui.toast('最多同时运行 ' + DATA.timerMax + ' 个计时器', { type: 'warn' }); return null; }
     var maxId = 0; arr.forEach(function (t) { if (t.id > maxId) maxId = t.id; });
+    if (ringing && ringing.id > maxId) maxId = ringing.id;
+    for (var pi = 0; pi < pending.length; pi++) if (pending[pi].id > maxId) maxId = pending[pi].id;
     var now = nowFn();
     var timer = { id: maxId + 1, totalSec: p.total, remainMs: p.total * 1000, endAt: now + p.total * 1000, running: true };
     arr.push(timer);

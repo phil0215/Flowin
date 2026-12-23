@@ -138,8 +138,8 @@
       // 篝火噼啪：不规则短促高频噪声
       try {
         var crackle = setInterval(function () {
-          if (!ambient.playing || !ctx) return;
-          if (Math.random() < 0.55) tone(140 + Math.random() * 90, ctx.currentTime, 0.05, 'triangle', 0.05 + ambient.volume * 0.06);
+          if (!ambient.playing || !ctx || ambient.volume <= 0) return;
+          if (Math.random() < 0.55) tone(140 + Math.random() * 90, ctx.currentTime, 0.05, 'triangle', Math.max(0.0002, ambient.volume * (0.06 + ambient.volume * 0.08)));
         }, 260);
         ambient.stopFns.push(function () { clearInterval(crackle); });
       } catch (e) {}

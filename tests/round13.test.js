@@ -1,5 +1,5 @@
 'use strict';
-/* 随心流 Flowin v2 · 后勤第十三轮（云主机网页端复查，v2.6.6 → v2.6.9.2）
+/* 随心流 Flowin v2 · 后勤第十三轮（云主机网页端复查，v2.6.6 → v2.6.9.3）
  * 每条都先在 v2.6.6 代码上跑探针复现「修复前必败」（/tmp/probe13.js），再修，再固化到这里：
  *  1 设置页改默认时长 / 默认节奏 → 回到心流立即生效（旧实现只在心流页挂着时才同步）；暂停中 / 已完成状态不被覆盖
  *  2 心流页「已完成 N 次心流」角标与 stats.scoped 口径一致（不再把今天稍后的脏记录算进去）
@@ -8,7 +8,7 @@
  *  5 陈年「计时结束」响铃存档（>6 小时 / 未来时间 / 无 savedAt）不再补弹补响，且清掉脏 key；新鲜存档仍恢复
  *  6 平板 600–860px 不再被当作手机抬高 toast；只保留 ≤599 让位底部导航
  *  7 死代码清理（U.debounce / bus.once / bus.listeners / keys.off / keys.clearPage / router.refresh / router.routes / store.persist / store.flush）
- *  8 版本 2.6.9.2 与资源清单一致；断点与脚本数量口径不变
+ *  8 版本 2.6.9.3 与资源清单一致；断点与脚本数量口径不变
  * 运行：NODE_PATH=/home/user/flowin_web/node_modules node tests/round13.test.js
  */
 const fs = require('fs');
@@ -311,16 +311,16 @@ async function run() {
     });
   }
 
-  /* 8. 版本 2.6.9.2 与资源清单一致；断点与脚本数量口径不变 */
+  /* 8. 版本 2.6.9.3 与资源清单一致；断点与脚本数量口径不变 */
   {
     const c = createApp();
     const F = c.F;
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(F.VERSION, '2.6.9.2', '8 F.VERSION = 2.6.9.2');
-    ok(HTML.indexOf('?v=2.6.9.2') >= 0 && HTML.indexOf('?v=2.6.6') < 0, '8 index.html 全部资源 ?v=2.6.9.2');
-    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.2'") >= 0, '8 sw.js 缓存版本 flowin-v2.6.9.2');
-    eq(manifest.version, '2.6.9.2', '8 offline-manifest 版本 2.6.9.2');
+    eq(F.VERSION, '2.6.9.3', '8 F.VERSION = 2.6.9.3');
+    ok(HTML.indexOf('?v=2.6.9.3') >= 0 && HTML.indexOf('?v=2.6.6') < 0, '8 index.html 全部资源 ?v=2.6.9.3');
+    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.3'") >= 0, '8 sw.js 缓存版本 flowin-v2.6.9.3');
+    eq(manifest.version, '2.6.9.3', '8 offline-manifest 版本 2.6.9.3');
     ok(Array.isArray(manifest.assets) && manifest.assets.length >= 40, '8 offline-manifest 资源数量 >= 40');
     eq((HTML.match(/<script\s+src=/g) || []).length, 30, '8 index.html 外部脚本 30 个');
     const layout = fs.readFileSync(path.join(ROOT, 'css/layout.css'), 'utf8');
@@ -330,7 +330,7 @@ async function run() {
     ok(c.pageErrors.length === 0, '8 无页面错误 ' + c.pageErrors.join('|'));
   }
 
-  console.log('\n后勤第十三轮（网页端 v2.6.9.2）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
+  console.log('\n后勤第十三轮（网页端 v2.6.9.3）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
   process.exit(fail ? 1 : 0);
 }
 
