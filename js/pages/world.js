@@ -25,7 +25,7 @@
       var ref = clockRefs[i];
       var cityOff = U.cityOffset(ref.city, now);
       var p = U.cityParts(now, ref.city);
-      ref.analog.set(p.h, p.mi, p.s);
+      ref.analog.set(p.h, p.mi, p.s, showSecond);
       // 500ms 刷新一次：文本没变就不写 DOM（隐藏秒时每分钟才需要改数字，时差/地区/日期同理）
       if (ref.digital) setText(ref.digital, digits(p, showSecond));
       if (ref.diff) setText(ref.diff, U.fmt.offsetDesc(cityOff, lo, p.dayLabel));

@@ -212,7 +212,14 @@
           if (!it) return;
           close();
           if (typeof it.action === 'function') it.action();
-          else if (it.path && F.router) F.router.navigate(it.path);
+          else if (it.path && F.router) {
+            F.router.navigate(it.path);
+            // 从快捷键/页面空白处打开面板时旧焦点是 body，切换路由后给新页一个明确焦点落点
+            if (document.activeElement === document.body) {
+              var target = document.querySelector('#app .page-title[tabindex]') || document.getElementById('app');
+              if (target && target.focus) { try { target.focus({ preventScroll: true }); } catch (e) { try { target.focus(); } catch (e2) {} } }
+            }
+          }
         }
         input.addEventListener('input', function () { sel = 0; render(); });
         input.addEventListener('keydown', function (e) {

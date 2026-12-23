@@ -76,6 +76,14 @@
   }
 
   function bindGlobalEvents() {
+    // 存储写入失败（配额满 / 隐私模式 / localStorage 不可用）不能静默吞掉：节流提示，避免用户以为已保存
+    var lastStorageWarnAt = 0;
+    F.bus.on('storage:failed', function () {
+      var now = Date.now();
+      if (now - lastStorageWarnAt < 8000) return;
+      lastStorageWarnAt = now;
+      try { F.ui.toast('本地存储写入失败，刚才的更改可能无法保存', { type: 'warn', duration: 4000 }); } catch (e) {}
+    });
     // 离开页面 / 切到后台：立刻落盘
     function flushAll() {
       try { store.saveNow(); } catch (e) {}

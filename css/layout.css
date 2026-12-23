@@ -96,7 +96,8 @@
   color: var(--text-secondary);
   border-radius: var(--r-sm);
 }
-.bottom-ico { font-size: 1.2rem; line-height: 1.1; }
+.bottom-ico { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; line-height: 1; }
+.bottom-ico .ico-svg { width: 20px; height: 20px; display: block; }
 .bottom-link.active { color: var(--primary); font-weight: 600; }
 
 /* ---------------- 超宽屏（外接显示器 / 大屏 PC） ---------------- */

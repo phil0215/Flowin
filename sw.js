@@ -6,7 +6,7 @@
  */
 'use strict';
 
-var CACHE_VERSION = 'flowin-v2.6.9.9';
+var CACHE_VERSION = 'flowin-v2.6.9.10';
 var ASSET_MANIFEST = 'offline-manifest.json';
 var FALLBACK_ASSETS = ['index.html', 'offline.html', 'manifest.webmanifest', 'assets/logo.png'];
 
@@ -88,10 +88,9 @@ self.addEventListener('fetch', function (event) {
   if (isNavigate) {
     event.respondWith(
       fetch(req).then(function (res) {
-        if (res && res.ok) {
-          var copy = res.clone();
-          caches.open(CACHE_VERSION).then(function (cache) { cache.put(req, copy).catch(function () {}); });
-        }
+        if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : 'error'));
+        var copy = res.clone();
+        caches.open(CACHE_VERSION).then(function (cache) { cache.put(req, copy).catch(function () {}); });
         return res;
       }).catch(function () {
         return caches.match(req, { ignoreSearch: true }).then(function (hit) {

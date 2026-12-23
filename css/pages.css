@@ -223,6 +223,7 @@
 .analog-tick { stroke: var(--tick); }
 .analog-hand { stroke: var(--text-primary); }
 .analog-hand.second { stroke: var(--primary); }
+.analog.no-second .analog-hand.second { display: none; }
 .analog-pin { fill: var(--primary); }
 
 .world-hero { position: relative; display: flex; align-items: center; gap: 26px; padding: 26px 56px 26px 30px; }
@@ -648,4 +649,21 @@ kbd {
   .world-info { align-items: center; }
   .world-name-line { justify-content: center; }
   .world-analog { width: 104px; height: 104px; }
+}
+
+/* 触屏平板 / 手机热区兜底：pages.css 在 components.css 之后加载，删除钮、步进器等 28–36px 规则会覆盖前层放大；
+ * 统一收口到 ≥44px，桌面指针设备不受影响。 */
+@media (pointer: coarse) {
+  .btn, .btn.sm { min-height: 44px; }
+  .btn.lg { min-height: 50px; }
+  .icon-btn, .world-del, .city-del, .rec-del { width: 44px; height: 44px; }
+  .stepper button, .stepper.sm button, .stepper-btn { width: 44px; height: 44px; }
+  .seg button, .chip, .tab, .mode-chip, .switch, .palette-item, .city-row { min-height: 44px; }
+  .day-btn { min-width: 44px; height: 44px; }
+  .world-del, .city-del { top: 4px; right: 4px; }
+  .city-card { padding-right: 50px; }
+  .rec-row { grid-template-columns: 76px 44px 64px minmax(0, 1fr) 44px; }
+}
+@media (pointer: coarse) and (min-width: 620px) {
+  .rec-row { grid-template-columns: 92px 52px 72px minmax(0, 1fr) 44px; }
 }

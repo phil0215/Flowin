@@ -663,9 +663,8 @@
             F.ui.toast('已添加闹钟 ' + U.fmt.hm(hour, minute), { type: 'ok' });
           }
           close();
-          renderList();
-          refreshPage();
-          // 保存后列表已重绘，modal 关闭时的 lastFocus 指向被移除的旧卡片，焦点会掉回 body：接到刚保存的闹钟
+          // 保存后列表已重绘（store 订阅已调用 renderList / refreshPage），modal 关闭时的 lastFocus 指向被移除的旧卡片，
+          // 焦点会掉回 body：接到刚保存的闹钟；不再重复 renderList / refreshPage 重建第二遍。
           focusAlarmMain(editing && alarm ? alarm.id : (typeof created !== 'undefined' && created ? created.id : 0));
         }
 
@@ -692,8 +691,6 @@
             store.update('alarms', function (list) { return (list || []).filter(function (x) { return x.id !== alarm.id; }); });
             F.ui.toast('已删除');
             close();
-            renderList();
-            refreshPage();
             var afterList = store.get('alarms') || [];
             var nextAlarm = afterList.length ? afterList[Math.min(removedAt < 0 ? 0 : removedAt, afterList.length - 1)] : null;
             focusAlarmMain(nextAlarm ? nextAlarm.id : 0);

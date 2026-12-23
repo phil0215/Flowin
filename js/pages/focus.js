@@ -491,7 +491,8 @@
     if (host.getAttribute('data-chip-sig') !== sig) {
       host.setAttribute('data-chip-sig', sig);
       host.innerHTML = items.map(function (it) {
-        return '<button type="button" class="chip" data-' + attr + '="' + U.esc(String(it.key)) + '">' + U.esc(it.label) + '</button>';
+        return '<button type="button" class="chip" data-' + attr + '="' + U.esc(String(it.key)) + '"' +
+          (it.ariaLabel ? ' aria-label="' + U.esc(it.ariaLabel) + '"' : '') + '>' + U.esc(it.label) + '</button>';
       }).join('');
     }
     U.$$('button[data-' + attr + ']', host).forEach(function (b, i) {
@@ -501,6 +502,7 @@
       if (b.getAttribute('aria-pressed') !== String(on)) b.setAttribute('aria-pressed', String(on));
       if (it.disabled !== undefined && b.disabled !== !!it.disabled) b.disabled = !!it.disabled;
       if (b.textContent !== it.label) b.textContent = it.label;
+      if (it.ariaLabel && b.getAttribute('aria-label') !== it.ariaLabel) b.setAttribute('aria-label', it.ariaLabel);
     });
   }
 
@@ -524,7 +526,7 @@
     q('durMinus').disabled = lockDuration;
     q('durPlus').disabled = lockDuration;
     renderChipRow(q('durPresets'), 'min', DATA.quickMinutes.map(function (m) {
-      return { key: m, label: String(m), active: m === mins, disabled: lockDuration };
+      return { key: m, label: String(m), ariaLabel: m + ' 分钟', active: m === mins, disabled: lockDuration };
     }));
     q('durHint').textContent = '呼吸 ' + rhythmText(DATA.timedRhythm);
 
@@ -726,7 +728,12 @@
     });
     q('btnFlowToggle').addEventListener('click', toggleFlow);
     q('btnFlowReset').addEventListener('click', requestReset);
-    q('fOpenAnalytics').addEventListener('click', function () { F.router.navigate('analytics'); });
+    q('fOpenAnalytics').addEventListener('click', function () {
+      F.router.navigate('analytics');
+      // 触发按钮随旧页 DOM 被移除，路由本身不移动焦点：接到新页可聚焦标题，避免焦点掉回 body
+      var title = document.querySelector('#app .page-title');
+      if (title && title.focus) { try { title.focus({ preventScroll: true }); } catch (e) { try { title.focus(); } catch (e2) {} } }
+    });
     q('durMinus').addEventListener('click', function () { stepDuration(-1); });
     q('durPlus').addEventListener('click', function () { stepDuration(1); });
     q('durPresets').addEventListener('click', function (e) {

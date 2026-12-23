@@ -45,6 +45,9 @@
   function remainOf(t, now) {
     return t.running ? Math.max(0, t.endAt - now) : Math.max(0, t.remainMs);
   }
+  function setText(el, text) {
+    if (el && el.textContent !== text) el.textContent = text;
+  }
 
   /* 响铃状态持久化：计时器到点会先从 timers 移除，如果此时刷新/崩溃，浮层与排队会一起丢；
    * 把正在响的与排队的计时器存到 flowin.v2.timerRing，下次启动恢复浮层，避免「计时结束了但没人告诉我」。 */
@@ -232,14 +235,15 @@
       if (!t) return;
       var remain = remainOf(t, now);
       var timeEl = item.querySelector('.timer-time');
-      if (timeEl) timeEl.textContent = U.fmt.countdown(remain);
+      if (timeEl) setText(timeEl, U.fmt.countdown(remain));
       var fill = item.querySelector('.timer-fill');
       if (fill) {
         var ratio = t.totalSec > 0 ? remain / (t.totalSec * 1000) : 0;
-        fill.style.width = U.clamp(1 - ratio, 0, 1) * 100 + '%';
+        var width = U.clamp(1 - ratio, 0, 1) * 100 + '%';
+        if (fill.style.width !== width) fill.style.width = width;
       }
       var btn = item.querySelector('[data-act="pause"]');
-      if (btn) btn.textContent = t.running ? '暂停' : '继续';
+      if (btn) setText(btn, t.running ? '暂停' : '继续');
     });
   }
 
@@ -250,8 +254,20 @@
     return { h: h, m: m, s: s, total: h * 3600 + m * 60 + s };
   }
 
-  function startFromPicker() {
+  /* 输入超出范围（如 75 分钟）时，实际启动被夹到 59 分，输入框也必须回填真实生效值，避免界面与计时器不一致 */
+  function normalizePicker() {
+    if (!view || !view.mounted) return null;
     var p = readPicker();
+    var hv = String(p.h), mv = String(p.m), sv = String(p.s);
+    if (q('tmHour').value !== hv) q('tmHour').value = hv;
+    if (q('tmMin').value !== mv) q('tmMin').value = mv;
+    if (q('tmSec').value !== sv) q('tmSec').value = sv;
+    return p;
+  }
+
+  function startFromPicker() {
+    var p = normalizePicker();
+    if (!p) return null;
     if (p.total <= 0) { F.ui.toast('请设置计时时长', { type: 'warn' }); return null; }
     var arr = list().slice();
     if (arr.length >= DATA.timerMax) { F.ui.toast('最多同时运行 ' + DATA.timerMax + ' 个计时器', { type: 'warn' }); return null; }
@@ -377,6 +393,11 @@
       syncQuickActive();
     });
     q('timerPicker').addEventListener('input', syncQuickActive);
+    q('timerPicker').addEventListener('change', function (e) {
+      if (!e.target || !e.target.classList || !e.target.classList.contains('num')) return;
+      normalizePicker();
+      syncQuickActive();
+    });
     q('timerList').addEventListener('click', onListClick);
     view.unsubs.push(store.subscribe('timers', function () { renderList(); }));
     renderList();

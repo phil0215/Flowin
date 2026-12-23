@@ -54,19 +54,29 @@
     svg.appendChild(handH); svg.appendChild(handM); svg.appendChild(handS); svg.appendChild(pin);
     wrap.appendChild(svg);
 
-    function rotate(line, deg) {
-      line.setAttribute('transform', 'rotate(' + deg.toFixed(2) + ' 50 50)');
+    var lastRot = { h: '', m: '', s: '' };
+    var showSecond = true;
+    function rotate(line, deg, key) {
+      var tf = 'rotate(' + deg.toFixed(2) + ' 50 50)';
+      if (lastRot[key] === tf) return;
+      lastRot[key] = tf;
+      line.setAttribute('transform', tf);
     }
     return {
       el: wrap,
       svg: svg,
-      set: function (h, m, s) {
+      set: function (h, m, s, showSec) {
         var ha = ((h % 12) + m / 60 + (s || 0) / 3600) * 30;
         var ma = (m + (s || 0) / 60) * 6;
         var sa = (s || 0) * 6;
-        rotate(handH, ha);
-        rotate(handM, ma);
-        rotate(handS, sa);
+        var secOn = showSec !== false;
+        if (secOn !== showSecond) {
+          showSecond = secOn;
+          wrap.classList.toggle('no-second', !secOn);
+        }
+        rotate(handH, ha, 'h');
+        rotate(handM, ma, 'm');
+        if (secOn) rotate(handS, sa, 's');
       }
     };
   }
