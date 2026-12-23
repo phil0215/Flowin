@@ -38,6 +38,8 @@
     for (i = 0; i < cities.length; i++) if (cities[i].id === mainId) { main = cities[i]; break; }
     if (!main && cities.length) main = cities[0];
     var others = cities.filter(function (c) { return !main || c.id !== main.id; });
+    // 第十五轮：≥1000px 宽屏下用「左主城大表盘 + 右其他城市网格」仪表盘布局（CSS 依赖 has-main 才切网格）
+    view.el.classList.toggle('has-main', !!main);
 
     var html = '';
     if (main) {
@@ -243,6 +245,7 @@
       el.removeEventListener('click', onClick);
       el.removeEventListener('keydown', onKeyDown);
       view.unsubs.forEach(function (fn) { try { fn(); } catch (e) {} });
+      el.classList.remove('world-pane', 'has-main');
       view = null;
     };
   }

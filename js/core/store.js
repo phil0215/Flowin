@@ -325,6 +325,12 @@
       var i = a.indexOf(fn); if (i >= 0) a.splice(i, 1);
     },
     saveNow: function () { cancelPending(); ORDER.forEach(persistNow); },
+    /* 第十五轮：只立即落盘指定分片（取消该分片的防抖定时器，不重写其它 6 个分片）。
+     * 旧实现任意分片变更都 saveNow() 全量写 7 个分片 —— 拖一次音量滑杆要写 7 次 JSON。 */
+    flushOne: function (name) {
+      if (timers[name]) { clearTimeout(timers[name]); delete timers[name]; }
+      if (defs[name]) persistNow(name);
+    },
     /* 备份导入：校验后整体替换所有分片 */
     applyData: function (data) {
       if (!isObj(data)) throw new Error('备份数据格式错误');

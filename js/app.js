@@ -155,8 +155,8 @@
     try { if (F.pages.focus && F.pages.focus._restoreSession) F.pages.focus._restoreSession(); } catch (e) { F.errors.push('err', 'restore focus: ' + ((e && e.message) || e), '', 0); }
     try { if (F.pages.stopwatch && F.pages.stopwatch._restoreSession) F.pages.stopwatch._restoreSession(); } catch (e) { F.errors.push('err', 'restore stopwatch: ' + ((e && e.message) || e), '', 0); }
 
-    // 任意分片变更 → 立即落盘（v2 数据量小，直接写 localStorage，避免关页丢数据）
-    store.subscribe('*', function () { try { store.saveNow(); } catch (e) {} });
+    // 任意分片变更 → 只立即落盘该分片（第十五轮由 saveNow 全量 7 分片改为 flushOne，拖滑杆不再整库写）
+    store.subscribe('*', function (name) { try { store.flushOne(name); } catch (e) {} });
     store.subscribe('settings', function () { syncChrome(); });
 
     bindGlobalEvents();

@@ -278,6 +278,10 @@
   function startFlow() {
     if (rt.running) return;
     if (F.timed(rt.mode) && rt.elapsedMs > 0 && rt.remainMs <= 0) {
+      // 第十五轮：完成态点「开始」重新来一轮时，按「当前设置里的默认时长」而不是上一轮的旧 durationMs，
+      // 否则用户在设置页把默认专注 25→35 后再点开始，仍会跑 25 分钟（完成态展示本身保持不变）。
+      var nextDef = defaultMinutesFor(rt.mode) * 60000;
+      if (nextDef > 0) rt.durationMs = nextDef;
       rt.elapsedMs = 0; rt.remainMs = rt.durationMs;
       rt.breathText = '准备'; rt.breathScale = 1; rt.cycleProgress = 0;
     }
@@ -503,8 +507,10 @@
       return '<button type="button" class="chip' + (sd.key === s.soundscape ? ' active' : '') + '" data-amb="' + sd.key + '" aria-pressed="' + (sd.key === s.soundscape) + '">' + U.esc(sd.name) + '</button>';
     }).join('');
     // 不能用 || 兜底：音量拖到 0（静音）是合法值，`0 || 0.5` 会让滑块一跳回 50%
-    var volPct = typeof s.soundVolume === 'number' && isFinite(s.soundVolume) ? s.soundVolume : 0.5;
-    q('ambVol').value = Math.round(volPct * 100);
+    var vol01 = typeof s.soundVolume === 'number' && isFinite(s.soundVolume) ? U.clamp(s.soundVolume, 0, 1) : 0.5;
+    var volPct = Math.round(vol01 * 100);
+    q('ambVol').value = volPct;
+    if (q('ambVolVal')) q('ambVolVal').textContent = volPct + '%';
     renderModes();
   }
 
@@ -536,6 +542,8 @@
     q('fTodayMin').textContent = String(today);
     q('fGoal').textContent = String(goal);
     q('fGoalBar').style.width = Math.min(100, Math.round(today / goal * 100)) + '%';
+    // 第十五轮：今日目标达成时在数字旁亮出「已达成」徽标（原先达成与未达成只差一条等宽进度条，视觉上几乎无感）
+    if (q('fGoalDone')) q('fGoalDone').classList.toggle('hidden', !(goal > 0 && today >= goal));
     q('fStreak').textContent = '连续 ' + st.current + ' 天';
     // 与统计口径一致：只数 ts ∈ (0, now] 的记录（store 允许「今天稍后」的脏记录暂存到次日 0 点，不能算成已完成）
     q('fOpenAnalytics').textContent = '已完成 ' + F.stats.scoped(records, now).length + ' 次心流 ›';
@@ -550,7 +558,7 @@
       '<div class="focus-page">' +
         '<div class="card focus-head">' +
           '<div class="goal-info">' +
-            '<div class="goal-line"><span class="goal-label">今日心流</span> <b id="fTodayMin">0</b> <span class="goal-of">/ <span id="fGoal">60</span> 分钟</span></div>' +
+            '<div class="goal-line"><span class="goal-label">今日心流</span> <b id="fTodayMin">0</b> <span class="goal-of">/ <span id="fGoal">60</span> 分钟</span><span class="goal-done hidden" id="fGoalDone">已达成</span></div>' +
             '<div class="goal-bar"><i id="fGoalBar" style="width:0%"></i></div>' +
           '</div>' +
           '<div class="head-side">' +
@@ -601,7 +609,7 @@
             '<section class="card side-card" id="panelAmbient">' +
               '<h3 class="side-title">环境音</h3>' +
               '<div class="chip-row" id="ambSeg"></div>' +
-              '<label class="vol-row"><span>音量</span><input type="range" id="ambVol" min="0" max="100" step="5" value="50" aria-label="环境音音量"></label>' +
+              '<label class="vol-row"><span>音量</span><input type="range" id="ambVol" min="0" max="100" step="5" value="50" aria-label="环境音音量"><span class="vol-val" id="ambVolVal">50%</span></label>' +
             '</section>' +
           '</aside>' +
         '</div>' +
@@ -662,7 +670,7 @@
       if (!b) return;
       var key = b.getAttribute('data-amb');
       store.update('settings', function (s) { var o = Object.assign({}, s); o.soundscape = key; return o; });
-      syncPanels();
+      // 订阅里的 syncAmbient()/syncPanels() 会同步刷新（原先这里重复调用了一次 syncPanels）
     });
     q('ambVol').addEventListener('input', function (e) {
       var v = U.clamp(Number(e.target.value) / 100, 0, 1);

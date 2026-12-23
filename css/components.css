@@ -148,8 +148,10 @@
 }
 .chip:hover { border-color: var(--primary); }
 .chip.active { background: var(--primary-light); border-color: var(--primary); color: var(--primary); font-weight: 600; }
-.chip .quick-num { font-family: var(--font-num); font-weight: 600; }
-.chip .quick-unit { font-size: 0.6875rem; opacity: 0.8; }
+/* 心流运行中时长档位会 disabled：旧样式与可点态长得一模一样，用户不知道点不动 */
+.chip:disabled { opacity: 0.45; cursor: not-allowed; }
+.chip:hover:disabled { border-color: var(--card-border); }
+.chip.active:hover:disabled { border-color: var(--primary); }
 
 /* ---------------- 分段控件 ---------------- */
 .seg {

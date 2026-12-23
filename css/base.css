@@ -63,17 +63,14 @@ table { border-collapse: collapse; }
 ::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: var(--r-pill); }
 
 /* 通用文本工具 */
-.small { font-size: 0.8125rem; }
 .num, .flow-time, .stopwatch-time, .alarm-now, .timer-time, .ring-clock,
-.world-digital, .world-main-time, .stat-num b, .sw-time {
+.world-digital, .stat-num b {
   font-family: var(--font-num);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
 }
 .block { width: 100%; }
 .spacer { flex: 1 1 auto; }
-.center { text-align: center; }
-.inline { display: inline; }
 
 /* 首屏骨架屏 */
 .boot-skeleton {
