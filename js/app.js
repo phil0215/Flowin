@@ -148,6 +148,10 @@
     // 后台服务：闹钟 / 计时器每秒（每 250ms）判定，跨路由有效
     F.pages.alarm.init();
     F.pages.timer.init();
+    // 第十轮：启动即恢复心流 / 秒表运行会话。旧实现只各自 mount 时恢复：如果直接打开
+    // 分析/设置等路由，模块仍是默认空态，pagehide 的 flushAll 会把空会话写回覆盖存档。
+    try { if (F.pages.focus && F.pages.focus._restoreSession) F.pages.focus._restoreSession(); } catch (e) { F.errors.push('err', 'restore focus: ' + ((e && e.message) || e), '', 0); }
+    try { if (F.pages.stopwatch && F.pages.stopwatch._restoreSession) F.pages.stopwatch._restoreSession(); } catch (e) { F.errors.push('err', 'restore stopwatch: ' + ((e && e.message) || e), '', 0); }
 
     // 任意分片变更 → 立即落盘（v2 数据量小，直接写 localStorage，避免关页丢数据）
     store.subscribe('*', function () { try { store.saveNow(); } catch (e) {} });

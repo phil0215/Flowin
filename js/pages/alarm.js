@@ -499,6 +499,8 @@
             F.ui.toast('已保存', { type: 'ok' });
           } else {
             var list = (store.get('alarms') || []).slice();
+            // 与 store.loadAlarms 的 100 条上限同口径：满载时明确拒绝，不能写入后被清洗掉却提示“已添加”
+            if (list.length >= 100) { F.ui.toast('闹钟数量已达上限（最多 100 个）', { type: 'warn' }); return; }
             var maxId = 0; list.forEach(function (x) { if (x.id > maxId) maxId = x.id; });
             var created = Object.assign({ id: maxId + 1, enabled: true }, base);
             list.push(created);

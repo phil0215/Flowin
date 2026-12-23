@@ -110,7 +110,8 @@
       if (mode === 3) return '周末';
       days = days || [];
       var selected = DATA.dayOrder.filter(function (d) { return days.indexOf(d) >= 0; });
-      if (selected.length === 0) return '单次';
+      // 自定义重复未选任何一天时不能显示成“单次”（会误导用户以为是一次性闹钟）
+      if (selected.length === 0) return '未选重复日';
       return '每周' + selected.map(function (d) { return DATA.dayLabels[d]; }).join('、');
     },
     durationText: function (sec) {

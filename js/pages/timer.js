@@ -212,19 +212,27 @@
   }
 
   function toggleTimer(id) {
-    var arr = list().slice(), now = nowFn();
+    var arr = list().slice(), now = nowFn(), finished = null;
     for (var i = 0; i < arr.length; i++) {
       var t = arr[i];
       if (t.id !== id) continue;
       if (t.running) {
         var remain = Math.max(0, t.endAt - now);
+        // 倒计时恰好归零时点「暂停」：旧实现存成 remain=0 的暂停态，永不响；直接按结束处理
+        if (remain <= 0) { finished = t; arr.splice(i, 1); break; }
         arr[i] = Object.assign({}, t, { running: false, remainMs: remain, endAt: 0 });
       } else {
-        arr[i] = Object.assign({}, t, { running: true, endAt: now + Math.max(0, t.remainMs) });
+        if (!(t.remainMs > 0)) { finished = t; arr.splice(i, 1); break; }
+        arr[i] = Object.assign({}, t, { running: true, endAt: now + t.remainMs });
       }
       break;
     }
     store.set('timers', arr);
+    if (finished) {
+      var done = Object.assign({}, finished, { running: false, remainMs: 0, endAt: 0 });
+      if (ringing) { pending.push(done); saveRingState(); }
+      else startRinging(done);
+    }
   }
 
   function cancelTimer(id) {

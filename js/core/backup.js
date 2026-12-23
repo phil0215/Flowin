@@ -27,7 +27,20 @@
       if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return { ok: false, error: '备份内容不是对象' };
       if (obj.app !== 'Flowin') return { ok: false, error: '不是 Flowin（随心流）备份文件' };
       if (Number(obj.schema) !== DATA.schema) return { ok: false, error: '备份版本不匹配（需要 schema ' + DATA.schema + '）' };
-      if (!obj.data || typeof obj.data !== 'object') return { ok: false, error: '备份缺少 data 字段' };
+      if (!obj.data || typeof obj.data !== 'object' || Array.isArray(obj.data)) return { ok: false, error: '备份缺少 data 字段' };
+      // 第十轮：空 data / 乱结构不能算合法备份。旧实现只看 typeof data === 'object'，
+      // 一个 {"app":"Flowin","schema":2,"data":{}} 或 {foo:1} 会被导入并把整套数据清空。
+      var d = obj.data;
+      var hasCore = ['settings', 'records', 'cities', 'alarms', 'timers'].some(function (k) {
+        return Object.prototype.hasOwnProperty.call(d, k);
+      });
+      if (!hasCore) return { ok: false, error: '备份不包含可导入的数据' };
+      if (d.settings !== undefined && (!d.settings || typeof d.settings !== 'object' || Array.isArray(d.settings))) return { ok: false, error: '备份 settings 格式错误' };
+      if (d.records !== undefined && !Array.isArray(d.records)) return { ok: false, error: '备份 records 格式错误' };
+      if (d.cities !== undefined && !Array.isArray(d.cities)) return { ok: false, error: '备份 cities 格式错误' };
+      if (d.alarms !== undefined && !Array.isArray(d.alarms)) return { ok: false, error: '备份 alarms 格式错误' };
+      if (d.timers !== undefined && !Array.isArray(d.timers)) return { ok: false, error: '备份 timers 格式错误' };
+      if (d.snooze !== undefined && !Array.isArray(d.snooze)) return { ok: false, error: '备份 snooze 格式错误' };
       return { ok: true };
     },
     importData: function (obj) {

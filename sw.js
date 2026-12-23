@@ -6,7 +6,7 @@
  */
 'use strict';
 
-var CACHE_VERSION = 'flowin-v2.6.3';
+var CACHE_VERSION = 'flowin-v2.6.4';
 var ASSET_MANIFEST = 'offline-manifest.json';
 var FALLBACK_ASSETS = ['index.html', 'offline.html', 'manifest.webmanifest', 'assets/logo.png'];
 

@@ -209,7 +209,13 @@
       remain = Math.max(0, Math.min(total * 1000, remain));
       if (running) {
         if (!isFinite(endAt) || endAt <= 0) { running = false; endAt = 0; }
-        else remain = Math.max(0, endAt - Date.now());
+        else {
+          // 剩余时间不得超过总时长：坏 endAt / 系统时钟回拨产生的「比总时长还长」倒计时
+          // 以前原样进 UI，会出现 99:99 且进度环饱和；这里按总时长夹取并把 endAt 重新锚定。
+          var nowTs = Date.now();
+          remain = Math.max(0, Math.min(total * 1000, endAt - nowTs));
+          endAt = nowTs + remain;
+        }
       } else endAt = 0;
       out.push({ id: id, totalSec: total, remainMs: remain, endAt: running ? endAt : 0, running: running });
     }

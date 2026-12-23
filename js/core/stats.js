@@ -45,11 +45,11 @@
   }
   function todayMinutes(records, now) {
     var k = ymd(now), sum = 0;
-    for (var i = 0; i < records.length; i++) if (ymd(records[i].ts) === k) sum += records[i].minutes;
+    for (var i = 0; i < records.length; i++) if (records[i].ts <= now && ymd(records[i].ts) === k) sum += records[i].minutes;
     return sum;
   }
   function weekMinutes(records, now) {
-    // 周一为一周开始
+    // 周一为一周开始；未来时间戳的记录不计入本周（坏时钟/导入脏数据不能提前透支统计）
     var today = startOfDay(now);
     var dow = (new Date(today).getDay() + 6) % 7;
     var mon = addDays(today, -dow);
@@ -57,7 +57,7 @@
     var sum = 0;
     for (var i = 0; i < records.length; i++) {
       var ts = records[i].ts;
-      if (ts >= mon && ts < next) sum += records[i].minutes;
+      if (ts >= mon && ts < next && ts <= now) sum += records[i].minutes;
     }
     return sum;
   }
@@ -65,7 +65,7 @@
     var today = startOfDay(now);
     var dow = (new Date(today).getDay() + 6) % 7;
     var mon = addDays(today, -dow), next = addDays(mon, 7), n = 0;
-    for (var i = 0; i < records.length; i++) if (records[i].ts >= mon && records[i].ts < next) n++;
+    for (var i = 0; i < records.length; i++) if (records[i].ts >= mon && records[i].ts < next && records[i].ts <= now) n++;
     return n;
   }
 
@@ -76,7 +76,7 @@
     var cur = 0;
     var d = m[ymd(today)] ? today : addDays(today, -1);
     while (m[ymd(d)]) { cur++; d = addDays(d, -1); }
-    var keys = Object.keys(m).sort();
+    var keys = Object.keys(m).sort().filter(function (k) { return parseYmd(k) <= today; });
     var longest = 0, run = 0, prev = null;
     for (var i = 0; i < keys.length; i++) {
       var dayTs = parseYmd(keys[i]);
@@ -126,8 +126,8 @@
     var days = [];
     for (var i = 0; i < weeks * 7; i++) {
       var ts = addDays(start, i), k = ymd(ts);
-      var o = m[k] || { minutes: 0, count: 0 };
       var future = ts > today;
+      var o = future ? { minutes: 0, count: 0 } : (m[k] || { minutes: 0, count: 0 });
       days.push({ date: k, ts: ts, minutes: o.minutes, count: o.count, future: future, level: future ? -1 : levelOf(o.minutes) });
     }
     return { weeks: weeks, days: days, start: start, end: today };
@@ -188,6 +188,8 @@
   function summary(records, now) {
     now = now || Date.now();
     records = Array.isArray(records) ? records : [];
+    // 第十轮：未来时间戳记录（导入脏数据/系统时钟回拨）不得计入任何统计与连续天数
+    records = records.filter(function (r) { return r && isFinite(r.ts) && r.ts <= now; });
     var totalMin = totalMinutes(records);
     var mm = modeMinutes(records);
     var tags = tagMinutes(records);
