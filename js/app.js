@@ -67,9 +67,15 @@
 
   function bindGlobalEvents() {
     // 离开页面 / 切到后台：立刻落盘
-    global.addEventListener('pagehide', function () { try { store.saveNow(); } catch (e) {} });
+    function flushAll() {
+      try { store.saveNow(); } catch (e) {}
+      // 心流 / 秒表的运行会话也立刻落盘（刷新/关页不丢进度）
+      try { if (F.pages && F.pages.focus && F.pages.focus._saveSession) F.pages.focus._saveSession(true); } catch (e) {}
+      try { if (F.pages && F.pages.stopwatch && F.pages.stopwatch._saveSession) F.pages.stopwatch._saveSession(true); } catch (e) {}
+    }
+    global.addEventListener('pagehide', flushAll);
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'hidden') { try { store.saveNow(); } catch (e) {} }
+      if (document.visibilityState === 'hidden') flushAll();
     });
 
     // 安装到桌面（PWA）

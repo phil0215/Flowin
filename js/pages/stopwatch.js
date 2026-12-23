@@ -9,6 +9,48 @@
   var sw = { running: false, startedAt: 0, elapsedMs: 0, laps: [], lapStart: 0 };
   var view = null;
 
+  /* 会话持久化（刷新/重开浏览器不丢）：键 flowin.v2.swSession；running 用绝对 startedAt，刷新后按真实时间继续走 */
+  var SW_KEY = 'swSession';
+  var lastSaveAt = 0;
+  var restored = false;
+
+  function saveSession(force) {
+    if (!F.storage) return;
+    var now = Date.now();
+    if (!force && now - lastSaveAt < 1000) return;
+    lastSaveAt = now;
+    F.storage.set(SW_KEY, {
+      running: sw.running, startedAt: sw.startedAt, elapsedMs: sw.elapsedMs,
+      laps: sw.laps, lapStart: sw.lapStart, savedAt: now
+    });
+  }
+
+  function restoreSession() {
+    if (restored) return;
+    restored = true;
+    if (!F.storage) return;
+    var s = F.storage.get(SW_KEY, null);
+    if (!s || typeof s !== 'object') return;
+    var elapsedSaved = Number(s.elapsedMs);
+    sw.elapsedMs = elapsedSaved >= 0 ? elapsedSaved : 0;
+    sw.running = s.running === true;
+    var startedAt = Number(s.startedAt);
+    sw.startedAt = (sw.running && startedAt > 0) ? startedAt : 0;
+    if (sw.running && sw.startedAt <= 0) sw.startedAt = Date.now();
+    var lapStart = Number(s.lapStart);
+    sw.lapStart = lapStart >= 0 ? lapStart : 0;
+    var laps = [];
+    if (Array.isArray(s.laps)) {
+      s.laps.slice(0, 200).forEach(function (l) {
+        if (!l || typeof l !== 'object') return;
+        var lapMs = Number(l.lapMs), totalMs = Number(l.totalMs);
+        if (!(lapMs >= 0) || !(totalMs >= 0)) return;
+        laps.push({ n: laps.length + 1, lapMs: lapMs, totalMs: totalMs });
+      });
+    }
+    sw.laps = laps;
+  }
+
   function elapsed(now) {
     now = now || Date.now();
     return sw.running ? sw.elapsedMs + Math.max(0, now - sw.startedAt) : sw.elapsedMs;
@@ -23,6 +65,7 @@
       sw.startedAt = Date.now();
       sw.running = true;
     }
+    saveSession(true);
     syncButtons();
   }
   function lap() {
@@ -32,6 +75,7 @@
     sw.lapStart = total;
     renderLaps();
     syncButtons();
+    saveSession(true);
   }
   function reset() {
     sw.running = false;
@@ -39,6 +83,7 @@
     sw.elapsedMs = 0;
     sw.laps = [];
     sw.lapStart = 0;
+    saveSession(true);
     if (view && view.mounted) {
       view.el.querySelector('#swTime').textContent = U.fmt.stopwatch(0);
       renderLaps();
@@ -78,6 +123,7 @@
   }
 
   function mount(el, ctx) {
+    restoreSession();
     el.innerHTML =
       '<div class="sw-layout">' +
         '<section class="card stopwatch-card">' +
@@ -107,6 +153,7 @@
       var t = q('swTime');
       var text = U.fmt.stopwatch(elapsed());
       if (t && t.textContent !== text) t.textContent = text;
+      if (sw.running) saveSession(false);
       view.raf = raf(frame);
     }
     view.raf = raf(frame);
@@ -116,10 +163,14 @@
       view.mounted = false;
       try { caf(view.raf); } catch (e) {}
       try { unKey(); } catch (e) {}
+      saveSession(true);
       view = null;
     };
   }
 
   F.pages = F.pages || {};
-  F.pages.stopwatch = { mount: mount, _state: sw, _elapsed: elapsed, _toggle: toggle, _lap: lap, _reset: reset };
+  F.pages.stopwatch = {
+    mount: mount, _state: sw, _elapsed: elapsed, _toggle: toggle, _lap: lap, _reset: reset,
+    _saveSession: saveSession, _restoreSession: restoreSession
+  };
 })(window);

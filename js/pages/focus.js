@@ -15,6 +15,11 @@
   };
   var view = null;
 
+  /* 会话持久化（刷新/重开浏览器不丢）：键 flowin.v2.focusSession，与鸿蒙端 flowin_flow 快照同构 */
+  var SESSION_KEY = 'focusSession';
+  var lastSaveAt = 0;
+  var restored = false;
+
   function settings() { return store.get('settings'); }
   function modeOf(mode) { return DATA.modes[mode] || DATA.modes[0]; }
   function modeName(mode) { return modeOf(mode).name; }
@@ -93,6 +98,88 @@
     return '准备开始 · ' + rhythmText();
   }
 
+  /* ---------------- 会话持久化 ---------------- */
+  function saveSession(force) {
+    if (!F.storage) return;
+    var now = Date.now();
+    if (!force && now - lastSaveAt < 2000) return;
+    lastSaveAt = now;
+    F.storage.set(SESSION_KEY, {
+      mode: rt.mode, running: rt.running, elapsedMs: rt.elapsedMs, durationMs: rt.durationMs,
+      rhythmIndex: rt.rhythmIndex, moodIndex: rt.moodIndex, tag: rt.tag, savedAt: now
+    });
+  }
+
+  /* 刷新/重开浏览器后恢复上次会话：运行中的按真实离开时间补算；离开期间已到点则按完成时刻补记一条 */
+  function restoreSession() {
+    if (restored) return;
+    restored = true;
+    if (!F.storage) return;
+    var s = F.storage.get(SESSION_KEY, null);
+    if (!s || typeof s !== 'object') return;
+    var mode = Number(s.mode);
+    if (!(mode >= 0 && mode < DATA.modes.length) || Math.floor(mode) !== mode) return;
+    var dur = Number(s.durationMs);
+    var dflt = defaultMinutesFor(mode);
+    if (!isFinite(dflt) || dflt < 1 || dflt > 120) dflt = 25;
+    if (!(dur >= 60000 && dur <= 120 * 60000)) dur = dflt * 60000;
+    var elapsedSaved = Number(s.elapsedMs);
+    if (!(elapsedSaved >= 0)) elapsedSaved = 0;
+    var savedAt = Number(s.savedAt);
+    if (!(savedAt > 0)) savedAt = 0;
+    var away = savedAt > 0 ? Math.max(0, Date.now() - savedAt) : 0;
+    rt.mode = mode;
+    rt.rhythmIndex = U.clampInt(Number(s.rhythmIndex) || 0, 0, DATA.rhythms.length - 1);
+    rt.moodIndex = U.clampInt(Number(s.moodIndex) || 0, 0, DATA.moods.length - 1);
+    rt.tag = typeof s.tag === 'string' && DATA.tags.indexOf(s.tag) >= 0 ? s.tag : '专注';
+    rt.durationMs = dur;
+    rt.lastTickAt = 0;
+    rt.breathScale = 1;
+    rt.cycleProgress = 0;
+    rt.leftAt = 0;
+    if (F.timed(mode)) {
+      if (s.running === true) {
+        var elapsed = elapsedSaved + away;
+        if (elapsed >= dur) {
+          rt.elapsedMs = dur;
+          rt.remainMs = 0;
+          rt.running = false;
+          rt.breathText = '完 成';
+          var doneAt = savedAt > 0 ? savedAt + Math.max(0, dur - Math.min(elapsedSaved, dur)) : Date.now();
+          var rec = { ts: doneAt, mode: mode, minutes: Math.max(1, Math.round(dur / 60000)), tag: rt.tag };
+          store.update('records', function (list) { return [rec].concat(list || []).slice(0, 10000); });
+          // 完成态立刻覆盖旧快照，避免再次刷新时用 running=true 的旧快照重复补记
+          saveSession(true);
+        } else {
+          rt.elapsedMs = Math.min(elapsedSaved, dur);
+          rt.remainMs = dur - rt.elapsedMs;
+          rt.running = true;
+          rt.breathText = '准备';
+          // 离开期间交给 mount 后的下一次 tick 补算（到点照常走 complete：提示音/振动/toast）
+          rt.leftAt = savedAt;
+        }
+      } else {
+        rt.elapsedMs = Math.min(elapsedSaved, dur);
+        rt.remainMs = Math.max(0, dur - rt.elapsedMs);
+        rt.running = false;
+        rt.breathText = rt.remainMs <= 0 && elapsedSaved >= dur ? '完 成' : '准备';
+      }
+    } else {
+      var el2 = elapsedSaved + (s.running === true ? away : 0);
+      rt.elapsedMs = el2;
+      rt.running = s.running === true;
+      rt.remainMs = dur;
+      rt.breathText = '准备';
+      if (rt.running) {
+        var b = computeBreath(el2);
+        rt.breathScale = b.breathScale;
+        rt.breathText = b.breathText;
+        rt.cycleProgress = b.cycleProgress;
+      }
+    }
+    // 不在这里落盘：计时恢复态把离开期间交给下一次 tick 补算，此刻写盘会把旧 elapsed 配新 savedAt
+  }
+
   /* ---------------- 运行 ---------------- */
   function syncAll() {
     if (!view || !view.mounted) return;
@@ -118,6 +205,7 @@
         complete();
       }
     }
+    saveSession(false);
   }
 
   function complete() {
@@ -136,6 +224,7 @@
     F.notify.vibrate([60, 40, 60]);
     F.notify.show('心流完成', modeName(rt.mode) + ' · ' + minutes + ' 分钟', { tag: 'flowin-done' });
     F.ui.toast('完成一次' + modeName(rt.mode) + ' · ' + minutes + ' 分钟', { type: 'ok' });
+    saveSession(true);
     if (view && view.mounted) renderHead();
   }
 
@@ -151,6 +240,7 @@
     F.audio.unlock();
     if (s.soundEnabled && s.soundscape !== 'none') F.audio.setAmbient(s.soundscape, s.soundVolume);
     F.wake.request();
+    saveSession(true);
     syncAll();
   }
   function pauseFlow() {
@@ -159,6 +249,7 @@
     rt.lastTickAt = 0;
     F.audio.stopAmbient();
     F.wake.release();
+    saveSession(true);
     syncAll();
   }
   function toggleFlow() { if (rt.running) pauseFlow(); else startFlow(); }
@@ -176,6 +267,7 @@
     rt.cycleProgress = 0;
     F.audio.stopAmbient();
     F.wake.release();
+    saveSession(true);
     syncAll();
   }
   function setMode(mode) {
@@ -199,6 +291,7 @@
     if (key) {
       store.update('settings', function (s) { var o = Object.assign({}, s); o[key] = nextMinutes; return o; });
     }
+    saveSession(true);
     syncAll();
   }
   function stepDuration(delta) {
@@ -213,6 +306,7 @@
       rt.elapsedMs = 0; rt.breathText = '准备'; rt.breathScale = 1; rt.cycleProgress = 0;
     }
     store.update('settings', function (s) { var o = Object.assign({}, s); o.rhythm = i; return o; });
+    saveSession(true);
     syncAll();
   }
 
@@ -296,6 +390,7 @@
   function q(id) { return view.el.querySelector('#' + id); }
 
   function mount(el, ctx) {
+    restoreSession();
     el.innerHTML =
       '<div class="focus-page">' +
         '<div class="card focus-head">' +
@@ -384,12 +479,14 @@
       var b = e.target.closest ? e.target.closest('[data-mood]') : null;
       if (!b) return;
       rt.moodIndex = Number(b.getAttribute('data-mood'));
+      saveSession(true);
       syncPanels(); updateFrameUI();
     });
     q('tagSeg').addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('[data-tag]') : null;
       if (!b) return;
       rt.tag = b.getAttribute('data-tag');
+      saveSession(true);
       syncPanels();
     });
     q('ambSeg').addEventListener('click', function (e) {
@@ -444,6 +541,7 @@
       view.unsubs.forEach(function (fn) { try { fn(); } catch (e) {} });
       try { unKey(); } catch (e) {}
       if (rt.running) rt.leftAt = Date.now();
+      saveSession(true);
       view = null;
     };
   }
@@ -463,6 +561,8 @@
     _pause: pauseFlow,
     _stepDuration: stepDuration,
     _applyDuration: applyDuration,
-    _selectRhythm: selectRhythm
+    _selectRhythm: selectRhythm,
+    _saveSession: saveSession,
+    _restoreSession: restoreSession
   };
 })(window);
