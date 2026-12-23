@@ -146,7 +146,15 @@
     unsubs.push(store.subscribe('settings', render));
     render();
 
+    // 跨午夜自动刷新：统计页整夜挂在平板上，过了 0 点「今日 / 本周 / 近 7 天 / 热力图」必须切到新的一天
+    var lastDay = U.fmt.ymd(new Date(Date.now()));
+    var dayTimer = setInterval(function () {
+      var k = U.fmt.ymd(new Date(Date.now()));
+      if (k !== lastDay) { lastDay = k; render(); }
+    }, 15000);
+
     return function cleanup() {
+      clearInterval(dayTimer);
       el.removeEventListener('click', onClick);
       unsubs.forEach(function (fn) { try { fn(); } catch (e) {} });
     };

@@ -70,15 +70,18 @@
       return { id: id, totalSec: totalSec };
     }
     var r = sanitize(saved.ringing);
-    if (!r) { try { F.storage.remove(RING_KEY); } catch (e) {} return; }
-    ringing = r;
-    pending = [];
+    var rest = [];
     if (Array.isArray(saved.pending)) {
       for (var i = 0; i < saved.pending.length; i++) {
         var p = sanitize(saved.pending[i]);
-        if (p) pending.push(p);
+        if (p) rest.push(p);
       }
     }
+    // 存档损坏 / 旧格式：只有排队没有「正在响」时把队首提上来，不能把用户等着的计时提示整队扔掉
+    if (!r) r = rest.shift() || null;
+    if (!r) { try { F.storage.remove(RING_KEY); } catch (e) {} return; }
+    ringing = r;
+    pending = rest.slice(0, DATA.timerMax || 5);
     var s = store.get('settings');
     if (s.timerRingtone !== DATA.ringtoneSilent) F.audio.startAlarmLoop();
     F.notify.show('计时结束', U.fmt.durationText(ringing.totalSec), { tag: 'flowin-timer' });

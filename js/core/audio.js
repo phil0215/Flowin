@@ -72,11 +72,19 @@
     ambient.lfoGain = null;
   }
 
+  /* 增益平滑过渡：20ms 内渐变到目标值，快速拖音量也不「啪」地跳；节点不支持 setTargetAtTime 时退回直接赋值 */
+  function setGainSmooth(param, val) {
+    if (!param) return;
+    try {
+      if (typeof param.setTargetAtTime === 'function' && ctx && typeof ctx.currentTime === 'number') param.setTargetAtTime(val, ctx.currentTime, 0.02);
+      else param.value = val;
+    } catch (e) { try { param.value = val; } catch (e2) {} }
+  }
   /* 只调增益，不重建噪声源：拖动音量滑块时不再每次 input 都停止并重造 2.5s 噪声，避免断音/爆音 */
   function applyAmbientVolume() {
-    var v = Math.max(0.0001, ambient.volume);
-    if (ambient.gain) { try { ambient.gain.gain.value = v * 0.55; } catch (e) {} }
-    if (ambient.lfoGain) { try { ambient.lfoGain.gain.value = Math.max(0.0001, ambient.volume * 0.28); } catch (e) {} }
+    if (!ambient.gain) return;
+    setGainSmooth(ambient.gain.gain, Math.max(0.0001, ambient.volume * 0.55));
+    if (ambient.lfoGain) setGainSmooth(ambient.lfoGain.gain, Math.max(0.0001, ambient.volume * 0.28));
   }
 
   function buildAmbient(key) {

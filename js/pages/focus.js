@@ -502,7 +502,9 @@
     q('ambSeg').innerHTML = DATA.soundscapes.map(function (sd) {
       return '<button type="button" class="chip' + (sd.key === s.soundscape ? ' active' : '') + '" data-amb="' + sd.key + '" aria-pressed="' + (sd.key === s.soundscape) + '">' + U.esc(sd.name) + '</button>';
     }).join('');
-    q('ambVol').value = Math.round((s.soundVolume || 0.5) * 100);
+    // 不能用 || 兜底：音量拖到 0（静音）是合法值，`0 || 0.5` 会让滑块一跳回 50%
+    var volPct = typeof s.soundVolume === 'number' && isFinite(s.soundVolume) ? s.soundVolume : 0.5;
+    q('ambVol').value = Math.round(volPct * 100);
     renderModes();
   }
 
@@ -615,7 +617,8 @@
       if (!b) return;
       var next = Number(b.getAttribute('data-mode'));
       if (next === rt.mode) return;
-      if (!rt.running && rt.elapsedMs === 0) { setMode(next); return; }
+      // 计时型已完成（remainMs=0）的会话没有可丢的进度：直接切，不再弹「还有进度」确认吓人
+      if (!hasActiveProgress()) { setMode(next); return; }
       if (modeSwitchPending) return;
       modeSwitchPending = true;
       F.ui.confirm({
@@ -679,12 +682,18 @@
 
     renderHead();
     syncAmbient();
+    // 恢复运行态（刷新 / 重开浏览器）回到心流页时同样要守住屏幕常亮，不能只在 startFlow 里申请
+    if (rt.running && F.wake && F.wake.request) F.wake.request('focus');
     syncPanels();
     updateFrameUI();
 
+    var headDay = U.fmt.ymd(new Date(Date.now()));
     function frame() {
       if (!view || !view.mounted) return;
       if (rt.running) tick(Date.now());
+      // 跨午夜自动刷新「今日心流 / 连续天数」：夜里挂着页面过了 0 点，数字不能还停在昨天
+      var todayKey = U.fmt.ymd(new Date(Date.now()));
+      if (todayKey !== headDay) { headDay = todayKey; renderHead(); }
       updateFrameUI();
       view.raf = raf(frame);
     }

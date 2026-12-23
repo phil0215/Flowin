@@ -165,6 +165,13 @@
           }).join('');
         }
         input.addEventListener('input', draw);
+        input.addEventListener('keydown', function (e) {
+          if (e.key !== 'Enter') return;
+          e.preventDefault();
+          if (!String(input.value || '').trim()) return;
+          var first = host.querySelector('.city-row:not(.added)');
+          if (first) first.click();
+        });
         host.addEventListener('click', function (e) {
           var row = e.target.closest ? e.target.closest('[data-name]') : null;
           if (row) addCityByName(row.getAttribute('data-name'), close);
