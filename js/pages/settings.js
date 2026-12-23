@@ -31,10 +31,10 @@
 
         '<section class="card set-card">' +
           '<h2 class="section-title">心流</h2>' +
-          '<div class="set-row"><span class="set-label">默认专注时长</span>' + stepper('focusMin', 1) + '</div>' +
-          '<div class="set-row"><span class="set-label">默认休息时长</span>' + stepper('restMin', 1) + '</div>' +
-          '<div class="set-row"><span class="set-label">默认睡眠时长</span>' + stepper('sleepMin', 1) + '</div>' +
-          '<div class="set-row"><span class="set-label">每日目标</span>' + stepper('dailyGoal', 15) + '</div>' +
+          '<div class="set-row"><span class="set-label">默认专注时长</span>' + stepper('focusMin', 1, '默认专注时长') + '</div>' +
+          '<div class="set-row"><span class="set-label">默认休息时长</span>' + stepper('restMin', 1, '默认休息时长') + '</div>' +
+          '<div class="set-row"><span class="set-label">默认睡眠时长</span>' + stepper('sleepMin', 1, '默认睡眠时长') + '</div>' +
+          '<div class="set-row"><span class="set-label">每日目标</span>' + stepper('dailyGoal', 15, '每日目标') + '</div>' +
           '<div class="set-row"><span class="set-label">默认呼吸节奏</span>' +
             '<select class="input slim" data-select="rhythm" aria-label="默认呼吸节奏">' + optionList(DATA.rhythms.map(function (r, i) { return { value: i, label: r.name }; }), 0) + '</select></div>' +
           '<div class="set-row"><span class="set-label">进度条样式</span>' +
@@ -90,11 +90,11 @@
       '</div>';
   }
 
-  function stepper(key, size) {
+  function stepper(key, size, label) {
     return '<div class="stepper sm" data-step="' + key + '" data-step-size="' + size + '">' +
-      '<button type="button" data-delta="-1" aria-label="减少">−</button>' +
+      '<button type="button" data-delta="-1" aria-label="' + U.esc('减少' + (label || '')) + '">−</button>' +
       '<span class="stepper-val" data-val-for="' + key + '"></span>' +
-      '<button type="button" data-delta="1" aria-label="增加">+</button></div>';
+      '<button type="button" data-delta="1" aria-label="' + U.esc('增加' + (label || '')) + '">+</button></div>';
   }
 
   function openDiagnostics() {

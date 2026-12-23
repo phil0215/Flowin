@@ -114,7 +114,13 @@
       title: '重置秒表',
       body: '将清空已计时时长和全部计次，无法恢复。',
       okText: '重置', danger: true
-    }).then(function (ok) { if (ok) reset(); });
+    }).then(function (ok) {
+      if (!ok) return;
+      reset();
+      // 重置后「重置」按钮随即禁用，焦点交给稳定的开始/继续按钮，不留在禁用控件上
+      var t = view && view.mounted ? q('swToggle') : null;
+      if (t && t.focus) { try { t.focus({ preventScroll: true }); } catch (e) { try { t.focus(); } catch (e2) {} } }
+    });
   }
   /* 清空全部数据 / 导入备份后：复位运行态，不把旧会话写回存储 */
   function resetForDataReset() {
@@ -198,7 +204,15 @@
 
     view = { el: el, mounted: true, raf: 0 };
     q('swToggle').addEventListener('click', toggle);
-    q('swLap').addEventListener('click', lap);
+    q('swLap').addEventListener('click', function () {
+      lap();
+      // 第 200 次计次后「计次」按钮变为禁用，焦点交给开始/暂停按钮
+      var l = q('swLap');
+      if (l && l.disabled) {
+        var t = q('swToggle');
+        if (t && t.focus) { try { t.focus({ preventScroll: true }); } catch (e) { try { t.focus(); } catch (e2) {} } }
+      }
+    });
     q('swReset').addEventListener('click', requestReset);
     q('swCopyLaps').addEventListener('click', copyLaps);
     var unKey = F.keys.page('Space', function () { toggle(); return true; });

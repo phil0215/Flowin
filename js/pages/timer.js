@@ -181,6 +181,21 @@
   /* ---------------- 页面 ---------------- */
   function q(id) { return view.el.querySelector('#' + id); }
 
+  function focusTimerControl(id) {
+    if (!view || !view.mounted) return;
+    var b = id ? view.el.querySelector('.timer-item[data-id="' + id + '"] [data-act="pause"]') : null;
+    if (!b) b = view.el.querySelector('.timer-item [data-act="pause"]');
+    if (!b) b = q('btnTimerStart');
+    if (b && b.focus) { try { b.focus({ preventScroll: true }); } catch (e) { try { b.focus(); } catch (e2) {} } }
+  }
+
+  function focusTimerAfterCancel(pos) {
+    if (!view || !view.mounted) return;
+    var arr = list();
+    var target = arr.length ? arr[Math.min(Math.max(pos, 0), arr.length - 1)] : null;
+    focusTimerControl(target ? target.id : 0);
+  }
+
   function renderList() {
     if (!view || !view.mounted) return;
     var arr = list();
@@ -193,15 +208,16 @@
       return;
     }
     host.innerHTML = arr.map(function (t) {
+      var label = U.esc(U.fmt.durationText(t.totalSec));
       return '<div class="card timer-item" data-id="' + t.id + '" data-total="' + t.totalSec + '">' +
         '<div class="timer-main">' +
           '<div class="timer-time" data-remain="' + t.id + '">' + U.fmt.countdown(remainOf(t, nowFn())) + '</div>' +
-          '<div class="timer-total">共 ' + U.esc(U.fmt.durationText(t.totalSec)) + '</div>' +
+          '<div class="timer-total">共 ' + label + '</div>' +
         '</div>' +
         '<div class="timer-bar"><i class="timer-fill" style="width:0%"></i></div>' +
         '<div class="timer-actions">' +
-          '<button type="button" class="btn ghost sm" data-act="pause" data-id="' + t.id + '">' + (t.running ? '暂停' : '继续') + '</button>' +
-          '<button type="button" class="btn ghost sm" data-act="cancel" data-id="' + t.id + '">取消</button>' +
+          '<button type="button" class="btn ghost sm" data-act="pause" data-id="' + t.id + '" aria-label="' + (t.running ? '暂停 ' : '继续 ') + label + '计时器">' + (t.running ? '暂停' : '继续') + '</button>' +
+          '<button type="button" class="btn ghost sm" data-act="cancel" data-id="' + t.id + '" aria-label="移除 ' + label + '计时器">取消</button>' +
         '</div>' +
       '</div>';
     }).join('');
@@ -292,13 +308,17 @@
     if (!t) return;
     if (cancelPending[id]) return;
     cancelPending[id] = true;
+    var arrBefore = list(), removeAt = 0;
+    for (var i = 0; i < arrBefore.length; i++) if (arrBefore[i].id === id) { removeAt = i; break; }
     F.ui.confirm({
       title: '移除计时器',
       body: '将移除这个计时器（剩余 ' + U.fmt.durationText(Math.ceil(remainOf(t, nowFn()) / 1000)) + '），无法恢复。',
       okText: '移除', cancelText: '保留', danger: true
     }).then(function (ok) {
       delete cancelPending[id];
-      if (ok) cancelTimer(id);
+      if (!ok) return;
+      cancelTimer(id);
+      focusTimerAfterCancel(removeAt);
     });
   }
 
@@ -307,8 +327,11 @@
     if (!b) return;
     var id = Number(b.getAttribute('data-id'));
     var act = b.getAttribute('data-act');
-    if (act === 'pause') toggleTimer(id);
-    else if (act === 'cancel') requestCancelTimer(id);
+    if (act === 'pause') {
+      toggleTimer(id);
+      // 列表重绘后旧按钮已被移除，焦点接回同一计时器控件；若恰好结束并弹出响铃浮层，让浮层自己接管焦点
+      if (!F.ui.overlayGet('timerRingOverlay')) focusTimerControl(id);
+    } else if (act === 'cancel') requestCancelTimer(id);
   }
 
   function syncQuickActive() {

@@ -47,12 +47,13 @@
       recHtml = '<div class="rec-list">' + recent.map(function (item) {
         var r = item.r;
         var m = DATA.modes[r.mode] || DATA.modes[0];
+        var delLabel = '删除 ' + recWhen(r.ts) + ' ' + m.name + ' ' + r.minutes + ' 分钟记录';
         return '<div class="rec-row">' +
           '<span class="rec-when">' + recWhen(r.ts) + '</span>' +
           '<span class="rec-mode">' + U.esc(m.name) + '</span>' +
           '<span class="rec-min">' + r.minutes + ' 分钟</span>' +
           '<span class="rec-tag">' + U.esc(r.mode === 0 ? (r.tag || '专注') : (r.tag && r.tag !== '专注' ? r.tag : m.name)) + '</span>' +
-          '<button type="button" class="icon-btn rec-del" data-i="' + item.i + '" aria-label="删除这条记录">✕</button>' +
+          '<button type="button" class="icon-btn rec-del" data-i="' + item.i + '" aria-label="' + U.esc(delLabel) + '">✕</button>' +
         '</div>';
       }).join('') + '</div>';
     }
@@ -63,7 +64,7 @@
       : '还没有记录。完成一次计时型心流（专注 / 休息 / 睡眠）后，这里会自动生成统计。';
 
     return '' +
-      '<div class="page-head"><h1 class="page-title">专注分析</h1></div>' +
+      '<div class="page-head"><h1 class="page-title" tabindex="-1">专注分析</h1></div>' +
       '<div class="stat-grid">' +
         '<div class="card stat-card">' +
           '<div class="stat-label">今日心流</div>' +
@@ -99,6 +100,18 @@
     function render() { el.innerHTML = buildHtml(); }
     function recordCount() { return (store.get('records') || []).length; }
 
+    function focusAfterRender(target) {
+      if (target && target.focus) { try { target.focus({ preventScroll: true }); } catch (e) { try { target.focus(); } catch (e2) {} } }
+    }
+    function focusRecordsContext(prevPos) {
+      var rows = U.$$('.rec-del', el);
+      if (rows.length) {
+        focusAfterRender(rows[Math.min(Math.max(prevPos, 0), rows.length - 1)]);
+        return;
+      }
+      focusAfterRender(el.querySelector('.page-title'));
+    }
+
     function onClick(e) {
       var t = e.target;
       if (!t.closest) return;
@@ -107,6 +120,7 @@
         var idx = Number(del.getAttribute('data-i'));
         var target = (store.get('records') || [])[idx];
         if (!target || recPending) return;
+        var prevPos = U.$$('.rec-del', el).indexOf(del);
         recPending = true;
         F.ui.confirm({
           title: '删除这条记录',
@@ -125,6 +139,8 @@
             });
           });
           F.ui.toast('已删除该条记录');
+          // store 订阅已同步重绘列表，旧删除按钮失效：焦点接回同位置记录，删空则落到页标题
+          focusRecordsContext(prevPos);
         });
         return;
       }
@@ -137,6 +153,8 @@
             if (!ok) return;
             store.set('records', []);
             F.ui.toast('已清空心流记录');
+            // 清空后按钮已随列表消失，焦点落到可聚焦页标题而不是 body
+            focusAfterRender(el.querySelector('.page-title'));
           });
       }
     }

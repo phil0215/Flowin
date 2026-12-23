@@ -33,7 +33,12 @@
     var tabsEl = el.querySelector('.tabs');
     tabsEl.addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('[data-tab]') : null;
-      if (b) F.router.navigate('clock/' + b.getAttribute('data-tab'));
+      if (!b) return;
+      var nextKey = b.getAttribute('data-tab');
+      F.router.navigate('clock/' + nextKey);
+      // 路由重挂后旧标签按钮已移除：焦点接回新激活标签，键盘与读屏不丢位置
+      var nb = el.querySelector ? el.querySelector('.tabs [data-tab="' + nextKey + '"]') : null;
+      if (nb && nb.focus) nb.focus();
     });
     // WAI-ARIA 标签页键盘规范：左右方向键在四个子页间循环切换、Home/End 到首尾，焦点跟随新激活标签
     tabsEl.addEventListener('keydown', function (e) {

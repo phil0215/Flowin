@@ -433,6 +433,10 @@
   /* ---------------- 页面 ---------------- */
   function q(id) { return view.el.querySelector('#' + id); }
 
+  function setText(el, text) {
+    if (el && el.textContent !== text) el.textContent = text;
+  }
+
   function missedDesc(a) {
     if (!U.isValidDateStr(a.date)) return '已错过';
     var p = String(a.date).split('-');
@@ -444,14 +448,14 @@
     var nowTs = nowFn();
     U.$$('.alarm-when', view.el).forEach(function (el) {
       var a = findAlarm(Number(el.getAttribute('data-when')));
-      if (!a) { el.textContent = ''; return; }
-      if (a.enabled && ringing && ringing.alarm && ringing.alarm.id === a.id) { el.textContent = '响铃中'; return; }
+      if (!a) { setText(el, ''); return; }
+      if (a.enabled && ringing && ringing.alarm && ringing.alarm.id === a.id) { setText(el, '响铃中'); return; }
       if (!a.enabled) {
-        el.textContent = (a.missed && a.repeatMode === 0) ? missedDesc(a) : '已关闭';
+        setText(el, (a.missed && a.repeatMode === 0) ? missedDesc(a) : '已关闭');
         return;
       }
       var desc = nextDesc(a, nowTs);
-      el.textContent = desc ? '下次 ' + desc : '已开启';
+      setText(el, desc ? '下次 ' + desc : '已开启');
     });
   }
 
@@ -468,19 +472,27 @@
     if (!view || !view.mounted) return;
     var s = store.get('settings');
     var now = new Date(nowFn());
-    var nowEl = q('alarmNow'); if (nowEl) nowEl.textContent = U.fmt.hm(now.getHours(), now.getMinutes());
+    var nowEl = q('alarmNow'); if (nowEl) setText(nowEl, U.fmt.hm(now.getHours(), now.getMinutes()));
     var secEl = q('alarmNowSec');
-    if (secEl) { secEl.textContent = ':' + U.pad(now.getSeconds()); secEl.classList.toggle('hidden', s.showSecond === false); }
-    var dateEl = q('alarmDate'); if (dateEl) dateEl.textContent = U.fmt.dateCN(now) + ' ' + U.fmt.weekday(now);
+    if (secEl) {
+      setText(secEl, ':' + U.pad(now.getSeconds()));
+      var hideSec = s.showSecond === false;
+      if (secEl.classList.contains('hidden') !== hideSec) secEl.classList.toggle('hidden', hideSec);
+    }
+    var dateEl = q('alarmDate'); if (dateEl) setText(dateEl, U.fmt.dateCN(now) + ' ' + U.fmt.weekday(now));
     var nextEl = q('alarmNextText');
     if (nextEl) {
       var nextTxt = nextAlarmSummary(now.getTime());
-      nextEl.textContent = nextTxt;
-      nextEl.classList.toggle('has-alarm', nextTxt.indexOf('下次闹钟') === 0);
+      setText(nextEl, nextTxt);
+      var hasNext = nextTxt.indexOf('下次闹钟') === 0;
+      if (nextEl.classList.contains('has-alarm') !== hasNext) nextEl.classList.toggle('has-alarm', hasNext);
     }
     updateWhen();
     var btn = q('btnNotify');
-    if (btn) btn.classList.toggle('hidden', !(F.notify.supported && F.notify.permission() === 'default'));
+    if (btn) {
+      var hideNotify = !(F.notify.supported && F.notify.permission() === 'default');
+      if (btn.classList.contains('hidden') !== hideNotify) btn.classList.toggle('hidden', hideNotify);
+    }
   }
 
   function renderList() {
@@ -501,7 +513,7 @@
           '<div class="alarm-meta"><span class="alarm-label">' + U.esc(a.label) + '</span><span class="alarm-repeat">' + U.esc(U.fmt.repeatText(a.repeatMode, a.repeatDays)) + '</span></div>' +
           '<div class="alarm-when" data-when="' + a.id + '"></div>' +
         '</div>' +
-        '<label class="switch" title="开启 / 关闭"><input type="checkbox" class="alarm-toggle" data-id="' + a.id + '"' + (a.enabled ? ' checked' : '') + ' aria-label="开关闹钟"><span class="switch-track"></span></label>' +
+        '<label class="switch" title="开启 / 关闭"><input type="checkbox" class="alarm-toggle" data-id="' + a.id + '"' + (a.enabled ? ' checked' : '') + ' aria-label="' + U.esc('开关闹钟 ' + hm(a) + (a.label ? ' ' + a.label : '')) + '"><span class="switch-track"></span></label>' +
       '</div>';
     }).join('');
     updateWhen();
@@ -704,9 +716,14 @@
   function onListChange(e) {
     var t = e.target;
     if (!t || !t.classList || !t.classList.contains('alarm-toggle')) return;
-    toggleAlarm(Number(t.getAttribute('data-id')), !!t.checked);
-    renderList();
-    refreshPage();
+    var id = Number(t.getAttribute('data-id'));
+    var ok = toggleAlarm(id, !!t.checked);
+    // 启用非法「自定义重复但一天没选」时 toggleAlarm 返回 false，需要重绘把复选框恢复原状态；
+    // 正常切换由 store 订阅重绘。两种情况都把焦点接回新复选框，列表重绘不再把焦点甩回 body。
+    if (!ok) { renderList(); refreshPage(); }
+    if (!view || !view.mounted) return;
+    var cb = view.el.querySelector('.alarm-toggle[data-id="' + id + '"]');
+    if (cb && cb.focus) { try { cb.focus({ preventScroll: true }); } catch (e) { try { cb.focus(); } catch (e2) {} } }
   }
   function onListKeyDown(e) {
     if (e.key !== 'Enter' && e.key !== ' ') return;

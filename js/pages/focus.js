@@ -464,12 +464,44 @@
   /* ---------------- 页面渲染 ---------------- */
   function renderModes() {
     var host = q('focusModes');
-    host.innerHTML = DATA.modes.map(function (m) {
-      var active = m.id === rt.mode;
-      return '<button type="button" role="tab" id="focusMode-' + m.id + '" class="mode-chip' + (active ? ' active' : '') + '" data-mode="' + m.id + '" aria-selected="' + active + '" aria-controls="focusStage" tabindex="' + (active ? '0' : '-1') + '">' + U.esc(m.name) + '</button>';
-    }).join('');
+    if (!host) return;
+    var sig = DATA.modes.map(function (m) { return m.id + ':' + m.name; }).join('\u0001');
+    // 页签按钮原地更新，不再每次 syncPanels 都重建整组 DOM：既保留键盘焦点，也避免拖音量时反复重排。
+    if (host.getAttribute('data-modes-sig') !== sig) {
+      host.setAttribute('data-modes-sig', sig);
+      host.innerHTML = DATA.modes.map(function (m) {
+        return '<button type="button" role="tab" id="focusMode-' + m.id + '" class="mode-chip" data-mode="' + m.id + '" aria-controls="focusStage">' + U.esc(m.name) + '</button>';
+      }).join('');
+    }
+    U.$$('button[role="tab"]', host).forEach(function (b, i) {
+      var active = DATA.modes[i].id === rt.mode;
+      if (b.classList.contains('active') !== active) b.classList.toggle('active', active);
+      b.setAttribute('aria-selected', active ? 'true' : 'false');
+      b.setAttribute('tabindex', active ? '0' : '-1');
+    });
     var stage = q('focusStage');
     if (stage) stage.setAttribute('aria-labelledby', 'focusMode-' + rt.mode);
+  }
+
+  /* 通用 chip 行：选项集合不变时只更新 active / disabled / aria-pressed，保留原按钮与焦点；
+   * 避免滑一次音量就把时长、节奏、情绪、标签、环境音五组按钮全部 innerHTML 重写。 */
+  function renderChipRow(host, attr, items) {
+    if (!host) return;
+    var sig = items.map(function (it) { return String(it.key); }).join('\u0001');
+    if (host.getAttribute('data-chip-sig') !== sig) {
+      host.setAttribute('data-chip-sig', sig);
+      host.innerHTML = items.map(function (it) {
+        return '<button type="button" class="chip" data-' + attr + '="' + U.esc(String(it.key)) + '">' + U.esc(it.label) + '</button>';
+      }).join('');
+    }
+    U.$$('button[data-' + attr + ']', host).forEach(function (b, i) {
+      var it = items[i];
+      var on = !!it.active;
+      if (b.classList.contains('active') !== on) b.classList.toggle('active', on);
+      if (b.getAttribute('aria-pressed') !== String(on)) b.setAttribute('aria-pressed', String(on));
+      if (it.disabled !== undefined && b.disabled !== !!it.disabled) b.disabled = !!it.disabled;
+      if (b.textContent !== it.label) b.textContent = it.label;
+    });
   }
 
   function syncPanels() {
@@ -491,30 +523,30 @@
     var lockDuration = rt.running || (rt.elapsedMs > 0 && (!timed || rt.remainMs > 0));
     q('durMinus').disabled = lockDuration;
     q('durPlus').disabled = lockDuration;
-    q('durPresets').innerHTML = DATA.quickMinutes.map(function (m) {
-      return '<button type="button" class="chip' + (m === mins ? ' active' : '') + '" data-min="' + m + '" aria-pressed="' + (m === mins) + '"' + (lockDuration ? ' disabled' : '') + '>' + m + '</button>';
-    }).join('');
+    renderChipRow(q('durPresets'), 'min', DATA.quickMinutes.map(function (m) {
+      return { key: m, label: String(m), active: m === mins, disabled: lockDuration };
+    }));
     q('durHint').textContent = '呼吸 ' + rhythmText(DATA.timedRhythm);
 
-    q('rhythmSeg').innerHTML = DATA.rhythms.map(function (r, i) {
-      return '<button type="button" class="chip' + (i === rt.rhythmIndex ? ' active' : '') + '" data-rhythm="' + i + '" aria-pressed="' + (i === rt.rhythmIndex) + '">' + U.esc(r.name) + '</button>';
-    }).join('');
+    renderChipRow(q('rhythmSeg'), 'rhythm', DATA.rhythms.map(function (r, i) {
+      return { key: i, label: r.name, active: i === rt.rhythmIndex };
+    }));
     q('rhythmInfo').textContent = '当前节奏：' + DATA.rhythms[U.clampInt(rt.rhythmIndex, 0, DATA.rhythms.length - 1)].name + '（' + rhythmText() + '）';
 
-    q('moodSeg').innerHTML = DATA.moods.map(function (m, i) {
-      return '<button type="button" class="chip' + (i === rt.moodIndex ? ' active' : '') + '" data-mood="' + i + '" aria-pressed="' + (i === rt.moodIndex) + '">' + U.esc(m.name) + '</button>';
-    }).join('');
+    renderChipRow(q('moodSeg'), 'mood', DATA.moods.map(function (m, i) {
+      return { key: i, label: m.name, active: i === rt.moodIndex };
+    }));
     q('moodTip').textContent = DATA.moods[U.clampInt(rt.moodIndex, 0, DATA.moods.length - 1)].tip;
 
     var tagTitle = q('tagTitle');
     if (tagTitle) tagTitle.textContent = rt.mode === 0 ? '专注标签' : '记录标签';
-    q('tagSeg').innerHTML = tagsForMode(rt.mode).map(function (t) {
-      return '<button type="button" class="chip' + (t === rt.tag ? ' active' : '') + '" data-tag="' + U.esc(t) + '" aria-pressed="' + (t === rt.tag) + '">' + U.esc(t) + '</button>';
-    }).join('');
+    renderChipRow(q('tagSeg'), 'tag', tagsForMode(rt.mode).map(function (t) {
+      return { key: t, label: t, active: t === rt.tag };
+    }));
 
-    q('ambSeg').innerHTML = DATA.soundscapes.map(function (sd) {
-      return '<button type="button" class="chip' + (sd.key === s.soundscape ? ' active' : '') + '" data-amb="' + sd.key + '" aria-pressed="' + (sd.key === s.soundscape) + '">' + U.esc(sd.name) + '</button>';
-    }).join('');
+    renderChipRow(q('ambSeg'), 'amb', DATA.soundscapes.map(function (sd) {
+      return { key: sd.key, label: sd.name, active: sd.key === s.soundscape };
+    }));
     // 不能用 || 兜底：音量拖到 0（静音）是合法值，`0 || 0.5` 会让滑块一跳回 50%
     var vol01 = typeof s.soundVolume === 'number' && isFinite(s.soundVolume) ? U.clamp(s.soundVolume, 0, 1) : 0.5;
     var volPct = Math.round(vol01 * 100);
