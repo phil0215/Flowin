@@ -25,7 +25,7 @@
   background: var(--surface-2);
   overflow: hidden;
 }
-.goal-bar i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--primary); transition: width 300ms ease; }
+.goal-bar i { display: block; height: 100%; border-radius: var(--r-pill); background: var(--primary-fill); transition: width 300ms ease; }
 /* 宽屏下今日目标条不再拉成 1000px 荧光棒：限宽 340px，达成后在数字旁出「已达成」 */
 .focus-head .goal-bar { max-width: 340px; }
 .goal-done {
@@ -67,7 +67,7 @@
   -webkit-tap-highlight-color: transparent;
 }
 .mode-chip:hover { color: var(--text-primary); border-color: var(--primary); }
-.mode-chip.active { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); font-weight: 600; }
+.mode-chip.active { background: var(--primary-fill); border-color: var(--primary-fill); color: var(--primary-ink); font-weight: 600; }
 
 .focus-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start; }
 
@@ -311,7 +311,7 @@
 .timer-time { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 1.6rem; font-weight: 700; line-height: 1.2; }
 .timer-total { font-size: 0.75rem; color: var(--text-secondary); white-space: nowrap; }
 .timer-bar { height: 6px; border-radius: var(--r-pill); background: var(--surface-2); overflow: hidden; }
-.timer-fill { display: block; height: 100%; border-radius: var(--r-pill); background: var(--primary); transition: width 240ms linear; }
+.timer-fill { display: block; height: 100%; border-radius: var(--r-pill); background: var(--primary-fill); transition: width 240ms linear; }
 .timer-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
 /* =========================================================
@@ -396,7 +396,7 @@
   overflow: hidden;
 }
 .bar-fill { width: 100%; border-radius: var(--r-xs) var(--r-xs) 0 0; background: var(--ring-on-2); opacity: 0.65; }
-.bar-col.today .bar-fill { background: var(--primary); opacity: 1; }
+.bar-col.today .bar-fill { background: var(--primary-fill); opacity: 1; }
 .bar-label { font-size: 0.75rem; color: var(--text-secondary); white-space: nowrap; }
 .bar-col.today .bar-label { color: var(--primary); font-weight: 600; }
 
@@ -420,7 +420,7 @@
 .dist-row { display: grid; grid-template-columns: 96px 1fr 128px; gap: 10px; align-items: center; font-size: 0.8125rem; }
 .dist-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dist-bar { display: block; height: 8px; border-radius: var(--r-pill); background: var(--surface-2); overflow: hidden; }
-.dist-fill { display: block; height: 100%; border-radius: var(--r-pill); background: var(--primary); }
+.dist-fill { display: block; height: 100%; border-radius: var(--r-pill); background: var(--primary-fill); }
 .dist-fill.fill-hour { background: var(--ring-on-2); }
 .dist-fill.fill-tag { background: var(--ring-on-2); opacity: 0.72; }
 .dist-val { font-family: var(--font-num); font-size: 0.75rem; color: var(--text-secondary); text-align: right; white-space: nowrap; }

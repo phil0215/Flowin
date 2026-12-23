@@ -1,6 +1,6 @@
 /* 随心流 Flowin · 设计令牌（浅色 / 深色 / 字号档）
- * 颜色口径与鸿蒙端 Theme.ets 对齐：浅色 page #F5F6F8 / card #FFFFFF / primary #0A59F7；深色 page #1D2129 / card #2A2E36 / primary #4A90FF。
- * 规则：纯色背景、无渐变、无装饰、统一圆角，深浅色同步维护。
+ * 颜色口径与鸿蒙端 Theme.ets 对齐：浅色 page #F5F6F8 / card #FFFFFF / primary #0A59F7；深色 page #1D2129 / card #2A2E36 / primary #6EA6FF。
+ * 规则：纯色背景、无渐变、无装饰、统一圆角，深浅色同步维护；正文字号 ≥ 0.75rem 的文本与背景对比达到 WCAG AA 4.5:1，实心蓝/红按钮用 --primary-fill / --danger-fill。
  */
 :root {
   --font-sans: "HarmonyOS Sans SC", "HarmonyOS Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, "Noto Sans CJK SC", sans-serif;
@@ -34,19 +34,22 @@
 
   --primary: #0A59F7;
   --primary-press: #0846C4;
+  --primary-fill: #0A59F7;   /* 实心蓝底控件用色：与白字对比 5.55:1 */
   --primary-light: #E8F0FF;
   --primary-ink: #FFFFFF;
 
-  --accent-red: #F53F3F;
+  --accent-red: #C92A1F;     /* 红色文字/图标：在白底 5.48:1、浅红底 4.80:1 */
+  --danger-fill: #C92A1F;    /* 红色实心按钮：与白字对比 5.48:1 */
+  --danger-press: #A82218;
   --accent-red-light: #FFECE8;
-  --ok: #00A82D;
+  --ok: #00761E;             /* 成功文字：在浅绿底 5.52:1 */
   --ok-light: #E8FFEA;
-  --warn: #D25F00;
+  --warn: #A64B00;
   --warn-light: #FFF3E5;
 
   --text-primary: #1D2129;
-  --text-secondary: #6B7280;
-  --text-tertiary: #A9AEB8;
+  --text-secondary: #525B69;
+  --text-tertiary: #636C7A;
   --divider: #EFF0F3;
   --tick: #C9D2E3;
 
@@ -84,12 +87,15 @@
   --surface-2: #333842;
   --surface-3: #404652;
 
-  --primary: #4A90FF;
-  --primary-press: #3B7CE0;
+  --primary: #6EA6FF;        /* 深色下的蓝色文字/描边：卡片底 5.55:1、浅蓝底 5.18:1 */
+  --primary-press: #2864C9;
+  --primary-fill: #2F70E0;   /* 深色实心蓝底控件用色：与白字对比 4.65:1，避免亮蓝底白字发虚 */
   --primary-light: #1B3355;
   --primary-ink: #FFFFFF;
 
   --accent-red: #F76560;
+  --danger-fill: #C92A1F;    /* 红色实心按钮：与白字对比 5.48:1 */
+  --danger-press: #A82218;
   --accent-red-light: #3D2426;
   --ok: #43CF63;
   --ok-light: #1D3526;
@@ -97,8 +103,8 @@
   --warn-light: #3C2C1B;
 
   --text-primary: #E5E6EB;
-  --text-secondary: #A6A9B0;
-  --text-tertiary: #6B7280;
+  --text-secondary: #B2B6BF;
+  --text-tertiary: #9CA3B1;
   --divider: #363A42;
   --tick: #4A5160;
 

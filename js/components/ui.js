@@ -36,6 +36,8 @@
 
   function usableFocus(el) {
     if (!el || typeof el.focus !== 'function' || !document.contains(el)) return false;
+    // body/documentElement 虽然能 focus()，但拿不回可见焦点；若把它当“可恢复焦点”，关闭弹层后就会跳过页标题兜底。
+    if (el === document.body || el === document.documentElement) return false;
     if (el.disabled) return false;
     try { if (el.closest && el.closest('.hidden, [hidden]')) return false; } catch (e) {}
     return true;
@@ -179,8 +181,17 @@
         if (remaining) {
           var topBtn = remaining.querySelector('.btn.primary') || remaining.querySelector('button');
           if (topBtn && topBtn.focus) topBtn.focus();
-        } else if (prevFocus && prevFocus.focus && document.contains(prevFocus)) {
+        } else if (usableFocus(prevFocus)) {
           prevFocus.focus();
+        }
+        // 响铃时焦点在 body（快捷键打开、触屏/未聚焦按钮）或原按钮已被移除：关闭后不能让焦点悬空在 body。
+        if (document.activeElement === document.body) {
+          if (modals.length) {
+            var modalFirst = focusablesIn(modals[modals.length - 1].box)[0];
+            if (modalFirst && modalFirst.focus) modalFirst.focus();
+          } else {
+            focusPageFallback();
+          }
         }
       } catch (e) {}
     }
