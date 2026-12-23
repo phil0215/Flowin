@@ -270,31 +270,31 @@
     if (init._done) return;
     init._done = true;
     global.addEventListener('keydown', function (e) {
+      // 全屏浮层（响铃）z-index 800 高于模态框 200，键盘焦点陷阱与 Esc 必须先作用于最上层浮层；
+      // 否则弹层下还开着确认框时闹钟/计时器响起，Tab 会把焦点抢到浮层底下，Esc 关掉的是被遮住的模态框。
+      var ov = topOverlayEl();
       if (e.key === 'Tab') {
+        if (ov) { trapFocus(ov, e); return; }
         if (modals.length) {
           var topM = modals[modals.length - 1];
           trapFocus(topM.box, e);
-          return;
         }
-        var ovTab = topOverlayEl();
-        if (ovTab) trapFocus(ovTab, e);
         return;
       }
       if (e.key !== 'Escape' && e.key !== 'Esc') return;
+      if (ov) {
+        if (e.preventDefault) e.preventDefault();
+        // 响铃等全屏浮层：Esc 等价于点击主按钮（停止），不绕过业务停止逻辑
+        var primary = ov.querySelector('.btn.primary') || ov.querySelector('button');
+        if (primary) primary.click();
+        else overlayClose(ov.id);
+        return;
+      }
       if (modals.length) {
         var top = modals[modals.length - 1];
         if (top.opts && top.opts.dismissible === false) return;
         if (e.preventDefault) e.preventDefault();
         top.close();
-        return;
-      }
-      // 响铃等全屏浮层：Esc 等价于点击主按钮（停止），不绕过业务停止逻辑
-      var ov = topOverlayEl();
-      if (ov) {
-        var primary = ov.querySelector('.btn.primary') || ov.querySelector('button');
-        if (primary) primary.click();
-        else overlayClose(ov.id);
-        if (e.preventDefault) e.preventDefault();
       }
     });
   }

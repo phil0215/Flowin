@@ -124,7 +124,7 @@
     if (!ringing && !pending.length) { lastRingSaveAt = 0; F.storage.remove(RING_KEY); return; }
     lastRingSaveAt = nowFn();
     F.storage.set(RING_KEY, {
-      ringing: ringing ? { alarmId: ringing.alarm.id, left: ringing.left } : null,
+      ringing: ringing ? { alarmId: ringing.alarm.id, left: ringing.left, snoozeAt: ringing.snoozeAt || 0 } : null,
       pending: pending.map(function (p) { return { alarmId: p.alarm.id, left: p.left }; }),
       savedAt: lastRingSaveAt
     });
@@ -157,7 +157,9 @@
       var ra = findAlarm(Number(saved.ringing.alarmId));
       if (ra && ra.enabled) {
         ringingId = ra.id;
-        restoredRinging = { alarm: ra, left: clampRingLeft(ra, saved.ringing.left) };
+        var sAt = Number(saved.ringing.snoozeAt);
+        if (!isFinite(sAt) || sAt <= 0 || Math.abs(nowTs - sAt) > 86400000) sAt = 0;
+        restoredRinging = { alarm: ra, left: clampRingLeft(ra, saved.ringing.left), snoozeAt: sAt };
       }
     }
     var restoredPending = [];
@@ -173,7 +175,7 @@
     if (restoredRinging) {
       pending = restoredPending;
       lastMinuteKey = minuteKeyOf(new Date(nowTs));
-      startRinging(restoredRinging.alarm, restoredRinging.left);
+      startRinging(restoredRinging.alarm, restoredRinging.left, restoredRinging.snoozeAt || 0);
       return;
     }
     if (restoredPending.length) {
@@ -186,12 +188,16 @@
     F.storage.remove(RING_KEY);
   }
 
-  function startRinging(alarm, left) {
+  function startRinging(alarm, left, snoozeAt) {
     if (!alarm) return;
-    ringing = { alarm: U.clone(alarm), left: left == null ? alarm.snoozeTimes : left };
+    var sAt = Number(snoozeAt);
+    if (!isFinite(sAt) || sAt <= 0) sAt = 0;
+    ringing = { alarm: U.clone(alarm), left: left == null ? alarm.snoozeTimes : left, snoozeAt: sAt };
     if (ringing.alarm.ringtone !== DATA.ringtoneSilent) F.audio.startAlarmLoop('alarm');
     F.notify.vibrate([200, 100, 200, 100, 200]);
-    F.notify.show('闹钟', hm(alarm) + ' · ' + alarm.label, { tag: 'flowin-alarm-' + alarm.id });
+    var showAt = sAt ? new Date(sAt) : null;
+    var showHM = showAt ? U.fmt.hm(showAt.getHours(), showAt.getMinutes()) : hm(alarm);
+    F.notify.show('闹钟', showHM + ' · ' + alarm.label, { tag: 'flowin-alarm-' + alarm.id });
     renderRingOverlay();
     saveRingState();
   }
@@ -202,9 +208,11 @@
     var now = new Date(nowFn());
     var canSnooze = ringing.left > 0 && a.snoozeMinutes > 0;
     var snoozeAt = canSnooze ? new Date(now.getTime() + a.snoozeMinutes * 60000) : null;
+    var firedSnooze = Number(ringing.snoozeAt) > 0 ? new Date(Number(ringing.snoozeAt)) : null;
+    var clockText = firedSnooze ? U.fmt.hm(firedSnooze.getHours(), firedSnooze.getMinutes()) : hm(a);
     var html = '<div class="ring-screen" role="alertdialog" aria-modal="true" aria-label="闹钟响铃">' +
-      '<div class="ring-clock">' + hm(a) + '</div>' +
-      '<div class="ring-label">' + U.esc(a.label) + ' · ' + U.esc(U.fmt.repeatText(a.repeatMode, a.repeatDays)) + '</div>' +
+      '<div class="ring-clock">' + clockText + '</div>' +
+      '<div class="ring-label">' + U.esc(a.label) + ' · ' + U.esc(U.fmt.repeatText(a.repeatMode, a.repeatDays)) + (firedSnooze ? ' · 稍后提醒' : '') + '</div>' +
       '<div class="ring-date" id="ringDate">' + U.esc(U.fmt.dateCN(now) + ' ' + U.fmt.weekday(now)) + '</div>' +
       '<div class="ring-actions">' +
         (canSnooze ? '<button type="button" class="btn ghost lg" id="ringSnooze">稍后提醒（' + U.fmt.hm(snoozeAt.getHours(), snoozeAt.getMinutes()) + ' 再响 · 剩 ' + ringing.left + ' 次）</button>' : '') +
@@ -341,7 +349,7 @@
       var entry = q[0];
       store.set('snooze', q.slice(1));
       var alarm = findAlarm(entry.alarmId);
-      if (alarm && alarm.enabled) startRinging(alarm, entry.left);
+      if (alarm && alarm.enabled) startRinging(alarm, entry.left, entry.fireAt);
       else drainRings(nowTs);
     }
   }

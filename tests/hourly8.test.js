@@ -1,11 +1,11 @@
 'use strict';
-/* 随心流 Flowin v2 · 每小时吐槽整改 #8（网页端 v2.6.9.3，基于并行 v2.6.9.3）
+/* 随心流 Flowin v2 · 每小时吐槽整改 #8（网页端 v2.6.9.4，基于并行 v2.6.9.4）
  * 本轮只做与并行更新不重复的增量修复：
  *  1 闹钟与多计时器同时响铃：铃声按 owner 引用计数，停任一方不把另一方静音（双向验证）
  *  2 闹钟响铃浮层停留后「稍后提醒」目标时刻与日期实时刷新（含跨午夜）
  *  3 计时器响铃快照 30 秒心跳续期（既有 6 小时 TTL 内刷新不丢响铃）与超长时长夹到 24 小时
  *  4 命令面板 combobox 可访问名称 + aria-activedescendant 随方向键/无结果同步
- *  5 版本 2.6.9.3 与资源清单一致
+ *  5 版本 2.6.9.4 与资源清单一致
  * 运行：NODE_PATH=/tmp/flowin_test/node_modules node tests/hourly8.test.js
  */
 const fs = require('fs');
@@ -185,13 +185,13 @@ function alarm(o) {
 /* 5. 版本与资源 */
 {
   const c = createApp();
-  eq(c.F.VERSION, '2.6.9.3', '5 F.VERSION = 2.6.9.3');
-  ok(HTML.indexOf('?v=2.6.9.3') >= 0 && HTML.indexOf('?v=2.6.8') < 0, '5 index 全部资源版本 2.6.9.3');
+  eq(c.F.VERSION, '2.6.9.4', '5 F.VERSION = 2.6.9.4');
+  ok(HTML.indexOf('?v=2.6.9.4') >= 0 && HTML.indexOf('?v=2.6.8') < 0, '5 index 全部资源版本 2.6.9.4');
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.3'") >= 0, '5 SW 缓存版本 2.6.9.3');
+  ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.4'") >= 0, '5 SW 缓存版本 2.6.9.4');
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-  eq(manifest.version, '2.6.9.3', '5 offline-manifest 版本 2.6.9.3');
+  eq(manifest.version, '2.6.9.4', '5 offline-manifest 版本 2.6.9.4');
 }
 
-console.log('\n每小时吐槽整改 #8（网页端 v2.6.9.3）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
+console.log('\n每小时吐槽整改 #8（网页端 v2.6.9.4）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
 process.exit(fail ? 1 : 0);

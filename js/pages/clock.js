@@ -22,14 +22,40 @@
       '<div class="page-head"><h1 class="page-title">时钟</h1></div>' +
       '<div class="tabs" role="tablist" aria-label="时钟功能">' +
         TABS.map(function (t) {
-          return '<button type="button" role="tab" class="tab' + (t.key === tab ? ' active' : '') + '" data-tab="' + t.key + '" aria-selected="' + (t.key === tab) + '">' + U.esc(t.name) + '</button>';
+          var active = t.key === tab;
+          return '<button type="button" role="tab" id="clockTab-' + t.key + '" class="tab' + (active ? ' active' : '') +
+            '" data-tab="' + t.key + '" aria-selected="' + active + '" aria-controls="clockHost" tabindex="' + (active ? '0' : '-1') + '">' +
+            U.esc(t.name) + '</button>';
         }).join('') +
       '</div>' +
-      '<div id="clockHost" class="clock-host"></div>';
+      '<div id="clockHost" class="clock-host" role="tabpanel" aria-labelledby="clockTab-' + tab + '"></div>';
 
-    el.querySelector('.tabs').addEventListener('click', function (e) {
+    var tabsEl = el.querySelector('.tabs');
+    tabsEl.addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('[data-tab]') : null;
       if (b) F.router.navigate('clock/' + b.getAttribute('data-tab'));
+    });
+    // WAI-ARIA 标签页键盘规范：左右方向键在四个子页间循环切换、Home/End 到首尾，焦点跟随新激活标签
+    tabsEl.addEventListener('keydown', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-tab]') : null;
+      if (!b) return;
+      var key = b.getAttribute('data-tab');
+      var idx = -1;
+      for (var i = 0; i < TABS.length; i++) if (TABS[i].key === key) { idx = i; break; }
+      if (idx < 0) return;
+      var next = -1;
+      if (e.key === 'ArrowRight') next = (idx + 1) % TABS.length;
+      else if (e.key === 'ArrowLeft') next = (idx - 1 + TABS.length) % TABS.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = TABS.length - 1;
+      if (next < 0) return;
+      if (e.preventDefault) e.preventDefault();
+      var nextKey = TABS[next].key;
+      if (nextKey === key) return;
+      F.router.navigate('clock/' + nextKey);
+      var nb = el.querySelector ? el.querySelector('.tabs [data-tab="' + nextKey + '"]') : null;
+      if (!nb) nb = document.querySelector('.tabs [data-tab="' + nextKey + '"]');
+      if (nb && nb.focus) nb.focus();
     });
 
     var sub = F.pages[tab];

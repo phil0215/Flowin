@@ -39,7 +39,8 @@
             '<select class="input slim" data-select="rhythm" aria-label="默认呼吸节奏">' + optionList(DATA.rhythms.map(function (r, i) { return { value: i, label: r.name }; }), 0) + '</select></div>' +
           '<div class="set-row"><span class="set-label">进度条样式</span>' +
             '<div class="seg" data-key="progressMode" role="group" aria-label="进度条样式"><button type="button" data-val="0">逐点</button><button type="button" data-val="1">单点</button><button type="button" data-val="2">尾迹</button></div></div>' +
-          '<div class="set-row"><span class="set-label">完成提示音</span><label class="switch"><input type="checkbox" data-bool="soundEnabled" aria-label="完成提示音"><span class="switch-track"></span></label></div>' +
+          '<div class="set-row"><span class="set-label">提示音与环境音</span><label class="switch"><input type="checkbox" data-bool="soundEnabled" aria-label="提示音与环境音"><span class="switch-track"></span></label></div>' +
+          '<p class="set-desc">关闭后完成提示音与环境音都不播放。</p>' +
           '<div class="set-row"><span class="set-label">震动反馈</span><label class="switch"><input type="checkbox" data-bool="vibrate" aria-label="震动反馈"><span class="switch-track"></span></label></div>' +
         '</section>' +
         '</div><div class="set-col">' +
@@ -143,6 +144,7 @@
       if (sw) {
         var map = {
           ready: '离线缓存：已启用', registered: '离线缓存：已注册', failed: '离线缓存：注册失败',
+          pending: '离线缓存：注册中…',
           unsupported: '离线缓存：当前浏览器不支持', dev: '离线缓存：本地调试未启用'
         };
         sw.textContent = map[(F.app && F.app.swState) || 'unsupported'] || '离线缓存：未启用';
@@ -191,8 +193,9 @@
         var delta = Number(stepBtn.getAttribute('data-delta'));
         var size = Number(wrap.getAttribute('data-step-size')) || 1;
         var cur = store.get('settings')[sk];
+        // 每日目标按 15 分钟档位对齐：导入/旧数据里出现 17 这类非整档值时，点 + / - 也回到 30 / 15，不会在 17、32、47 间游走
         var next = sk === 'dailyGoal'
-          ? U.clamp(cur + delta * size, DATA.dailyGoalRange.min, DATA.dailyGoalRange.max)
+          ? U.clamp(Math.round(cur / size) * size + delta * size, DATA.dailyGoalRange.min, DATA.dailyGoalRange.max)
           : F.adjustMinutes(cur, delta);
         setSetting(sk, next);
         return;
