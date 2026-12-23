@@ -105,6 +105,14 @@
     });
     var pBtn = byId('btnPalette');
     if (pBtn) pBtn.addEventListener('click', function () { F.ui.palette(); });
+    var skip = document.querySelector('.skip-link');
+    if (skip) skip.addEventListener('click', function (e) {
+      if (e.preventDefault) e.preventDefault();
+      var main = byId('app');
+      if (!main) return;
+      try { main.focus({ preventScroll: true }); } catch (err) { try { main.focus(); } catch (err2) {} }
+      try { main.scrollIntoView({ block: 'start' }); } catch (err3) {}
+    });
   }
 
   /* 清空全部数据 / 导入备份后：停止页面内存中的运行态（心流心跳、秒表、响铃浮层、常亮锁） */

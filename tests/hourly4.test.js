@@ -1,12 +1,12 @@
 'use strict';
-/* 随心流 Flowin v2 · 每小时吐槽整改 #4 回归（基于 v2.4.1 基线，v2.5.0）
+/* 随心流 Flowin v2 · 每小时吐槽整改 #4 回归（基于 v2.4.1 基线，v2.6.0）
  * 覆盖：
  *  1 单次闹钟「稍后提醒」后不能被过期清理误关（snooze 队列活跃时跳过 expire；真正错过的单次仍自动关闭）
  *  2 休息/睡眠记录标签：旧数据 tag=专注 在 store 清洗与 stats.tagMinutes 统一归一为模式名，标签分布与最近记录一致
  *  3 心流页标签面板：休息/睡眠显示默认模式名 chip 且标题为「记录标签」，不出现误导的「专注」选项
  *  4 图表无障碍文案与首页次数文案统一为「心流」
  *  5 计时器响铃状态持久化：到点/排队写入 timerRing，刷新后恢复浮层，停止后清理；清空/复位不残留
- *  6 版本 2.5.0 与资源清单一致
+ *  6 版本 2.6.0 与资源清单一致
  * 运行：NODE_PATH=/tmp/flowin_test/node_modules node tests/hourly4.test.js
  */
 const fs = require('fs');
@@ -242,16 +242,16 @@ async function run() {
     ok(c3.pageErrors.length === 0, '5c 无页面错误 ' + c3.pageErrors.join('|'));
   }
 
-  /* 6. 版本 2.5.0 与资源清单一致 */
+  /* 6. 版本 2.6.0 与资源清单一致 */
   {
     const c = createApp();
     const F = c.F;
-    eq(F.VERSION, '2.5.0', '6 F.VERSION = 2.5.0');
-    ok(HTML.indexOf('?v=2.5.0') >= 0 && HTML.indexOf('?v=2.4.1') < 0, '6 index.html 全部资源 ?v=2.5.0');
+    eq(F.VERSION, '2.6.0', '6 F.VERSION = 2.6.0');
+    ok(HTML.indexOf('?v=2.6.0') >= 0 && HTML.indexOf('?v=2.4.1') < 0, '6 index.html 全部资源 ?v=2.6.0');
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.5.0'") >= 0, '6 sw.js 缓存版本 flowin-v2.5.0');
+    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.0'") >= 0, '6 sw.js 缓存版本 flowin-v2.6.0');
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(manifest.version, '2.5.0', '6 offline-manifest 版本 2.5.0');
+    eq(manifest.version, '2.6.0', '6 offline-manifest 版本 2.6.0');
     eq(manifest.assets.length, 40, '6 offline-manifest 40 个资源');
     ok(c.pageErrors.length === 0, '6 无页面错误 ' + c.pageErrors.join('|'));
   }

@@ -129,7 +129,15 @@
 
   /* ---------------- 命令面板（Ctrl/⌘ + K） ---------------- */
   function palette() {
+    var existing = document.getElementById('paletteInput');
+    if (existing) {
+      try { existing.focus(); if (existing.select) existing.select(); } catch (e) {}
+      return null;
+    }
+    if (modals.length) return null;
     var mode = (F.store ? F.store.get('settings').colorMode : 1);
+    var dark = (F.theme && F.theme.resolved) ? F.theme.resolved() === 'dark' : mode === 2;
+    var themeLabel = dark ? '切换为浅色模式' : '切换为深色模式';
     var items = [
       { label: '心流', hint: '专注 · 呼吸 · 休息', icon: '◎', path: 'focus' },
       { label: '闹钟', hint: '时钟 · 闹钟', icon: '◷', path: 'clock/alarm' },
@@ -139,13 +147,13 @@
       { label: '叶片时钟', hint: '翻页时钟', icon: '▦', path: 'flip' },
       { label: '专注分析', hint: '统计 · 热力图 · 记录', icon: '▤', path: 'analytics' },
       { label: '设置', hint: '外观 · 数据 · 关于', icon: '⚙', path: 'settings' },
-      { label: mode === 2 ? '切换为浅色模式' : '切换为深色模式', hint: '外观', icon: '◐', action: function () { F.theme.setMode(mode === 2 ? 1 : 2); } },
+      { label: themeLabel, hint: '外观', icon: '◐', action: function () { F.theme.setMode(dark ? 1 : 2); } },
       { label: '跟随系统外观', hint: '外观', icon: '◑', action: function () { F.theme.setMode(0); } }
     ];
     return modal({
       title: '快速跳转', size: 'sm',
-      content: '<input id="paletteInput" class="input" type="text" placeholder="搜索页面或操作…" autocomplete="off" spellcheck="false">' +
-               '<ul id="paletteList" class="palette-list"></ul>',
+      content: '<input id="paletteInput" class="input" type="text" placeholder="搜索页面或操作…" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="paletteList" aria-autocomplete="list">' +
+               '<ul id="paletteList" class="palette-list" role="listbox" aria-label="快速跳转结果"></ul>',
       onMount: function (box, close) {
         var input = box.querySelector('#paletteInput');
         var list = box.querySelector('#paletteList');
@@ -159,7 +167,7 @@
           if (sel >= view.length) sel = Math.max(0, view.length - 1);
           if (!view.length) { list.innerHTML = '<li class="palette-empty">没有匹配项</li>'; return; }
           list.innerHTML = view.map(function (it, i) {
-            return '<li class="palette-item' + (i === sel ? ' active' : '') + '" data-i="' + i + '" role="option">' +
+            return '<li class="palette-item' + (i === sel ? ' active' : '') + '" data-i="' + i + '" role="option" aria-selected="' + (i === sel ? 'true' : 'false') + '">' +
               '<span class="palette-ico">' + it.icon + '</span><span class="palette-label">' + U.esc(it.label) + '</span>' +
               '<span class="palette-hint">' + U.esc(it.hint || '') + '</span></li>';
           }).join('');
@@ -172,8 +180,8 @@
         }
         input.addEventListener('input', function () { sel = 0; render(); });
         input.addEventListener('keydown', function (e) {
-          if (e.key === 'ArrowDown') { sel = Math.min(view.length - 1, sel + 1); render(); if (e.preventDefault) e.preventDefault(); }
-          else if (e.key === 'ArrowUp') { sel = Math.max(0, sel - 1); render(); if (e.preventDefault) e.preventDefault(); }
+          if (e.key === 'ArrowDown') { if (view.length) sel = Math.min(view.length - 1, sel + 1); render(); if (e.preventDefault) e.preventDefault(); }
+          else if (e.key === 'ArrowUp') { if (view.length) sel = Math.max(0, sel - 1); render(); if (e.preventDefault) e.preventDefault(); }
           else if (e.key === 'Enter') { if (view[sel]) { if (e.preventDefault) e.preventDefault(); run(view[sel]); } }
         });
         list.addEventListener('click', function (e) {

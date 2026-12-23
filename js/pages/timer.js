@@ -74,6 +74,7 @@
     }
     var s = store.get('settings');
     if (s.timerRingtone !== DATA.ringtoneSilent) F.audio.startAlarmLoop();
+    F.notify.show('计时结束', U.fmt.durationText(ringing.totalSec), { tag: 'flowin-timer' });
     renderRingOverlay();
   }
 
@@ -90,7 +91,7 @@
   }
   function renderRingOverlay() {
     if (!ringing) { F.ui.overlayClose('timerRingOverlay'); return; }
-    var html = '<div class="ring-screen" role="alertdialog" aria-label="计时结束">' +
+    var html = '<div class="ring-screen" role="alertdialog" aria-modal="true" aria-label="计时结束">' +
       '<div class="ring-clock">计时结束</div>' +
       '<div class="ring-label">' + U.esc(U.fmt.durationText(ringing.totalSec)) + '</div>' +
       '<div class="ring-actions"><button type="button" class="btn primary lg" id="timerRingStop">停止</button></div>' +
@@ -258,6 +259,16 @@
     else if (act === 'cancel') requestCancelTimer(id);
   }
 
+  function syncQuickActive() {
+    if (!view || !view.mounted) return;
+    var p = readPicker();
+    U.$$('#tmQuick [data-qmin]', view.el).forEach(function (b) {
+      var on = p.h === 0 && p.s === 0 && Number(b.getAttribute('data-qmin')) === p.m;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+  }
+
   function mount(el, ctx) {
     var dp = defaultPicker();
     el.innerHTML =
@@ -288,10 +299,13 @@
       q('tmHour').value = '0';
       q('tmMin').value = b.getAttribute('data-qmin');
       q('tmSec').value = '0';
+      syncQuickActive();
     });
+    q('timerPicker').addEventListener('input', syncQuickActive);
     q('timerList').addEventListener('click', onListClick);
     view.unsubs.push(store.subscribe('timers', function () { renderList(); }));
     renderList();
+    syncQuickActive();
     return function cleanup() {
       if (!view) return;
       view.mounted = false;

@@ -43,6 +43,7 @@
     if (main) {
       var mainOff = U.cityOffset(main, Date.now());
       html += '<div class="card world-hero" data-cid="' + main.id + '">' +
+        '<button type="button" class="icon-btn world-del" data-del="' + main.id + '" aria-label="删除主城市 ' + U.esc(main.name) + '">✕</button>' +
         '<div class="world-analog" id="worldMainAnalog"></div>' +
         '<div class="world-info">' +
           '<div class="world-name-line"><h2 class="world-name">' + U.esc(main.name) + '</h2><span class="badge">主城市</span></div>' +
@@ -59,7 +60,8 @@
       '<button type="button" class="btn primary sm" data-act="add-city" id="btnAddCity">＋ 添加城市</button></div>';
     if (main && others.length) {
       html += '<div class="city-grid" id="cityGrid">' + others.map(function (c) {
-        return '<div class="card city-card" data-cid="' + c.id + '" role="button" tabindex="0" title="点击设为主城市">' +
+        return '<div class="card city-card" data-cid="' + c.id + '">' +
+          '<button type="button" class="city-main-btn" data-main="' + c.id + '" aria-label="将 ' + U.esc(c.name) + ' 设为主城市"></button>' +
           '<div class="city-analog" data-analog="' + c.id + '"></div>' +
           '<div class="city-info">' +
             '<div class="city-name">' + U.esc(c.name) + '</div>' +

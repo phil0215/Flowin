@@ -134,12 +134,14 @@
         if (Number.isInteger(d) && d >= 0 && d <= 6 && days.indexOf(d) < 0) days.push(d);
       }
     }
+    var mode = intIn(raw.repeatMode, 0, 4, 0);
     return {
       id: 0,
       hour: intIn(raw.hour, 0, 23, 7),
       minute: intIn(raw.minute, 0, 59, 0),
       enabled: raw.enabled === true,
-      repeatMode: intIn(raw.repeatMode, 0, 4, 0),
+      missed: mode === 0 && raw.missed === true,
+      repeatMode: mode,
       repeatDays: days,
       label: (typeof raw.label === 'string' && raw.label.trim() ? raw.label.trim() : '闹钟').slice(0, 24),
       ringtone: raw.ringtone === DATA.ringtoneSilent ? DATA.ringtoneSilent : DATA.ringtoneSystem,

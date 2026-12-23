@@ -6,7 +6,7 @@
   'use strict';
   var F = (global.FLOWIN = global.FLOWIN || {});
 
-  F.VERSION = '2.5.0';
+  F.VERSION = '2.6.0';
 
   F.DATA = {
     appName: '随心流',
@@ -76,7 +76,7 @@
     timerMax: 5,
     dailyGoalRange: { min: 15, max: 480, step: 15 },
     alarmDefault: {
-      hour: 7, minute: 0, enabled: false, repeatMode: 0, repeatDays: [],
+      hour: 7, minute: 0, enabled: false, missed: false, repeatMode: 0, repeatDays: [],
       label: '闹钟', ringtone: '系统铃声', snoozeMinutes: 10, snoozeTimes: 3, date: ''
     },
     defaultAlarms: [], // 新用户默认无预置闹钟（不再塞 07:00/09:00/14:00 三条关着的假闹钟）

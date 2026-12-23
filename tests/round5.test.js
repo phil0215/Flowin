@@ -108,8 +108,8 @@ async function run() {
     const sn = F.store.get('snooze');
     eq(sn.some((x) => x.alarmId === 31), false, '1 过期单次的稍后提醒一并清除');
     eq(sn.some((x) => x.alarmId === 33), true, '1 其它闹钟的稍后提醒保留');
-    eq(c.$('.alarm-item[data-id="31"] .alarm-when').textContent, '已关闭', '1 列表过期单次显示「已关闭」');
-    ok(c.$('#alarmNextText').textContent.indexOf('明天 08:00') >= 0, '1 下次闹钟摘要跳过已过期单次: ' + c.$('#alarmNextText').textContent);
+    eq(c.$('.alarm-item[data-id="31"] .alarm-when').textContent, '已错过 · 原定 12-20 07:00', '1 列表过期单次显示「已错过」与原因');
+    ok(c.$('#alarmNextText').textContent.indexOf('今天 10:06') >= 0, '1 下次闹钟摘要跳过已过期单次，优先显示其它闹钟的稍后提醒: ' + c.$('#alarmNextText').textContent);
 
     // 重新开启过期单次：10:00 → 明天 07:00
     AT.toggleAlarm(31, true);
@@ -284,12 +284,12 @@ async function run() {
   {
     const c = createApp();
     const F = c.F;
-    eq(F.VERSION, '2.5.0', '6 F.VERSION = 2.5.0');
-    ok(HTML.indexOf('?v=2.5.0') >= 0 && HTML.indexOf('?v=2.4.1') < 0, '6 index.html 全部资源 ?v=2.5.0');
+    eq(F.VERSION, '2.6.0', '6 F.VERSION = 2.6.0');
+    ok(HTML.indexOf('?v=2.6.0') >= 0 && HTML.indexOf('?v=2.4.1') < 0, '6 index.html 全部资源 ?v=2.6.0');
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.5.0'") >= 0, '6 sw.js 缓存版本 flowin-v2.5.0');
+    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.0'") >= 0, '6 sw.js 缓存版本 flowin-v2.6.0');
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(manifest.version, '2.5.0', '6 offline-manifest 版本 2.5.0');
+    eq(manifest.version, '2.6.0', '6 offline-manifest 版本 2.6.0');
     eq(manifest.assets.length, 40, '6 offline-manifest 40 个资源');
     ok(c.pageErrors.length === 0, '6 无页面错误 ' + c.pageErrors.join('|'));
   }

@@ -281,7 +281,7 @@
 
     el.addEventListener('click', onClick);
     el.addEventListener('change', onChange);
-    unsubs.push(store.subscribe('settings', syncControls));
+    unsubs.push(store.subscribe('*', syncControls));
     unsubs.push(F.bus.on('sw:state', syncControls));
     unsubs.push(F.bus.on('install:available', syncControls));
     syncControls();
