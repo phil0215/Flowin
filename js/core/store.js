@@ -259,6 +259,7 @@
   var state = {};
   function loadAll(silent) {
     migratedNames = [];
+    localDirty = {};
     ORDER.forEach(function (name) { dirty[name] = true; });
     var raws = {};
     ORDER.forEach(function (name) {
@@ -287,6 +288,51 @@
    * 导入 / 清空后 persistNow 已写过 7 片，emitAll 又让 * 订阅再写一轮；移动端切后台反复触发很浪费。
    * 现在只有 dirty 分片才写，首次加载仍保持旧行为（全部标 dirty，smoke 的首次 saveNow 仍写出 7 片）。 */
   var dirty = {};
+  /* 第二十一轮：`dirty` 首次加载时全部为真（保持 smoke «首次 saveNow 写 7 片» 契约），不能拿来判断
+   * “本页是否有尚未落盘的本地操作”。单独记录真正由本页 set 产生、还没成功写盘的改动：storage
+   * 同步只在 localDirty 为真（或滑杆防抖窗口未结束）时让路，避免新开标签页因初始 dirty 拒收别的
+   * 标签页更新，反而在关页时把旧默认值覆盖上去。 */
+  var localDirty = {};
+
+  /* 第二十一轮（H18-3）：多标签页同步（storage 事件）。
+   * 同一浏览器的多个标签页以前各自抱着一份内存 state：B 页看不到 A 页刚加的闹钟，随后 B 页保存时
+   * 又用旧数组整片写回，把 A 页的数据覆盖掉。这里把其他标签页落盘的分片重新清洗后写回内存并沿既有
+   * 订阅刷新 UI；不回写 localStorage，避免回声写。本页有尚未落盘的本地改动（deferred/防抖窗口）时
+   * 暂不覆盖，保留本页正在进行的操作，等本页落盘后再由别的标签页接收。 */
+  function pendingLocal(name) { return !!(localDirty[name] || timers[name] || deferred[name]); }
+  function refreshFromStorage(name) {
+    if (!defs[name] || pendingLocal(name)) return false;
+    state[name] = defs[name].sanitize(S.get(name, undefined), state);
+    // 磁盘上已经是这份新值，本页不再需要回写该分片（首次加载留下的 dirty 一并清掉）
+    delete dirty[name];
+    delete localDirty[name];
+    var extra = [];
+    if (name === 'alarms') {
+      var nextSnooze = loadSnooze(state.snooze, state.alarms);
+      if (JSON.stringify(nextSnooze) !== JSON.stringify(state.snooze)) { state.snooze = nextSnooze; extra.push('snooze'); }
+    } else if (name === 'cities') {
+      var nextMain = resolveMainCity(state.mainCityId, state.cities);
+      if (nextMain !== state.mainCityId) { state.mainCityId = nextMain; extra.push('mainCityId'); }
+    } else if (name === 'snooze') {
+      state.snooze = loadSnooze(state.snooze, state.alarms);
+    }
+    emit(name);
+    for (var i = 0; i < extra.length; i++) emit(extra[i]);
+    return true;
+  }
+  function onStorage(e) {
+    if (!e) return;
+    try { if (e.storageArea && global.localStorage && e.storageArea !== global.localStorage) return; } catch (err) {}
+    if (e.key === null) {
+      ORDER.forEach(function (name) { refreshFromStorage(name); });
+      return;
+    }
+    var prefix = S.prefix || (DATA.storagePrefix || 'flowin.v2.');
+    if (typeof e.key !== 'string' || e.key.indexOf(prefix) !== 0) return;
+    var name = e.key.slice(prefix.length);
+    if (ORDER.indexOf(name) < 0) return;
+    refreshFromStorage(name);
+  }
 
   function callSub(fn, args, label) {
     try { fn.apply(null, args); } catch (e) { F.errors && F.errors.push('err', 'store subscriber ' + label + ': ' + ((e && e.message) || e), '', 0); }
@@ -312,7 +358,7 @@
       ok = name === 'records' ? freed : S.set(name, state[name]);
       emit('records');
     }
-    if (ok) delete dirty[name];
+    if (ok) { delete dirty[name]; delete localDirty[name]; }
     return ok;
   }
   function schedulePersist(name) {
@@ -336,6 +382,7 @@
       opts = opts || {};
       state[name] = defs[name].sanitize(value, state);
       dirty[name] = true;
+      localDirty[name] = true;
       if (opts.deferFlush) deferred[name] = true;
       else delete deferred[name];
       if (!opts.silentPersist) schedulePersist(name);
@@ -345,6 +392,11 @@
     isDeferred: function (name) { return !!deferred[name]; },
     isDirty: function (name) { return !!dirty[name]; },
     update: function (name, fn, opts) {
+      // 第二十一轮：没有本页未落盘改动时，先读回磁盘上的最新分片再应用修改，避免用旧内存覆盖
+      // 另一标签页刚写入的闹钟/记录/城市；deferred 滑杆或失败待重试（dirty）时继续以本页内存为准。
+      if (defs[name] && !pendingLocal(name) && S.has(name)) {
+        state[name] = defs[name].sanitize(S.get(name, state[name]), state);
+      }
       var next = fn(state[name]);
       return store.set(name, next === undefined ? state[name] : next, opts);
     },
@@ -396,4 +448,5 @@
 
   loadAll(true);
   store.state = state;
+  if (typeof global.addEventListener === 'function') global.addEventListener('storage', onStorage);
 })(window);

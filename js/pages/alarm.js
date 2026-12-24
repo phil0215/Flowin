@@ -666,13 +666,19 @@
             store.update('alarms', function (list) { return (list || []).map(function (x) { return x.id === alarm.id ? updated : x; }); });
             F.ui.toast('已保存', { type: 'ok' });
           } else {
-            var list = (store.get('alarms') || []).slice();
-            // 与 store.loadAlarms 的 100 条上限同口径：满载时明确拒绝，不能写入后被清洗掉却提示“已添加”
-            if (list.length >= 100) { F.ui.toast('闹钟数量已达上限（最多 100 个）', { type: 'warn' }); return; }
-            var maxId = 0; list.forEach(function (x) { if (x.id > maxId) maxId = x.id; });
-            var created = Object.assign({ id: maxId + 1, enabled: true }, base);
-            list.push(created);
-            store.set('alarms', list);
+            // 第二十一轮（H18-3）：走 store.update 的「读最新分片再追加」，与另一标签页同时添加闹钟时
+            // 不会因为本页内存里的旧数组整片覆盖掉对方刚保存的闹钟；id 也基于最新列表取最大 +1。
+            var created = null, full = false;
+            store.update('alarms', function (cur) {
+              var list = (cur || []).slice();
+              // 与 store.loadAlarms 的 100 条上限同口径：满载时明确拒绝，不能写入后被清洗掉却提示“已添加”
+              if (list.length >= 100) { full = true; return list; }
+              var maxId = 0; list.forEach(function (x) { if (x.id > maxId) maxId = x.id; });
+              created = Object.assign({ id: maxId + 1, enabled: true }, base);
+              list.push(created);
+              return list;
+            });
+            if (full) { F.ui.toast('闹钟数量已达上限（最多 100 个）', { type: 'warn' }); return; }
             F.ui.toast('已添加闹钟 ' + U.fmt.hm(hour, minute), { type: 'ok' });
           }
           close();
