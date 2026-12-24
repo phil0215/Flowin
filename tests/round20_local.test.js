@@ -1,11 +1,11 @@
 'use strict';
-/* 随心流 Flowin v2 · 本地深度复查第二十轮（网页端 v2.6.9.14.7）
+/* 随心流 Flowin v2 · 本地深度复查第二十轮（网页端 v2.6.9.14.8）
  * 1 存储脏分片：首次 saveNow 仍写全 7 片；之后无改动反复切后台/关页不再全量重写
  * 2 滑杆 deferFlush 后 saveNow 只写 dirty 的 settings 分片，不连坐其余 6 片
  * 3 备份导入 applyData 已写 7 片后，emitAll 的 * 订阅不再重复写第二轮（7 次而非 14 次）
  * 4 Service Worker 静态资源先按精确 URL 命中，在线拉新版本脚本不被 ignoreSearch 旧缓存冒充；离线仍回退预缓存基址
  * 5 计时器排队行复用既有样式并补 overflow-wrap，320px 窄屏 / 长时长不撑破浮层；不改颜色令牌
- * 6 版本 2.6.9.14.7 与资源清单一致
+ * 6 版本 2.6.9.14.8 与资源清单一致
  */
 const fs = require('fs');
 const path = require('path');
@@ -84,7 +84,7 @@ function makeSW() {
   };
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), sandbox);
-  const cacheName = 'flowin-v2.6.9.14.7';
+  const cacheName = 'flowin-v2.6.9.14.8';
   stores.set(cacheName, new Map());
   const seed = (rel, body) => stores.get(cacheName).set(scope + rel, new Response(body, { status: 200 }));
   async function asset(rel) {
@@ -162,13 +162,13 @@ async function run() {
   {
     const sw = makeSW();
     sw.seed('js/app.js', 'precache-js');
-    let r = await sw.asset('js/app.js?v=2.6.9.14.7');
+    let r = await sw.asset('js/app.js?v=2.6.9.14.8');
     eq([r.status, r.body], [200, 'fresh-js'], '4 在线请求带版本查询串的脚本不被 ignoreSearch 旧预缓存冒充');
     await wait(10);
-    eq(await sw.stored('js/app.js?v=2.6.9.14.7'), 'fresh-js', '4 在线新脚本写入精确版本缓存键');
+    eq(await sw.stored('js/app.js?v=2.6.9.14.8'), 'fresh-js', '4 在线新脚本写入精确版本缓存键');
     eq(await sw.stored('js/app.js'), 'precache-js', '4 原无查询串预缓存键保留不被覆盖');
     sw.setOffline(true);
-    r = await sw.asset('js/app.js?v=2.6.9.14.7');
+    r = await sw.asset('js/app.js?v=2.6.9.14.8');
     eq([r.status, r.body], [200, 'fresh-js'], '4 离线时精确版本键优先命中新脚本');
     r = await sw.asset('js/app.js?v=9.9.9');
     eq([r.status, r.body], [200, 'precache-js'], '4 离线无精确键时回退无查询串预缓存基址');
@@ -191,19 +191,19 @@ async function run() {
   /* 6. 版本与资源清单一致 */
   {
     const c = createApp('#/focus');
-    eq(c.F.VERSION, '2.6.9.14.7', '6 F.VERSION 为 2.6.9.14.7');
+    eq(c.F.VERSION, '2.6.9.14.8', '6 F.VERSION 为 2.6.9.14.8');
     const idx = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    eq((idx.match(/\?v=2\.6\.9\.14\.7/g) || []).length, 35, '6 index.html 35 处引用 2.6.9.14.7');
+    eq((idx.match(/\?v=2\.6\.9\.14\.8/g) || []).length, 35, '6 index.html 35 处引用 2.6.9.14.8');
     eq(idx.indexOf('?v=2.6.9.14.1"') >= 0, false, '6 index.html 无 2.6.9.14.1 旧引用');
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14.7'") >= 0 || sw.indexOf("CACHE_VERSION='flowin-v2.6.9.14.7'") >= 0, '6 sw.js 缓存版本 flowin-v2.6.9.14.7');
+    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14.8'") >= 0 || sw.indexOf("CACHE_VERSION='flowin-v2.6.9.14.8'") >= 0, '6 sw.js 缓存版本 flowin-v2.6.9.14.8');
     const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(man.version, '2.6.9.14.7', '6 offline-manifest 版本 2.6.9.14.7');
+    eq(man.version, '2.6.9.14.8', '6 offline-manifest 版本 2.6.9.14.8');
     eq(man.assets.length, 40, '6 离线清单 40 个资源');
     eq(c.pageErrors.length, 0, '6 无页面错误 ' + c.pageErrors.join('|'));
   }
 
-  console.log('本地深度复查第二十轮（网页端 v2.6.9.14.7）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
+  console.log('本地深度复查第二十轮（网页端 v2.6.9.14.8）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
   if (fail) process.exitCode = 1;
 }
 run().catch(function (e) { console.error(e); process.exitCode = 1; });

@@ -1,5 +1,5 @@
 'use strict';
-/* 随心流 Flowin v2 · 后勤第十五轮·云主机复查（网页端 v2.6.9.14.7，基线 v2.6.9.14.7，round15_logistics）
+/* 随心流 Flowin v2 · 后勤第十五轮·云主机复查（网页端 v2.6.9.14.8，基线 v2.6.9.14.8，round15_logistics）
  * 覆盖（先复现「修复前必败」，再修）：
  *  1 设置页改「默认专注/休息/睡眠时长」后切回心流页：当前模式空闲时立即按新默认显示时长（守住 011-K syncIdleDefaults 语义）
  *  2 设置页改「默认呼吸节奏」后切回心流页：深呼吸/放松空闲时立即套用新节奏
@@ -9,7 +9,7 @@
  *  6 今日目标达成显示「已达成」徽标，进度条封顶 100%
  *  7 任意分片变更只落盘该分片（flushOne），不再每次 saveNow 全量写 7 个分片
  *  8 世界时钟 has-main 类随主城切换；CSS 地基断言（宽屏闹钟/世界时钟仪表盘、心流侧栏网格、死规则清理、--topbar-h 同步）
- *  9 版本 2.6.9.14.7 与资源清单 / README 一致
+ *  9 版本 2.6.9.14.8 与资源清单 / README 一致
  * 运行：NODE_PATH=/usr/lib/node_modules node tests/round15_logistics.test.js
  */
 const fs = require('fs');
@@ -309,19 +309,19 @@ async function run() {
   {
     const c = createApp();
     const F = c.F;
-    eq(F.VERSION, '2.6.9.14.7', '9 F.VERSION = 2.6.9.14.7');
-    ok(HTML.indexOf('?v=2.6.9.14.7') >= 0 && HTML.indexOf('?v=2.6.8') < 0, '9 index.html 全部资源 ?v=2.6.9.14.7');
+    eq(F.VERSION, '2.6.9.14.8', '9 F.VERSION = 2.6.9.14.8');
+    ok(HTML.indexOf('?v=2.6.9.14.8') >= 0 && HTML.indexOf('?v=2.6.8') < 0, '9 index.html 全部资源 ?v=2.6.9.14.8');
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14.7'") >= 0, '9 sw.js 缓存版本 flowin-v2.6.9.14.7');
+    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14.8'") >= 0, '9 sw.js 缓存版本 flowin-v2.6.9.14.8');
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(manifest.version, '2.6.9.14.7', '9 offline-manifest 版本 2.6.9.14.7');
+    eq(manifest.version, '2.6.9.14.8', '9 offline-manifest 版本 2.6.9.14.8');
     eq(manifest.assets.length, 40, '9 offline-manifest 40 资源');
     const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-    ok(readme.indexOf('版本 2.6.9.14.7') >= 0 && readme.indexOf('round15_logistics.test.js') >= 0, '9 README 版本与测试清单已更新');
+    ok(readme.indexOf('版本 2.6.9.14.8') >= 0 && readme.indexOf('round15_logistics.test.js') >= 0, '9 README 版本与测试清单已更新');
   }
 }
 
 run().then(() => {
-  console.log('后勤第十五轮（网页端 v2.6.9.14.7）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
+  console.log('后勤第十五轮（网页端 v2.6.9.14.8）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
   if (fail > 0) process.exitCode = 1;
 }).catch((e) => { console.error(e); process.exitCode = 1; });

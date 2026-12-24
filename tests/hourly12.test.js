@@ -1,5 +1,5 @@
 'use strict';
-/* 随心流 Flowin v2 · 每小时吐槽整改 #12（网页端 v2.6.9.14.7）
+/* 随心流 Flowin v2 · 每小时吐槽整改 #12（网页端 v2.6.9.14.8）
  * 1 心流面板：时长预设/节奏/情绪/标签/环境音 chip 原地更新，点击后焦点不丢；音量拖动不重建按钮与模式页签
  * 2 时钟标签：鼠标点击子页签后焦点落到新激活标签；重复点当前标签焦点仍保留
  * 3 计时器：暂停/继续/移除后焦点接回同一计时器控件或开始按钮；按钮补上下文 aria-label；结束时不被列表抢焦点
@@ -7,7 +7,7 @@
  * 5 专注分析：删除/清空后焦点接回同位置记录或页标题；删除按钮 aria-label 带日期/模式/时长；页标题可聚焦
  * 6 秒表：重置确认后焦点交给开始/暂停按钮；第 200 次计次按钮禁用时焦点交给开始/暂停按钮
  * 7 设置：步进器 aria-label 带具体设置项名称
- * 8 版本 2.6.9.14.7 与资源清单一致
+ * 8 版本 2.6.9.14.8 与资源清单一致
  */
 const fs = require('fs');
 const path = require('path');
@@ -294,15 +294,15 @@ async function run() {
   /* 8. 版本与资源一致 */
   {
     const config = fs.readFileSync(path.join(ROOT, 'js/data/config.js'), 'utf8');
-    ok(/F\.VERSION\s*=\s*'2\.6\.9\.14\.7'/.test(config), '8 config 版本 2.6.9.14.7');
-    ok(!/\?v=2\.6\.9\.8/.test(HTML) && HTML.indexOf('?v=2.6.9.14.7') >= 0, '8 index 无旧版本引用且全部 2.6.9.14.7');
+    ok(/F\.VERSION\s*=\s*'2\.6\.9\.14\.8'/.test(config), '8 config 版本 2.6.9.14.8');
+    ok(!/\?v=2\.6\.9\.8/.test(HTML) && HTML.indexOf('?v=2.6.9.14.8') >= 0, '8 index 无旧版本引用且全部 2.6.9.14.8');
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    ok(/flowin-v2\.6\.9\.14\.7/.test(sw), '8 sw 缓存版本 2.6.9.14.7');
+    ok(/flowin-v2\.6\.9\.14\.8/.test(sw), '8 sw 缓存版本 2.6.9.14.8');
     const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(man.version, '2.6.9.14.7', '8 离线清单版本 2.6.9.14.7');
+    eq(man.version, '2.6.9.14.8', '8 离线清单版本 2.6.9.14.8');
     eq(man.assets.length, 40, '8 离线清单 40 个资源');
     const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-    ok(/2\.6\.9\.14\.7/.test(readme), '8 README 同步版本号');
+    ok(/2\.6\.9\.14\.8/.test(readme), '8 README 同步版本号');
   }
 
   console.log((fail === 0 ? 'PASS ' : 'FAIL ') + 'hourly12: ' + pass + ' passed, ' + fail + ' failed');

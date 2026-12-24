@@ -605,6 +605,38 @@
     };
   }
 
+  /* 第二十五轮：storage 事件驱动计时器响铃交接/停声，避免后台节流期间旧拥有者继续响；
+   * 同时计时器铃声设置修改后立即作用于正在响铃的页面（无需等下一轮响铃）。 */
+  function onTimerRingStorage(e) {
+    if (!F.storage) return;
+    var key = e && e.key;
+    if (key != null) {
+      if (typeof key !== 'string') return;
+      var prefix = F.storage.prefix || DATA.storagePrefix || 'flowin.v2.';
+      if (key !== prefix + RING_KEY && key !== prefix + RING_OWNER_KEY) return;
+    }
+    var now = nowFn();
+    if (ringing || pending.length) enforceRingOwnership(now);
+    else maybeAdoptRing(now);
+  }
+  if (global.addEventListener) global.addEventListener('storage', onTimerRingStorage);
+
+  var lastRingtone = null;
+  function syncRingtoneFromSettings() {
+    var s = store ? store.get('settings') : null;
+    var tone = s ? s.timerRingtone : null;
+    if (tone === lastRingtone) return;
+    lastRingtone = tone;
+    if (!ringing) return;
+    if (tone === DATA.ringtoneSilent) F.audio.stopAlarmLoop('timer');
+    else F.audio.startAlarmLoop('timer');
+  }
+  if (store) {
+    var initSettings = store.get('settings');
+    lastRingtone = initSettings ? initSettings.timerRingtone : null;
+    if (store.subscribe) store.subscribe('settings', syncRingtoneFromSettings);
+  }
+
   F.pages = F.pages || {};
   F.pages.timer = {
     mount: mount, init: init, tick: tick, _defaultPicker: defaultPicker, resetRuntime: resetRuntime,

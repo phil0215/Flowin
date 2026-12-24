@@ -966,6 +966,23 @@
     tickTimer = setInterval(tick, 1000);
   }
 
+  /* 第二十五轮：storage 事件驱动响铃交接/停声。
+   * 后台标签页的 setInterval 可能被浏览器节流到一分钟一次，只靠各自 tick 校验租约会让旧拥有者继续响很久；
+   * storage 事件在标签页间即时送达：拥有者关页/被接管/共享快照被清时旧页立刻停声，跟随便立刻接手。 */
+  function onAlarmStorage(e) {
+    if (!F.storage) return;
+    var key = e && e.key;
+    if (key != null) {
+      if (typeof key !== 'string') return;
+      var prefix = F.storage.prefix || DATA.storagePrefix || 'flowin.v2.';
+      if (key !== prefix + RING_KEY && key !== prefix + RING_OWNER_KEY) return;
+    }
+    var now = nowFn();
+    if (ringing || pending.length) enforceRingOwnership(now);
+    else maybeAdoptRing(now);
+  }
+  if (global.addEventListener) global.addEventListener('storage', onAlarmStorage);
+
   F.pages = F.pages || {};
   F.pages.alarm = {
     mount: mount, init: init, tick: tick, refresh: refreshPage, resetRuntime: resetRuntime,
