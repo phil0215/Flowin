@@ -22,6 +22,89 @@
   var RING_FUTURE_TOL_MS = 60 * 1000;
   var MAX_RING_PENDING = DATA.timerMax || 5;
 
+  /* 第二十四轮：计时器响铃跨标签页租约。
+   * 到点移除计时器与响铃原本各自跑在每个标签页：同一计时器两页会同时响/弹层/通知；
+   * 拥有者独占音频/震动/通知/浮层与到点清理，跟随页只更新倒计时，拥有者关页或失联后自动接手。 */
+  var RING_OWNER_KEY = 'timerRingOwner';
+  var RING_OWNER_TTL_MS = 8000;
+  var RING_OWNER_RENEW_MS = 2000;
+  var RING_OWNER_FUTURE_TOL_MS = 60000;
+  var TAB_ID = 'timer-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+  var lastOwnerRenewAt = 0;
+
+  function readRingOwner() {
+    try {
+      var o = F.storage ? F.storage.get(RING_OWNER_KEY, null) : null;
+      if (!o || typeof o !== 'object') return null;
+      var id = String(o.id || ''), at = Number(o.at);
+      if (!id || !isFinite(at) || at <= 0) return null;
+      return { id: id, at: at };
+    } catch (e) { return null; }
+  }
+  function foreignRingOwner(now) {
+    var o = readRingOwner();
+    if (!o || o.id === TAB_ID) return null;
+    var n = now == null ? nowFn() : now;
+    if (o.at - n > RING_OWNER_FUTURE_TOL_MS) return null;
+    if (n - o.at >= RING_OWNER_TTL_MS) return null;
+    return o;
+  }
+  function claimRingOwner(now, force) {
+    if (!F.storage) return true;
+    var n = now == null ? nowFn() : now;
+    var o = readRingOwner();
+    if (o && o.id === TAB_ID) {
+      if (!force && n >= lastOwnerRenewAt && n - lastOwnerRenewAt < RING_OWNER_RENEW_MS) return true;
+      try { lastOwnerRenewAt = n; F.storage.set(RING_OWNER_KEY, { id: TAB_ID, at: n }); } catch (e) {}
+      return true;
+    }
+    if (o && o.at - n <= RING_OWNER_FUTURE_TOL_MS && n - o.at < RING_OWNER_TTL_MS) return false;
+    try { lastOwnerRenewAt = n; F.storage.set(RING_OWNER_KEY, { id: TAB_ID, at: n }); } catch (e) { return true; }
+    var back = readRingOwner();
+    return !!back && back.id === TAB_ID;
+  }
+  function releaseRingOwner() {
+    var o = readRingOwner();
+    if (!o || o.id !== TAB_ID) return;
+    try { if (F.storage) F.storage.remove(RING_OWNER_KEY); } catch (e) {}
+    lastOwnerRenewAt = 0;
+  }
+  function releaseRingOwnerIfIdle() {
+    if (ringing || pending.length) return;
+    releaseRingOwner();
+  }
+  function demoteLocalRing() {
+    F.audio.stopAlarmLoop('timer');
+    F.ui.overlayClose('timerRingOverlay');
+    ringing = null;
+    pending = [];
+    lastRingSaveAt = 0;
+  }
+  function enforceRingOwnership(now) {
+    if (!ringing && !pending.length) return true;
+    var n = now == null ? nowFn() : now;
+    var o = readRingOwner();
+    if (o && o.id !== TAB_ID && o.at - n <= RING_OWNER_FUTURE_TOL_MS && n - o.at < RING_OWNER_TTL_MS) {
+      demoteLocalRing();
+      return false;
+    }
+    var disk = null;
+    try { disk = F.storage ? F.storage.get(RING_KEY, null) : null; } catch (e) {}
+    if (!disk) { demoteLocalRing(); return false; }
+    if (!claimRingOwner(n, false)) { demoteLocalRing(); return false; }
+    return true;
+  }
+  function maybeAdoptRing(now) {
+    if (ringing || pending.length) return false;
+    var n = now == null ? nowFn() : now;
+    if (foreignRingOwner(n)) return false;
+    var saved = null;
+    try { saved = F.storage ? F.storage.get(RING_KEY, null) : null; } catch (e) {}
+    if (!saved) return false;
+    restoreRingState();
+    return !!(ringing || pending.length);
+  }
+
   /* 记住上次设置的计时时长；首次使用默认 5 分钟（不再写死 2:00） */
   function defaultPicker() {
     var last = null;
@@ -54,8 +137,18 @@
   function saveRingState() {
     try {
       if (!F.storage) return;
-      if (!ringing && !pending.length) { lastRingSaveAt = 0; F.storage.remove(RING_KEY); return; }
+      if (!ringing && !pending.length) {
+        lastRingSaveAt = 0;
+        var o = readRingOwner();
+        if (!o || o.id === TAB_ID) {
+          F.storage.remove(RING_KEY);
+          if (o && o.id === TAB_ID) releaseRingOwner();
+        }
+        return;
+      }
       var nowMs = nowFn();
+      // 跟随页绝不写入/续租共享响铃快照，避免覆盖拥有者队列
+      if (!claimRingOwner(nowMs, false)) return;
       lastRingSaveAt = nowMs;
       F.storage.set(RING_KEY, {
         ringing: ringing ? { id: ringing.id, totalSec: ringing.totalSec } : null,
@@ -77,10 +170,12 @@
   }
   function restoreRingState() {
     var saved = null;
+    var nowMs = nowFn();
     try { saved = F.storage ? F.storage.get(RING_KEY, null) : null; } catch (e) {}
     if (!saved || typeof saved !== 'object') return;
+    // 另一个标签页正在响：只跟随等待，不重复播放/弹层/改共享快照
+    if (foreignRingOwner(nowMs)) return;
     var savedAt = Number(saved.savedAt);
-    var nowMs = nowFn();
     if (!isFinite(savedAt) || !(savedAt > 0) || nowMs - savedAt > RING_STALE_MS || savedAt - nowMs > RING_FUTURE_TOL_MS) {
       try { F.storage.remove(RING_KEY); } catch (e) {}
       return;
@@ -102,6 +197,7 @@
       try { F.storage.remove(RING_KEY); } catch (e) {}
       return;
     }
+    if (!claimRingOwner(nowMs, false)) return;
     ringing = r;
     pending = pend;
     lastRingSaveAt = savedAt;
@@ -115,6 +211,8 @@
 
   /* ---------------- 响铃 ---------------- */
   function startRinging(t) {
+    // 租约被其他标签页持有：不重复响铃/弹层/通知
+    if (!claimRingOwner(nowFn(), false)) return false;
     ringing = { id: t.id, totalSec: t.totalSec };
     saveRingState();
     var s = store.get('settings');
@@ -123,6 +221,7 @@
     F.notify.show('计时结束', U.fmt.durationText(t.totalSec), { tag: 'flowin-timer' });
     F.ui.toast('计时结束', { type: 'ok', duration: 3000 });
     renderRingOverlay();
+    return true;
   }
   function renderRingOverlay() {
     if (!ringing) { F.ui.overlayClose('timerRingOverlay'); return; }
@@ -177,6 +276,7 @@
     return true;
   }
   function stopRinging() {
+    if (!ringing) return;
     F.audio.stopAlarmLoop('timer');
     F.ui.overlayClose('timerRingOverlay');
     ringing = null;
@@ -192,12 +292,32 @@
     pending = [];
     cancelPending = {};
     lastRingSaveAt = 0;
-    try { if (F.storage) F.storage.remove(RING_KEY); } catch (e) {}
+    lastOwnerRenewAt = 0;
+    try {
+      if (F.storage) {
+        F.storage.remove(RING_KEY);
+        F.storage.remove(RING_OWNER_KEY);
+      }
+    } catch (e) {}
   }
 
   /* ---------------- 计时推进 ---------------- */
   function tick() {
     var now = nowFn();
+    // 跟随页不碰 timers 队列/响铃：拥有者统一清理到点计时器；自己失租立即停本地声音与浮层
+    if (foreignRingOwner(now)) {
+      if (ringing || pending.length) demoteLocalRing();
+      if (view && view.mounted) updateCountdowns(now);
+      return;
+    }
+    if (ringing || pending.length) {
+      if (!enforceRingOwnership(now)) {
+        if (view && view.mounted) updateCountdowns(now);
+        return;
+      }
+    } else {
+      maybeAdoptRing(now);
+    }
     var local = list(), anyDue = false, i;
     for (i = 0; i < local.length; i++) {
       if (local[i].running && local[i].endAt <= now) { anyDue = true; break; }
@@ -488,12 +608,16 @@
   F.pages = F.pages || {};
   F.pages.timer = {
     mount: mount, init: init, tick: tick, _defaultPicker: defaultPicker, resetRuntime: resetRuntime,
+    _releaseOwner: releaseRingOwner,
     _test: {
       startFromPicker: startFromPicker, toggleTimer: toggleTimer, cancelTimer: cancelTimer,
       requestCancelTimer: requestCancelTimer,
       stopRinging: stopRinging, ringing: function () { return ringing; },
       pending: function () { return pending.slice(); },
-      reset: function () { ringing = null; pending = []; lastRingSaveAt = 0; }
+      reset: function () {
+        ringing = null; pending = []; lastRingSaveAt = 0; lastOwnerRenewAt = 0;
+        if (F.storage) { F.storage.remove(RING_KEY); F.storage.remove(RING_OWNER_KEY); }
+      }
     }
   };
 })(window);

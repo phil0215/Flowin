@@ -107,6 +107,9 @@
       flushAll();
       // 第二十三轮：真正关页/刷新时在写完会话快照之后再释放心流拥有权，另一标签页可无缝接手继续跑
       try { if (F.pages && F.pages.focus && F.pages.focus._releaseOwner) F.pages.focus._releaseOwner(); } catch (e) {}
+      // 第二十四轮：闹钟/计时器响铃租约同样在关页时释放（响铃快照保留），其他标签页立即接手，不静音也不双响
+      try { if (F.pages && F.pages.alarm && F.pages.alarm._releaseOwner) F.pages.alarm._releaseOwner(); } catch (e) {}
+      try { if (F.pages && F.pages.timer && F.pages.timer._releaseOwner) F.pages.timer._releaseOwner(); } catch (e) {}
     });
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') flushAll();

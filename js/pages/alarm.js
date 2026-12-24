@@ -18,6 +18,89 @@
   var CATCHUP_MS = 2 * 60000;               // 被节流跳过的整分钟，只有离它起点 ≤2 分钟才补响（最多迟到约 2 分钟）
   var CATCHUP_MAX_GAP_MS = 30 * 60000;      // 两次判定间隔超过 30 分钟视为切后台/休眠很久，不补响旧闹钟
 
+  /* 第二十四轮：多标签页响铃租约。闹钟/计时器原先每个标签页各自响铃，同一闹钟会在两页同时响、同时弹层、同时通知。
+   * 响铃这种有声音/系统通知副作用的动作必须只由一个标签页执行：短租约拥有者独占音频、震动、通知与浮层，
+   * 其他标签页只读共享快照等待接手；拥有者关页立即释放，崩溃则租约过期后由其他标签页自动接管。 */
+  var RING_OWNER_KEY = 'alarmRingOwner';
+  var RING_OWNER_TTL_MS = 8000;
+  var RING_OWNER_RENEW_MS = 2000;
+  var RING_OWNER_FUTURE_TOL_MS = 60000;
+  var TAB_ID = 'alarm-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+  var lastOwnerRenewAt = 0;
+
+  function readRingOwner() {
+    try {
+      var o = F.storage ? F.storage.get(RING_OWNER_KEY, null) : null;
+      if (!o || typeof o !== 'object') return null;
+      var id = String(o.id || ''), at = Number(o.at);
+      if (!id || !isFinite(at) || at <= 0) return null;
+      return { id: id, at: at };
+    } catch (e) { return null; }
+  }
+  function foreignRingOwner(now) {
+    var o = readRingOwner();
+    if (!o || o.id === TAB_ID) return null;
+    var n = now == null ? nowFn() : now;
+    if (o.at - n > RING_OWNER_FUTURE_TOL_MS) return null;
+    if (n - o.at >= RING_OWNER_TTL_MS) return null;
+    return o;
+  }
+  function claimRingOwner(now, force) {
+    if (!F.storage) return true;
+    var n = now == null ? nowFn() : now;
+    var o = readRingOwner();
+    if (o && o.id === TAB_ID) {
+      if (!force && n >= lastOwnerRenewAt && n - lastOwnerRenewAt < RING_OWNER_RENEW_MS) return true;
+      try { lastOwnerRenewAt = n; F.storage.set(RING_OWNER_KEY, { id: TAB_ID, at: n }); } catch (e) {}
+      return true;
+    }
+    if (o && o.at - n <= RING_OWNER_FUTURE_TOL_MS && n - o.at < RING_OWNER_TTL_MS) return false;
+    try { lastOwnerRenewAt = n; F.storage.set(RING_OWNER_KEY, { id: TAB_ID, at: n }); } catch (e) { return true; }
+    var back = readRingOwner();
+    return !!back && back.id === TAB_ID;
+  }
+  function releaseRingOwner() {
+    var o = readRingOwner();
+    if (!o || o.id !== TAB_ID) return;
+    try { if (F.storage) F.storage.remove(RING_OWNER_KEY); } catch (e) {}
+    lastOwnerRenewAt = 0;
+  }
+  function releaseRingOwnerIfIdle() {
+    if (ringing || pending.length) return;
+    releaseRingOwner();
+  }
+  function demoteLocalRing() {
+    F.audio.stopAlarmLoop('alarm');
+    F.ui.overlayClose('alarmRingOverlay');
+    ringing = null;
+    pending = [];
+    lastRingSaveAt = 0;
+  }
+  function enforceRingOwnership(now) {
+    if (!ringing && !pending.length) return true;
+    var n = now == null ? nowFn() : now;
+    var o = readRingOwner();
+    if (o && o.id !== TAB_ID && o.at - n <= RING_OWNER_FUTURE_TOL_MS && n - o.at < RING_OWNER_TTL_MS) {
+      demoteLocalRing();
+      return false;
+    }
+    var disk = null;
+    try { disk = F.storage ? F.storage.get(RING_KEY, null) : null; } catch (e) {}
+    if (!disk) { demoteLocalRing(); return false; }
+    if (!claimRingOwner(n, false)) { demoteLocalRing(); return false; }
+    return true;
+  }
+  function maybeAdoptRing(now) {
+    if (ringing || pending.length) return false;
+    var n = now == null ? nowFn() : now;
+    if (foreignRingOwner(n)) return false;
+    var saved = null;
+    try { saved = F.storage ? F.storage.get(RING_KEY, null) : null; } catch (e) {}
+    if (!saved) return false;
+    restoreRingState();
+    return !!(ringing || pending.length);
+  }
+
   function dayKey(d) { return U.fmt.ymd(d); }
   function hm(a) { return U.fmt.hm(a.hour, a.minute); }
   function findAlarm(id) {
@@ -121,8 +204,19 @@
   /* ---------------- 响铃 / 稍后提醒 / 停止 ---------------- */
   function saveRingState() {
     if (!F.storage) return;
-    if (!ringing && !pending.length) { lastRingSaveAt = 0; F.storage.remove(RING_KEY); return; }
-    lastRingSaveAt = nowFn();
+    if (!ringing && !pending.length) {
+      lastRingSaveAt = 0;
+      var o = readRingOwner();
+      if (!o || o.id === TAB_ID) {
+        try { F.storage.remove(RING_KEY); } catch (e) {}
+        if (o && o.id === TAB_ID) releaseRingOwner();
+      }
+      return;
+    }
+    var nowMs = nowFn();
+    // 非拥有者绝不覆盖/续写共享响铃快照；否则跟随页会把拥有者正在响的队列抹掉
+    if (!claimRingOwner(nowMs, false)) return;
+    lastRingSaveAt = nowMs;
     F.storage.set(RING_KEY, {
       ringing: ringing ? { alarmId: ringing.alarm.id, left: ringing.left, snoozeAt: ringing.snoozeAt || 0 } : null,
       pending: pending.map(function (p) { return { alarmId: p.alarm.id, left: p.left }; }),
@@ -146,6 +240,8 @@
     var saved = F.storage.get(RING_KEY, null);
     if (!saved || typeof saved !== 'object') return;
     var nowTs = nowFn();
+    // 另一个标签页正在响：本页只做跟随者，不重复起响、也不清理/改动共享快照
+    if (foreignRingOwner(nowTs)) return;
     var savedAt = Number(saved.savedAt);
     if (!isFinite(savedAt) || nowTs - savedAt > RING_TTL_MS || savedAt - nowTs > 60000) {
       F.storage.remove(RING_KEY);
@@ -173,12 +269,14 @@
       });
     }
     if (restoredRinging) {
+      if (!claimRingOwner(nowTs, false)) return;
       pending = restoredPending;
       lastMinuteKey = minuteKeyOf(new Date(nowTs));
       startRinging(restoredRinging.alarm, restoredRinging.left, restoredRinging.snoozeAt || 0);
       return;
     }
     if (restoredPending.length) {
+      if (!claimRingOwner(nowTs, false)) return;
       pending = restoredPending;
       lastMinuteKey = minuteKeyOf(new Date(nowTs));
       saveRingState();
@@ -190,6 +288,8 @@
 
   function startRinging(alarm, left, snoozeAt) {
     if (!alarm) return;
+    // 抢占/续租失败说明另一个标签页正在响同一件事：不重复播放音频、震动、通知与浮层
+    if (!claimRingOwner(nowFn(), false)) return;
     var sAt = Number(snoozeAt);
     if (!isFinite(sAt) || sAt <= 0) sAt = 0;
     ringing = { alarm: U.clone(alarm), left: left == null ? alarm.snoozeTimes : left, snoozeAt: sAt };
@@ -281,6 +381,9 @@
    * 避免「昨天 07:00 的单次闹钟」明天又响，或永远显示「下次 明天 07:00」。
    * 注意：已经点过「稍后提醒」的单次闹钟仍活跃在 snooze 队列里，不能按原目标时刻判过期。 */
   function expireOnceAlarms(nowTs) {
+    // 另一个标签页正持有响铃租约：过期清理也必须由拥有者统一做，
+    // 否则跟随页没有本地 ringing，会把拥有者正在响/可稍后的单次闹钟误判过期关掉
+    if (foreignRingOwner(nowTs)) return;
     var list = store.get('alarms') || [], expired = [];
     var snoozeQ = store.get('snooze') || [];
     for (var i = 0; i < list.length; i++) {
@@ -341,20 +444,30 @@
     pending = [];
     lastMinuteKey = '';
     lastRingSaveAt = 0;
-    if (F.storage) F.storage.remove(RING_KEY);
+    lastOwnerRenewAt = 0;
+    try {
+      if (F.storage) {
+        F.storage.remove(RING_KEY);
+        F.storage.remove(RING_OWNER_KEY);
+      }
+    } catch (e) {}
   }
 
   function drainRings(nowTs) {
+    if (foreignRingOwner(nowTs)) return;
     if (ringing) return;
     if (pending.length) {
       var p = pending.shift();
       var alive = findAlarm(p.alarm.id);
-      if (!alive || !alive.enabled) { drainRings(nowTs); return; }
+      if (!alive || !alive.enabled) { drainRings(nowTs); releaseRingOwnerIfIdle(); return; }
       startRinging(alive, p.left);
+      if (!ringing) releaseRingOwnerIfIdle();
       return;
     }
     var q = store.get('snooze') || [];
     if (q.length && q[0].fireAt <= nowTs) {
+      // 先取得租约再弹出共享队列：没有租约的跟随页不能把稍后提醒条目弹走又不响
+      if (!claimRingOwner(nowTs, false)) return;
       var entry = null;
       // 第二十二轮（H19-3）：只弹出最新分片里已到点的一条，保留另一标签页同时写入的其他稍后提醒
       store.update('snooze', function (cur) {
@@ -362,10 +475,11 @@
         if (list.length && list[0].fireAt <= nowTs) entry = list.shift();
         return list;
       });
-      if (!entry) return;
+      if (!entry) { releaseRingOwnerIfIdle(); return; }
       var alarm = findAlarm(entry.alarmId);
       if (alarm && alarm.enabled) startRinging(alarm, entry.left, entry.fireAt);
       else drainRings(nowTs);
+      releaseRingOwnerIfIdle();
     }
   }
 
@@ -403,11 +517,14 @@
 
   function checkAlarms(now) {
     now = now || new Date(nowFn());
+    var nowMs = now.getTime();
+    // 先校验/接管租约：拥有者持续续租；跟随者在拥有者释放或失联后恢复共享快照接手响铃
+    if (ringing || pending.length) enforceRingOwnership(nowMs);
+    else maybeAdoptRing(nowMs);
     var key = minuteKeyOf(now);
     if (key !== lastMinuteKey) {
       var prevKey = lastMinuteKey;
       lastMinuteKey = key;
-      var nowMs = now.getTime();
       var curStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), now.getMinutes(), 0, 0).getTime();
       var prevStart = parseMinuteKey(prevKey);
       // 第十轮（O09）：后台标签的定时器会被浏览器节流到 1 分钟以上才回调，可能整分钟被跳过。
@@ -852,6 +969,7 @@
   F.pages = F.pages || {};
   F.pages.alarm = {
     mount: mount, init: init, tick: tick, refresh: refreshPage, resetRuntime: resetRuntime,
+    _releaseOwner: releaseRingOwner,
     _test: {
       checkAlarms: checkAlarms, nextRingAt: nextRingAt, nextActiveAt: nextActiveAt, nextDesc: nextDesc, nextAlarmSummary: nextAlarmSummary,
       defaultNewAlarm: defaultNewAlarm,
@@ -859,7 +977,10 @@
       snoozeRing: snoozeRing, stopRing: stopRing, onceTarget: onceTarget, expireOnceAlarms: expireOnceAlarms,
       ringing: function () { return ringing; },
       pending: function () { return pending.slice(); },
-      reset: function () { ringing = null; pending = []; lastMinuteKey = ''; lastRingSaveAt = 0; if (F.storage) F.storage.remove(RING_KEY); }
+      reset: function () {
+        ringing = null; pending = []; lastMinuteKey = ''; lastRingSaveAt = 0; lastOwnerRenewAt = 0;
+        if (F.storage) { F.storage.remove(RING_KEY); F.storage.remove(RING_OWNER_KEY); }
+      }
     }
   };
 })(window);

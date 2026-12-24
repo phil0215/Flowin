@@ -1,10 +1,10 @@
 'use strict';
-/* 随心流 Flowin v2 · 每小时整改 #18（网页端 v2.6.9.14.6）
+/* 随心流 Flowin v2 · 每小时整改 #18（网页端 v2.6.9.14.7）
  * 1 计时器同刻到点：首个开始响铃，其余进入排队；浮层当帧就显示排队数量/时长并同步读屏描述
  * 2 响铃期间新计时器到点：原地更新排队行与 aria-describedby，不重建浮层、不抢走「停止」焦点
  * 3 停止当前后队首提升，队列与读屏描述继续正确；全部停止后关闭浮层
  * 4 触屏（pointer: coarse）热区补齐：文字按钮/品牌/分段按钮/胶囊/输入框 ≥44px；桌面基础样式不抬升
- * 5 版本 2.6.9.14.6 与资源清单一致
+ * 5 版本 2.6.9.14.7 与资源清单一致
  */
 const fs = require('fs');
 const path = require('path');
@@ -135,22 +135,22 @@ async function run() {
     eq(c2.pageErrors.length, 0, '4b 设置页无页面错误 ' + c2.pageErrors.join('|'));
   }
 
-  /* 5. 版本 2.6.9.14.6 与资源清单一致 */
+  /* 5. 版本 2.6.9.14.7 与资源清单一致 */
   {
     const c = createApp('#/focus');
-    eq(c.F.VERSION, '2.6.9.14.6', '5 F.VERSION 为 2.6.9.14.6');
+    eq(c.F.VERSION, '2.6.9.14.7', '5 F.VERSION 为 2.6.9.14.7');
     const idx = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    eq((idx.match(/\?v=2\.6\.9\.14\.6/g) || []).length, 35, '5 index.html 35 处引用 2.6.9.14.6');
+    eq((idx.match(/\?v=2\.6\.9\.14\.7/g) || []).length, 35, '5 index.html 35 处引用 2.6.9.14.7');
     ok(idx.indexOf('?v=2.6.9.14.2') < 0, '5 index.html 无 2.6.9.14.2 旧引用');
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14.6'") >= 0 || sw.indexOf("CACHE_VERSION='flowin-v2.6.9.14.6'") >= 0, '5 sw.js 缓存版本 flowin-v2.6.9.14.6');
+    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14.7'") >= 0 || sw.indexOf("CACHE_VERSION='flowin-v2.6.9.14.7'") >= 0, '5 sw.js 缓存版本 flowin-v2.6.9.14.7');
     const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(man.version, '2.6.9.14.6', '5 offline-manifest 版本 2.6.9.14.6');
+    eq(man.version, '2.6.9.14.7', '5 offline-manifest 版本 2.6.9.14.7');
     eq(man.assets.length, 40, '5 离线清单 40 个资源');
     eq(c.pageErrors.length, 0, '5 无页面错误 ' + c.pageErrors.join('|'));
   }
 
-  console.log('每小时整改 #18（网页端 v2.6.9.14.6）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
+  console.log('每小时整改 #18（网页端 v2.6.9.14.7）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
   if (fail) process.exitCode = 1;
 }
 run().catch(function (e) { console.error(e); process.exitCode = 1; });

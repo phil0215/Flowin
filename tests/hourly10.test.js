@@ -1,11 +1,11 @@
 'use strict';
-/* 随心流 Flowin v2 · 每小时吐槽整改 #10（网页端 v2.6.9.14.6）
+/* 随心流 Flowin v2 · 每小时吐槽整改 #10（网页端 v2.6.9.14.7）
  * 1 心流模式栏补齐 WAI-ARIA 页签语义与键盘导航（roving tabindex / 方向键循环 / Home End / 焦点跟随 / 有进度仍走确认）
  * 2 闹钟列表不再让 role=button 包住开关 checkbox；编辑区与开关各自可聚焦，开关上的空格不误触编辑
  * 3 世界时钟设为主城/删除主城后焦点接到新的主城卡，不再掉回 body
  * 4 分析页只有存在可见心流记录时才显示「清空全部」，未来脏记录不再造成“说没有记录却有清空按钮”
  * 5 设置页隐藏导入文件输入补充 accessible name
- * 6 版本 2.6.9.14.6 与资源清单一致
+ * 6 版本 2.6.9.14.7 与资源清单一致
  */
 const fs = require('fs');
 const path = require('path');
@@ -207,15 +207,15 @@ async function run() {
 
   /* 6. 版本与资源一致 */
   {
-    eq(HTML.indexOf('js/app.js?v=2.6.9.14.6') >= 0, true, '6 index 资源带 v2.6.9.14.6');
+    eq(HTML.indexOf('js/app.js?v=2.6.9.14.7') >= 0, true, '6 index 资源带 v2.6.9.14.7');
     const F = createApp('#/focus').F;
-    eq(F.VERSION, '2.6.9.14.6', '6.1 F.VERSION=2.6.9.14.6');
+    eq(F.VERSION, '2.6.9.14.7', '6.1 F.VERSION=2.6.9.14.7');
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    ok(sw.indexOf("'flowin-v2.6.9.14.6'") >= 0, '6.2 sw 缓存版本 flowin-v2.6.9.14.6');
+    ok(sw.indexOf("'flowin-v2.6.9.14.7'") >= 0, '6.2 sw 缓存版本 flowin-v2.6.9.14.7');
     const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(man.version, '2.6.9.14.6', '6.3 离线清单版本 2.6.9.14.6');
+    eq(man.version, '2.6.9.14.7', '6.3 离线清单版本 2.6.9.14.7');
     const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-    ok(readme.indexOf('2.6.9.14.6') >= 0 && readme.indexOf('hourly10.test.js') >= 0, '6.4 README 版本与 hourly10 说明更新');
+    ok(readme.indexOf('2.6.9.14.7') >= 0 && readme.indexOf('hourly10.test.js') >= 0, '6.4 README 版本与 hourly10 说明更新');
   }
 
   console.log((fail ? 'FAIL' : 'PASS') + ' hourly10: ' + pass + ' passed, ' + fail + ' failed');
