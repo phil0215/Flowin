@@ -658,6 +658,8 @@ kbd {
 @media (pointer: coarse) {
   .btn, .btn.sm { min-height: 44px; }
   .btn.lg { min-height: 50px; }
+  .input, .input.slim, select.input, textarea.input { min-height: 44px; }
+  .vol-row input[type="range"] { min-height: 44px; }
   .icon-btn, .world-del, .city-del, .rec-del { width: 44px; height: 44px; }
   .stepper button, .stepper.sm button, .stepper-btn { width: 44px; height: 44px; }
   .seg button, .chip, .tab, .mode-chip, .switch, .palette-item, .city-row { min-height: 44px; }

@@ -406,9 +406,11 @@ select.input { appearance: auto; }
   .btn { min-height: 42px; }
   .btn.sm { min-height: 36px; padding: 0 14px; }
   .btn.lg { min-height: 50px; }
+  .link-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 10px; }
+  .brand { min-height: 44px; }
   .icon-btn { width: 44px; height: 44px; font-size: 1.1rem; }
-  .seg button { min-height: 36px; padding: 6px 14px; }
-  .chip { min-height: 38px; padding: 0 14px; }
+  .seg button { min-width: 44px; min-height: 36px; padding: 6px 14px; }
+  .chip { min-width: 44px; min-height: 38px; padding: 0 14px; }
   .tab { min-height: 42px; }
   .switch { min-height: 34px; }
   .palette-item { padding: 12px; }

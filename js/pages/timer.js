@@ -143,6 +143,39 @@
       if (b) b.addEventListener('click', stopRinging);
     });
   }
+  /* 响铃期间新到点的计时器只更新队列文字，不重建浮层，避免焦点从「停止」按钮跳走 */
+  function refreshRingQueue() {
+    if (!ringing) return;
+    var overlay = F.ui.overlayGet('timerRingOverlay');
+    if (!overlay) return;
+    var screen = overlay.querySelector('.ring-screen');
+    if (!screen) return;
+    var old = overlay.querySelector('#timerRingQueue');
+    if (!pending.length) {
+      if (old && old.parentNode) old.parentNode.removeChild(old);
+      screen.setAttribute('aria-describedby', 'timerRingLabel');
+      return;
+    }
+    var queueText = '接下来还有 ' + pending.length + ' 个计时器：' + pending.map(function (p) { return U.fmt.durationText(p.totalSec); }).join('、');
+    if (old) {
+      if (old.textContent !== queueText) old.textContent = queueText;
+    } else {
+      var row = document.createElement('div');
+      row.className = 'ring-date ring-queue';
+      row.id = 'timerRingQueue';
+      row.textContent = queueText;
+      var actions = overlay.querySelector('.ring-actions');
+      if (actions && actions.parentNode) actions.parentNode.insertBefore(row, actions);
+      else screen.appendChild(row);
+    }
+    screen.setAttribute('aria-describedby', 'timerRingLabel timerRingQueue');
+  }
+  function queuePending(done) {
+    if (pending.length >= MAX_RING_PENDING || pendingHas(done.id)) return false;
+    pending.push(done);
+    refreshRingQueue();
+    return true;
+  }
   function stopRinging() {
     F.audio.stopAlarmLoop('timer');
     F.ui.overlayClose('timerRingOverlay');
@@ -175,9 +208,8 @@
     for (var j = 0; j < finished.length; j++) {
       var done = sanitizeRingTimer(finished[j]);
       if (!done) continue;
-      if (ringing) {
-        if (pending.length < MAX_RING_PENDING && !pendingHas(done.id)) pending.push(done);
-      } else startRinging(done);
+      if (ringing) queuePending(done);
+      else startRinging(done);
     }
     if (finished.length) saveRingState();
     // 正在响 / 排队中每 30 秒心跳续期：跨刷新仍能恢复，而关页过久的残留会自然过期
@@ -313,8 +345,7 @@
       var done = sanitizeRingTimer(finished);
       if (done) {
         if (ringing) {
-          if (pending.length < MAX_RING_PENDING && !pendingHas(done.id)) pending.push(done);
-          saveRingState();
+          if (queuePending(done)) saveRingState();
         } else startRinging(done);
       }
     }
@@ -322,10 +353,14 @@
 
   function cancelTimer(id) {
     var arr = list().filter(function (t) { return t.id !== id; });
+    var beforePending = pending.length;
     pending = pending.filter(function (t) { return t.id !== id; });
     store.set('timers', arr);
     if (ringing && ringing.id === id) stopRinging();
-    else saveRingState();
+    else {
+      if (ringing && pending.length !== beforePending) refreshRingQueue();
+      saveRingState();
+    }
   }
 
   function requestCancelTimer(id) {
