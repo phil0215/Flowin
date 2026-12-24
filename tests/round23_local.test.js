@@ -1,12 +1,12 @@
 'use strict';
-/* 随心流 Flowin v2 · 本地深度复查第二十三轮（网页端 v2.6.9.14.9.1.1）
+/* 随心流 Flowin v2 · 本地深度复查第二十三轮（网页端 v2.6.9.14.9.1.1.1）
  * 1 心流多标签页：同一浏览器两个标签页不会各自恢复运行、各自到点 complete()；
  *   拥有者用短租约推进/结算/响铃/写记录，第二页只做只读镜像，不写盘不重复响铃不重复记录。
  * 2 心流观察者：刷新时已过期会话不越权补记记录；观察者本地外推秒数不落盘；点暂停/开始/改模式先接管拥有权。
  * 3 心流交接：拥有者关页释放租约后观察者无缝接手继续跑；拥有者崩溃租约过期后观察者接手；空闲页看到另一页开跑自动跟随。
  * 4 跨标签页清空/导入：会话键被删即停表复位，pagehide 不得把旧会话/空会话写回复活。
  * 5 秒表多标签页：storage 事件镜像运行/计次/暂停；操作前读取-改-写不丢另一页计次；关页不覆盖最新快照、清空后不复活。
- * 6 版本 2.6.9.14.9.1.1 与资源清单一致。
+ * 6 版本 2.6.9.14.9.1.1.1 与资源清单一致。
  */
 const fs = require('fs');
 const path = require('path');
@@ -458,13 +458,13 @@ async function run() {
   /* 11. 版本与离线清单一致 */
   {
     const c = createApp('#/focus');
-    eq(c.F.VERSION, '2.6.9.14.9.1.1', '11 F.VERSION=2.6.9.14.9.1.1');
+    eq(c.F.VERSION, '2.6.9.14.9.1.1.1', '11 F.VERSION=2.6.9.14.9.1.1.1');
     const m = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(m.version, '2.6.9.14.9.1.1', '11 manifest.version=2.6.9.14.9.1.1');
+    eq(m.version, '2.6.9.14.9.1.1.1', '11 manifest.version=2.6.9.14.9.1.1.1');
     eq(c.pageErrors.length, 0, '11 无页面错误 ' + c.pageErrors.join('|'));
   }
 
-  console.log((fail ? '  ' : '') + '本地深度复查第二十三轮（网页端 v2.6.9.14.9.1.1）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
+  console.log((fail ? '  ' : '') + '本地深度复查第二十三轮（网页端 v2.6.9.14.9.1.1.1）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
   if (fail) process.exit(1);
 }
 run().catch((e) => { console.error(e); process.exit(1); });

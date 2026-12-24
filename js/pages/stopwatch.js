@@ -9,6 +9,9 @@
   var sw = { running: false, startedAt: 0, elapsedMs: 0, laps: [], lapStart: 0 };
   var view = null;
   var MAX_LAPS = 200;
+  var UNDO_MS = 8000;
+  var resetUndo = null;
+  var undoTimer = 0;
 
   /* 会话持久化（刷新/重开浏览器不丢）：键 flowin.v2.swSession；running 用绝对 startedAt，刷新后按真实时间继续走 */
   var SW_KEY = 'swSession';
@@ -47,6 +50,7 @@
     if (!s || typeof s !== 'object') return false;
     var sig = snapSig(s);
     if (!force && sig && sig === lastKnownSig) return false;
+    clearUndo();
     var now = Date.now();
     var elapsedSaved = Number(s.elapsedMs);
     sw.elapsedMs = (isFinite(elapsedSaved) && elapsedSaved >= 0) ? Math.min(elapsedSaved, MAX_SAVED_MS) : 0;
@@ -145,6 +149,7 @@
 
   function toggle() {
     pullLatest();
+    clearUndo();
     dataResetGuard = false;
     if (sw.running) {
       sw.elapsedMs = elapsed();
@@ -160,6 +165,7 @@
   function lap() {
     if (pullLatest()) refreshView();
     if (!sw.running) return;
+    clearUndo();
     dataResetGuard = false;
     if (sw.laps.length >= MAX_LAPS) {
       F.ui.toast('计次已达上限 ' + MAX_LAPS + ' 次', { type: 'warn' });
@@ -172,7 +178,41 @@
     syncButtons();
     saveSession(true);
   }
-  function reset() {
+  function clearUndo() {
+    if (undoTimer) { clearTimeout(undoTimer); undoTimer = 0; }
+    resetUndo = null;
+    var u = view && view.mounted ? q('swUndoReset') : null;
+    if (u) { u.hidden = true; u.disabled = true; }
+  }
+  function offerUndo(snap) {
+    clearUndo();
+    if (!snap) return;
+    resetUndo = snap;
+    var u = view && view.mounted ? q('swUndoReset') : null;
+    if (u) { u.hidden = false; u.disabled = false; }
+    undoTimer = setTimeout(function () {
+      undoTimer = 0;
+      var hadFocus = !!(u && global.document && global.document.activeElement === u);
+      resetUndo = null;
+      if (u) { u.hidden = true; u.disabled = true; }
+      // 撤销窗口到期时焦点若还停在「撤销」上，交给稳定的开始/继续按钮，不能掉回 body
+      if (hadFocus) {
+        var t = view && view.mounted ? q('swToggle') : null;
+        if (t && t.focus) { try { t.focus({ preventScroll: true }); } catch (e) { try { t.focus(); } catch (e2) {} } }
+      }
+    }, UNDO_MS);
+  }
+  function performReset(enableUndo) {
+    var snap = null;
+    if (enableUndo && restored && !dataResetGuard) {
+      var now = Date.now();
+      snap = {
+        elapsedMs: elapsed(now),
+        laps: sw.laps.map(function (l) { return { n: l.n, lapMs: l.lapMs, totalMs: l.totalMs }; }),
+        lapStart: sw.lapStart
+      };
+    }
+    clearUndo();
     dataResetGuard = false;
     sw.running = false;
     sw.startedAt = 0;
@@ -185,24 +225,56 @@
       renderLaps();
       syncButtons();
     }
+    if (snap) {
+      offerUndo(snap);
+      F.ui.toast('已重置，8 秒内可点「撤销」恢复', { type: 'ok', duration: 3600 });
+    }
+  }
+  function reset() { performReset(false); }
+  function undoReset() {
+    if (!resetUndo) return;
+    // 点撤销前先取磁盘最新快照：若另一页在撤销窗口内改了秒表（或清空了数据），
+    // applySnapshot / resetForDataReset 会让 resetUndo 失效或置起守卫，此时不覆盖对方的新状态。
+    if (pullLatest()) refreshView();
+    if (!resetUndo || dataResetGuard) return;
+    var snap = resetUndo;
+    clearUndo();
+    dataResetGuard = false;
+    sw.running = false;
+    sw.startedAt = 0;
+    sw.elapsedMs = snap.elapsedMs;
+    sw.laps = snap.laps.map(function (l) { return { n: l.n, lapMs: l.lapMs, totalMs: l.totalMs }; });
+    sw.lapStart = snap.lapStart;
+    saveSession(true);
+    refreshView();
+    F.ui.toast('已撤销重置（已恢复为暂停，可继续计时）', { type: 'ok' });
+    // 「撤销」已隐藏：焦点交给重新可用的「重置」或稳定的「开始/继续」
+    var r = view && view.mounted ? q('swReset') : null;
+    var t = r && !r.disabled ? r : (view && view.mounted ? q('swToggle') : null);
+    if (t && t.focus) { try { t.focus({ preventScroll: true }); } catch (e) { try { t.focus(); } catch (e2) {} } }
   }
   function requestReset() {
     if (pullLatest()) refreshView();
     if (!sw.running && sw.elapsedMs === 0 && sw.laps.length === 0) return;
     F.ui.confirm({
       title: '重置秒表',
-      body: '将清空已计时时长和全部计次，无法恢复。',
+      body: '将清空已计时时长和全部计次，8 秒内可撤销。',
       okText: '重置', danger: true
     }).then(function (ok) {
       if (!ok) return;
-      reset();
-      // 重置后「重置」按钮随即禁用，焦点交给稳定的开始/继续按钮，不留在禁用控件上
+      // 确认框打开期间另一页可能改了秒表或清空了数据：先吸收最新磁盘，再决定能否重置；
+      // 数据已被清空时 dataResetGuard=true，这里直接退出，绝不把空会话写回复活存储。
+      if (pullLatest()) refreshView();
+      if (dataResetGuard) return;
+      performReset(true);
+      // 重置后「重置」按钮随机禁用，焦点交给稳定的开始/继续按钮，不留在禁用控件上
       var t = view && view.mounted ? q('swToggle') : null;
       if (t && t.focus) { try { t.focus({ preventScroll: true }); } catch (e) { try { t.focus(); } catch (e2) {} } }
     });
   }
   /* 清空全部数据 / 导入备份后：复位运行态，不把旧会话写回存储 */
   function resetForDataReset() {
+    clearUndo();
     dataResetGuard = true;
     sw.running = false;
     sw.startedAt = 0;
@@ -299,6 +371,7 @@
   }
 
   function mount(el, ctx) {
+    clearUndo();
     restoreSession();
     el.innerHTML =
       '<div class="sw-layout">' +
@@ -311,7 +384,7 @@
           '</div>' +
         '</section>' +
         '<div class="sw-side">' +
-          '<div class="section-bar"><h2 class="section-title">计次</h2><span class="lap-head-right"><span id="swLapCount" class="section-meta" aria-live="polite" aria-atomic="true"></span><button type="button" id="swCopyLaps" class="link-btn" aria-label="复制全部计次" disabled>复制</button><button type="button" id="swExportLaps" class="link-btn" aria-label="导出全部计次为文本文件" disabled>导出</button></span></div>' +
+          '<div class="section-bar"><h2 class="section-title">计次</h2><span class="lap-head-right"><span id="swLapCount" class="section-meta" aria-live="polite" aria-atomic="true"></span><button type="button" id="swUndoReset" class="link-btn" aria-label="撤销重置，恢复重置前的秒表和计次" hidden>撤销</button><button type="button" id="swCopyLaps" class="link-btn" aria-label="复制全部计次" disabled>复制</button><button type="button" id="swExportLaps" class="link-btn" aria-label="导出全部计次为文本文件" disabled>导出</button></span></div>' +
           '<div id="swLaps" class="lap-list"></div>' +
         '</div>' +
       '</div>';
@@ -330,6 +403,7 @@
     q('swReset').addEventListener('click', requestReset);
     q('swCopyLaps').addEventListener('click', copyLaps);
     q('swExportLaps').addEventListener('click', exportLaps);
+    q('swUndoReset').addEventListener('click', undoReset);
     var unKey = F.keys.page('Space', function () { toggle(); return true; });
     syncButtons();
     renderLaps();
@@ -347,6 +421,7 @@
 
     return function cleanup() {
       if (!view) return;
+      clearUndo();
       view.mounted = false;
       try { caf(view.raf); } catch (e) {}
       try { unKey(); } catch (e) {}
@@ -358,7 +433,8 @@
   F.pages = F.pages || {};
   F.pages.stopwatch = {
     mount: mount, _state: sw, _elapsed: elapsed, _toggle: toggle, _lap: lap, _reset: reset,
-    resetForDataReset: resetForDataReset, _requestReset: requestReset, _lapsText: lapsText,
+    resetForDataReset: resetForDataReset, _requestReset: requestReset, _undoReset: undoReset, _lapsText: lapsText,
+    _hasUndo: function () { return !!resetUndo; }, _resetUndoMs: UNDO_MS,
     _lapsExportText: lapsExportText, _exportLaps: exportLaps,
     _maxLaps: MAX_LAPS, _saveSession: saveSession, _flushSession: flushSession, _restoreSession: restoreSession, _pullLatest: pullLatest
   };

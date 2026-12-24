@@ -1,9 +1,9 @@
 'use strict';
-/* 随心流 Flowin v2 · 每小时吐槽整改 #17（网页端 v2.6.9.14.9.1.1）
+/* 随心流 Flowin v2 · 每小时吐槽整改 #17（网页端 v2.6.9.14.9.1.1.1）
  * 1 弹层焦点兜底：从 body（Ctrl/⌘+K、触屏或未聚焦按钮）打开模态框/响铃浮层，关闭后不再把 body 当成可恢复焦点，焦点落到当前页标题/#app
  * 2 对比度令牌：浅/深色 secondary/tertiary、蓝色文字与实心按钮、红色危险按钮与成功文字均达到 WCAG AA 4.5:1；实心控件拆用 --primary-fill / --danger-fill
  * 3 超窄屏（≤380px）时钟四页签紧凑规则，避免大字号下文字顶出药丸
- * 4 版本 2.6.9.14.9.1.1 与资源清单一致
+ * 4 版本 2.6.9.14.9.1.1.1 与资源清单一致
  */
 const fs = require('fs');
 const path = require('path');
@@ -217,16 +217,16 @@ async function run() {
   /* 5. 版本与资源清单一致 */
   {
     const c = createApp('#/focus');
-    eq(c.F.VERSION, '2.6.9.14.9.1.1', '5 F.VERSION 为 2.6.9.14.9.1.1');
+    eq(c.F.VERSION, '2.6.9.14.9.1.1.1', '5 F.VERSION 为 2.6.9.14.9.1.1.1');
     eq(c.F.VERSION === '2.6.9.13', false, '5 旧版号 2.6.9.13 已替换');
     const idx = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    eq((idx.match(/\?v=2\.6\.9\.14\.9\.1\.1/g) || []).length, 35, '5 index.html 35 处引用 2.6.9.14.9.1.1');
+    eq((idx.match(/\?v=2\.6\.9\.14\.9\.1\.1\.1/g) || []).length, 35, '5 index.html 35 处引用 2.6.9.14.9.1.1.1');
     eq(idx.indexOf('?v=2.6.9.13') >= 0, false, '5 index.html 无 2.6.9.13 旧引用');
-    eq(idx.indexOf('src="js/data/config.js?v=2.6.9.14.9.1.1"') >= 0, true, '5 config.js 查询串已更新');
+    eq(idx.indexOf('src="js/data/config.js?v=2.6.9.14.9.1.1.1"') >= 0, true, '5 config.js 查询串已更新');
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14.9.1.1'") >= 0 || sw.indexOf("CACHE_VERSION='flowin-v2.6.9.14.9.1.1'") >= 0, '5 sw.js 缓存版本为 flowin-v2.6.9.14.9.1.1');
+    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14.9.1.1.1'") >= 0 || sw.indexOf("CACHE_VERSION='flowin-v2.6.9.14.9.1.1.1'") >= 0, '5 sw.js 缓存版本为 flowin-v2.6.9.14.9.1.1.1');
     const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(man.version, '2.6.9.14.9.1.1', '5 offline-manifest 版本 2.6.9.14.9.1.1');
+    eq(man.version, '2.6.9.14.9.1.1.1', '5 offline-manifest 版本 2.6.9.14.9.1.1.1');
     eq(man.assets.length, 40, '5 离线清单 40 个资源');
     ok(man.assets.indexOf('tests/hourly17.test.js') < 0, '5 离线清单不包含测试文件');
     eq(c.pageErrors.length, 0, '5 无页面错误 ' + c.pageErrors.join('|'));

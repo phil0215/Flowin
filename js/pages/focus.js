@@ -254,8 +254,8 @@
     var prefix = F.storage.prefix || (DATA.storagePrefix || 'flowin.v2.');
     var key = e.key;
     if (key === null) {
-      // localStorage.clear()：别的标签页清空全部数据，本页必须停掉运行态且不再写回
-      if (rt.running || rt.elapsedMs > 0 || spectator) resetForDataReset();
+      // localStorage.clear()：别的标签页清空全部数据，本页必须复位运行态/所选模式并上锁，之后不得写回旧快照
+      resetForDataReset();
       return;
     }
     if (typeof key !== 'string' || key.indexOf(prefix) !== 0) return;
@@ -292,7 +292,8 @@
     // SESSION_KEY 变化：会话键被删 = 另一页清空/导入数据，本页复位不复活；否则观察者镜像、空闲页发现外页开跑则降级跟随
     var diskSession = readSessionRaw();
     if (!diskSession) {
-      if (rt.running || rt.elapsedMs > 0 || spectator) resetForDataReset();
+      // 会话键被删 = 另一页清空/导入数据：哪怕本页只是空闲停在某个模式，也回到初始模式并上锁不复活
+      resetForDataReset();
       return;
     }
     if (spectator) {
@@ -584,6 +585,8 @@
     F.notify.show('心流完成', modeName(rt.mode) + ' · ' + minutes + ' 分钟', { tag: 'flowin-done' });
     F.ui.toast('完成一次' + modeName(rt.mode) + ' · ' + minutes + ' 分钟', { type: 'ok' });
     saveSession(true);
+    // 先落盘结束态再释放租约：观察者收到后立刻解锁可操作，不会趁旧运行态误接管重跑一轮
+    releaseOwnership();
     if (view && view.mounted) renderHead();
   }
 
@@ -686,6 +689,8 @@
     F.audio.stopAmbient();
     F.wake.release('focus');
     saveSession(true);
+    // 重置已落盘（running=false）后才释放租约，另一标签页观察者立即解除只读跟随，不必等 8 秒 TTL
+    releaseOwnership();
     syncAll();
   }
 
@@ -706,7 +711,10 @@
       okText: '重置', danger: true
     }).then(function (ok) {
       resetPending = false;
-      if (ok) resetFlow();
+      if (!ok) return;
+      // 确认框打开期间另一页清空了全部数据：守卫已置起，不能再 resetFlow() 把空会话写回复活存储
+      if (dataResetGuard) return;
+      resetFlow();
     });
   }
 

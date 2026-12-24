@@ -1,9 +1,9 @@
 'use strict';
-/* 随心流 Flowin v2 · 本地深度复查第二十七轮（网页端 v2.6.9.14.9.1.1）
+/* 随心流 Flowin v2 · 本地深度复查第二十七轮（网页端 v2.6.9.14.9.1.1.1）
  * 1 叶片时钟遵守「显示秒」设置：默认 6 位每秒翻页；关闭后 4 位 HHMM、每分钟翻页，提示与读屏文案同步。
  * 2 设置即时生效：本页与跨标签页修改「显示秒」立即重建叶片；主题/字号等无关设置不动叶片节点。
  * 3 隐藏标签页/设备休眠回前台（visibilitychange/focus/pageshow）立刻校准叶片时间。
- * 4 版本与离线清单一致（2.6.9.14.9.1.1）。
+ * 4 版本与离线清单一致（2.6.9.14.9.1.1.1）。
  */
 const fs = require('fs');
 const path = require('path');
@@ -174,18 +174,18 @@ async function run() {
   /* 6. 版本与离线清单一致 */
   {
     const c = createApp('#/flip', (w) => { w.Date.now = () => T0; });
-    eq(c.F.VERSION, '2.6.9.14.9.1.1', '6 F.VERSION=2.6.9.14.9.1.1');
+    eq(c.F.VERSION, '2.6.9.14.9.1.1.1', '6 F.VERSION=2.6.9.14.9.1.1.1');
     const m = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(m.version, '2.6.9.14.9.1.1', '6 manifest.version=2.6.9.14.9.1.1');
+    eq(m.version, '2.6.9.14.9.1.1.1', '6 manifest.version=2.6.9.14.9.1.1.1');
     ok(Array.isArray(m.assets) && m.assets.length === 40, '6 manifest 资源 40 项');
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    ok(/CACHE_VERSION\s*=\s*'flowin-v2\.6\.9\.14\.9\.1\.1'/.test(sw), '6 sw CACHE_VERSION=flowin-v2.6.9.14.9.1.1');
-    ok(/<script[^>]+src="[^"]+\?v=2\.6\.9\.14\.9\.1\.1"/.test(HTML), '6 index.html 引用 2.6.9.14.9.1.1');
+    ok(/CACHE_VERSION\s*=\s*'flowin-v2\.6\.9\.14\.9\.1\.1\.1'/.test(sw), '6 sw CACHE_VERSION=flowin-v2.6.9.14.9.1.1.1');
+    ok(/<script[^>]+src="[^"]+\?v=2\.6\.9\.14\.9\.1\.1\.1"/.test(HTML), '6 index.html 引用 2.6.9.14.9.1.1.1');
     ok(HTML.indexOf('?v=2.6.9.14.9"') < 0, '6 index.html 无旧 .14.9 查询串');
     eq(c.pageErrors.length, 0, '6 无页面错误');
   }
 
-  console.log((fail ? '  ' : '') + '本地深度复查第二十七轮（网页端 v2.6.9.14.9.1.1）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
+  console.log((fail ? '  ' : '') + '本地深度复查第二十七轮（网页端 v2.6.9.14.9.1.1.1）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
   if (fail) process.exit(1);
 }
 run().catch((e) => { console.error(e); process.exit(1); });

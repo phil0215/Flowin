@@ -169,15 +169,31 @@
     unsubs.push(store.subscribe('settings', render));
     render();
 
-    // 跨午夜自动刷新：统计页整夜挂在平板上，过了 0 点「今日 / 本周 / 近 7 天 / 热力图」必须切到新的一天
+    // 跨午夜自动刷新：统计页整夜挂在平板上，过了 0 点「今日 / 本周 / 近 7 天 / 热力图」必须切到新的一天；
+    // 隐藏标签页/设备休眠时 15 秒定时器会被浏览器节流甚至冻结，回前台瞬间必须立刻校验并重算，不能继续显示昨天
     var lastDay = U.fmt.ymd(new Date(Date.now()));
-    var dayTimer = setInterval(function () {
+    function checkDay() {
       var k = U.fmt.ymd(new Date(Date.now()));
       if (k !== lastDay) { lastDay = k; render(); }
-    }, 15000);
+    }
+    function onVisible() {
+      try { if (global.document && global.document.visibilityState === 'hidden') return; } catch (e) {}
+      checkDay();
+    }
+    var dayTimer = setInterval(checkDay, 15000);
+    if (global.document && global.document.addEventListener) global.document.addEventListener('visibilitychange', onVisible);
+    if (global.addEventListener) {
+      global.addEventListener('focus', onVisible);
+      global.addEventListener('pageshow', onVisible);
+    }
 
     return function cleanup() {
       clearInterval(dayTimer);
+      if (global.document && global.document.removeEventListener) global.document.removeEventListener('visibilitychange', onVisible);
+      if (global.removeEventListener) {
+        global.removeEventListener('focus', onVisible);
+        global.removeEventListener('pageshow', onVisible);
+      }
       el.removeEventListener('click', onClick);
       unsubs.forEach(function (fn) { try { fn(); } catch (e) {} });
     };

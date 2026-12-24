@@ -1,12 +1,12 @@
 'use strict';
-/* 随心流 Flowin v2 · 本地深度复查第二十二轮（网页端 v2.6.9.14.9.1.1）
+/* 随心流 Flowin v2 · 本地深度复查第二十二轮（网页端 v2.6.9.14.9.1.1.1）
  * 1 计时器：开始/暂停/取消/到点清理全部基于磁盘最新分片做读-改-写，另一标签页刚新增的计时器不被旧内存覆盖；
  *   5 个上限与 id 基于最新列表判定，不复用 id；到点响铃仍正常触发。
  * 2 世界时钟：添加/删除城市、首城设主城、删主城重算全部基于最新分片合并，另一标签页新增城市与主城不被覆盖；
  *   重复添加/满额以最新磁盘为准（不再被旧内存误判），删主城后 mainCityId 不悬空。
  * 3 闹钟：稍后提醒新增/停止/删除/到点弹出/过期清理由 store.update 合并；开关与编辑保存以最新分片里的目标闹钟为基底，
  *   保留另一标签页对其它闹钟的增删改。
- * 4 版本 2.6.9.14.9.1.1 与资源清单一致。
+ * 4 版本 2.6.9.14.9.1.1.1 与资源清单一致。
  */
 const fs = require('fs');
 const path = require('path');
@@ -244,21 +244,21 @@ async function run() {
   /* 4. 版本与资源清单一致 */
   {
     const c = createApp('#/focus');
-    eq(c.F.VERSION, '2.6.9.14.9.1.1', '4 F.VERSION 为 2.6.9.14.9.1.1');
+    eq(c.F.VERSION, '2.6.9.14.9.1.1.1', '4 F.VERSION 为 2.6.9.14.9.1.1.1');
     const idx = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    eq((idx.match(/\?v=2\.6\.9\.14\.9\.1\.1/g) || []).length, 35, '4 index.html 35 处引用 2.6.9.14.9.1.1');
+    eq((idx.match(/\?v=2\.6\.9\.14\.9\.1\.1\.1/g) || []).length, 35, '4 index.html 35 处引用 2.6.9.14.9.1.1.1');
     ok(idx.indexOf('?v=2.6.9.14.4"') < 0, '4 index.html 无旧版本查询串');
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14.9.1.1'") >= 0 || sw.indexOf("CACHE_VERSION='flowin-v2.6.9.14.9.1.1'") >= 0, '4 sw.js 缓存版本 flowin-v2.6.9.14.9.1.1');
+    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14.9.1.1.1'") >= 0 || sw.indexOf("CACHE_VERSION='flowin-v2.6.9.14.9.1.1.1'") >= 0, '4 sw.js 缓存版本 flowin-v2.6.9.14.9.1.1.1');
     const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(man.version, '2.6.9.14.9.1.1', '4 offline-manifest 版本 2.6.9.14.9.1.1');
+    eq(man.version, '2.6.9.14.9.1.1.1', '4 offline-manifest 版本 2.6.9.14.9.1.1.1');
     eq(man.assets.length, 40, '4 离线清单 40 个资源');
     const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-    ok(readme.indexOf('round22_local.test.js') >= 0 && readme.indexOf('2.6.9.14.9.1.1') >= 0, '4 README 同步版本与 round22 说明');
+    ok(readme.indexOf('round22_local.test.js') >= 0 && readme.indexOf('2.6.9.14.9.1.1.1') >= 0, '4 README 同步版本与 round22 说明');
     eq(c.pageErrors.length, 0, '4 无页面错误 ' + c.pageErrors.join('|'));
   }
 
-  console.log('本地深度复查第二十二轮（网页端 v2.6.9.14.9.1.1）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
+  console.log('本地深度复查第二十二轮（网页端 v2.6.9.14.9.1.1.1）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
   if (fail) process.exitCode = 1;
 }
 run().catch(function (e) { console.error(e); process.exitCode = 1; });

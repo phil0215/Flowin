@@ -1,5 +1,5 @@
 'use strict';
-/* 随心流 Flowin v2 · 本地深度复查第二十六轮（网页端 v2.6.9.14.9.1.1）
+/* 随心流 Flowin v2 · 本地深度复查第二十六轮（网页端 v2.6.9.14.9.1.1.1）
  * 1 闹钟：另一标签页关闭正在响铃的闹钟 → 响铃页立刻停声关层、释放共享快照且后续 tick 不复活。
  * 2 闹钟：另一标签页删除当前响铃闹钟、还有排队的有效闹钟 → 立刻切到下一条继续响，不丢队列。
  * 3 闹钟：另一标签页只关闭排队中的闹钟 → 当前响铃不中断，共享快照移除失效排队项。
@@ -7,7 +7,7 @@
  *   重复 focus 不会重复起铃。
  * 5 计时器：隐藏标签页回来（visibilitychange/focus/pageshow）立刻收口到点计时器并响铃。
  * 6 闹钟单次关闭流程不受 alarms 订阅误停影响（stopRing 正常关闭、不复活）。
- * 7 版本与离线清单一致（2.6.9.14.9.1.1）。
+ * 7 版本与离线清单一致（2.6.9.14.9.1.1.1）。
  */
 const fs = require('fs');
 const path = require('path');
@@ -242,18 +242,18 @@ async function run() {
   /* 7. 版本与离线清单一致 */
   {
     const c = createApp('#/alarm');
-    eq(c.F.VERSION, '2.6.9.14.9.1.1', '7 F.VERSION=2.6.9.14.9.1.1');
+    eq(c.F.VERSION, '2.6.9.14.9.1.1.1', '7 F.VERSION=2.6.9.14.9.1.1.1');
     const m = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(m.version, '2.6.9.14.9.1.1', '7 manifest.version=2.6.9.14.9.1.1');
+    eq(m.version, '2.6.9.14.9.1.1.1', '7 manifest.version=2.6.9.14.9.1.1.1');
     ok(Array.isArray(m.assets) && m.assets.length === 40, '7 manifest 资源 40 项');
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    ok(/CACHE_VERSION\s*=\s*'flowin-v2\.6\.9\.14\.9\.1\.1'/.test(sw), '7 sw CACHE_VERSION=2.6.9.14.9.1.1');
-    ok(/<script[^>]+src="[^"]+\?v=2\.6\.9\.14\.9\.1\.1"/.test(HTML), '7 index.html 引用 2.6.9.14.9.1.1');
+    ok(/CACHE_VERSION\s*=\s*'flowin-v2\.6\.9\.14\.9\.1\.1\.1'/.test(sw), '7 sw CACHE_VERSION=2.6.9.14.9.1.1.1');
+    ok(/<script[^>]+src="[^"]+\?v=2\.6\.9\.14\.9\.1\.1\.1"/.test(HTML), '7 index.html 引用 2.6.9.14.9.1.1.1');
     ok(HTML.indexOf('?v=2.6.9.14.8') < 0, '7 index.html 无旧版本引用');
     eq(c.pageErrors.length, 0, '7 无页面错误');
   }
 
-  console.log((fail ? '  ' : '') + '本地深度复查第二十六轮（网页端 v2.6.9.14.9.1.1）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
+  console.log((fail ? '  ' : '') + '本地深度复查第二十六轮（网页端 v2.6.9.14.9.1.1.1）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
   if (fail) process.exit(1);
 }
 run().catch((e) => { console.error(e); process.exit(1); });
