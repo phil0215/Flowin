@@ -1,11 +1,11 @@
 'use strict';
-/* 随心流 Flowin v2 · 每小时整改 #19（网页端 v2.6.9.14.8）
+/* 随心流 Flowin v2 · 每小时整改 #19（网页端 v2.6.9.14.9）
  * 1 storage 事件：别的标签页落盘的闹钟/设置实时进入本页内存与界面，且不回写 localStorage
  * 2 派生依赖：远端删主城自动重算主城市；远端删闹钟清掉悬空稍后提醒
  * 3 本页防抖未落盘（环境音滑杆）时不被远端设置覆盖；落盘后恢复接收
  * 4 store.update 先读磁盘最新分片再应用修改（读-改-写），不与另一个标签页互相覆盖
  * 5 闹钟弹层新增走 store.update：即便远端写入的 storage 事件还没送达，也保留另一标签页刚保存的闹钟
- * 6 版本 2.6.9.14.8 与资源清单一致
+ * 6 版本 2.6.9.14.9 与资源清单一致
  */
 const fs = require('fs');
 const path = require('path');
@@ -202,23 +202,23 @@ async function run() {
     eq(c.pageErrors.length, 0, '5 无页面错误 ' + c.pageErrors.join('|'));
   }
 
-  /* 6. 版本 2.6.9.14.8 与资源清单一致 */
+  /* 6. 版本 2.6.9.14.9 与资源清单一致 */
   {
     const c = createApp('#/focus');
-    eq(c.F.VERSION, '2.6.9.14.8', '6 F.VERSION 为 2.6.9.14.8');
+    eq(c.F.VERSION, '2.6.9.14.9', '6 F.VERSION 为 2.6.9.14.9');
     const idx = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    eq((idx.match(/\?v=2\.6\.9\.14\.8/g) || []).length, 35, '6 index.html 35 处引用 2.6.9.14.8');
-    ok(idx.indexOf('src="js/data/config.js?v=2.6.9.14.8"') >= 0, '6 config.js 查询串已更新');
+    eq((idx.match(/\?v=2\.6\.9\.14\.9/g) || []).length, 35, '6 index.html 35 处引用 2.6.9.14.9');
+    ok(idx.indexOf('src="js/data/config.js?v=2.6.9.14.9"') >= 0, '6 config.js 查询串已更新');
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14.8'") >= 0 || sw.indexOf("CACHE_VERSION='flowin-v2.6.9.14.8'") >= 0, '6 sw.js 缓存版本 flowin-v2.6.9.14.8');
+    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14.9'") >= 0 || sw.indexOf("CACHE_VERSION='flowin-v2.6.9.14.9'") >= 0, '6 sw.js 缓存版本 flowin-v2.6.9.14.9');
     const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(man.version, '2.6.9.14.8', '6 offline-manifest 版本 2.6.9.14.8');
+    eq(man.version, '2.6.9.14.9', '6 offline-manifest 版本 2.6.9.14.9');
     const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-    ok(readme.indexOf('hourly19.test.js') >= 0 && readme.indexOf('2.6.9.14.8') >= 0, '6 README 同步版本与 hourly19 说明');
+    ok(readme.indexOf('hourly19.test.js') >= 0 && readme.indexOf('2.6.9.14.9') >= 0, '6 README 同步版本与 hourly19 说明');
     eq(c.pageErrors.length, 0, '6 无页面错误 ' + c.pageErrors.join('|'));
   }
 
-  console.log('每小时整改 #19（网页端 v2.6.9.14.8）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
+  console.log('每小时整改 #19（网页端 v2.6.9.14.9）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
   if (fail) process.exit(1);
 }
 run().catch((e) => { console.error('测试脚本异常：', e); process.exit(2); });

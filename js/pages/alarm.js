@@ -964,6 +964,17 @@
     if (tickTimer) return;
     restoreRingState();
     tickTimer = setInterval(tick, 1000);
+    // 第二十六轮：隐藏标签页被浏览器节流后，回到前台/获得焦点/从往返缓存恢复时立刻补一次判定，
+    // 不再干等下一次被节流的 setInterval；已经错过的分钟仍按 checkAlarms 的 ≤2 分钟补响口径处理。
+    if (document.addEventListener) {
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState !== 'hidden') { try { tick(); } catch (e) {} }
+      });
+    }
+    if (global.addEventListener) {
+      global.addEventListener('focus', function () { try { tick(); } catch (e) {} });
+      global.addEventListener('pageshow', function () { try { tick(); } catch (e) {} });
+    }
   }
 
   /* 第二十五轮：storage 事件驱动响铃交接/停声。
@@ -982,6 +993,41 @@
     else maybeAdoptRing(now);
   }
   if (global.addEventListener) global.addEventListener('storage', onAlarmStorage);
+
+  /* 第二十六轮：闹钟列表在另一标签页被删除/关闭时，正在响铃的页面不能继续为已不存在的闹钟响下去。
+   * 订阅 alarms 分片：当前响铃或排队项已不存在/已关闭 → 立即停声关层，清理失效排队项并让下一个有效闹钟继续；
+   * 正常响铃期间单次闹钟尚未关闭（stopRing 先清 ringing 再关闭），不会误停。 */
+  function reconcileRingingWithAlarms() {
+    if (!ringing && !pending.length) return;
+    var list = store.get('alarms') || [];
+    var alive = {};
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && list[i].enabled) alive[list[i].id] = true;
+    }
+    var pendingChanged = false;
+    if (pending.length) {
+      var kept = [];
+      for (var j = 0; j < pending.length; j++) {
+        if (alive[pending[j].alarm.id]) kept.push(pending[j]);
+        else pendingChanged = true;
+      }
+      pending = kept;
+    }
+    if (ringing && !alive[ringing.alarm.id]) {
+      F.audio.stopAlarmLoop('alarm');
+      F.ui.overlayClose('alarmRingOverlay');
+      ringing = null;
+      drainRings(nowFn());
+      saveRingState();
+      refreshPage();
+      return;
+    }
+    if (pendingChanged) {
+      saveRingState();
+      refreshPage();
+    }
+  }
+  if (store && store.subscribe) store.subscribe('alarms', reconcileRingingWithAlarms);
 
   F.pages = F.pages || {};
   F.pages.alarm = {

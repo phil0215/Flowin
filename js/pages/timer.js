@@ -349,6 +349,17 @@
     if (tickTimer) return;
     restoreRingState();
     tickTimer = setInterval(tick, 250);
+    // 第二十六轮：后台标签页被节流/休眠后回到前台、获得焦点或从往返缓存恢复时立即补一次 tick，
+    // 到点计时器与倒计时立刻收口，不再等下一次被节流的 setInterval。
+    if (document.addEventListener) {
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState !== 'hidden') { try { tick(); } catch (e) {} }
+      });
+    }
+    if (global.addEventListener) {
+      global.addEventListener('focus', function () { try { tick(); } catch (e) {} });
+      global.addEventListener('pageshow', function () { try { tick(); } catch (e) {} });
+    }
   }
 
   /* ---------------- 页面 ---------------- */

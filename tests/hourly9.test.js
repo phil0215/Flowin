@@ -1,11 +1,11 @@
 'use strict';
-/* 随心流 Flowin v2 · 每小时验收整改 #9（网页端 v2.6.9.14.8，基于 v2.6.9.14.8）
+/* 随心流 Flowin v2 · 每小时验收整改 #9（网页端 v2.6.9.14.9，基于 v2.6.9.14.9）
  * 覆盖：
  *  1 响铃全屏浮层（z-index 800）盖在模态框（z-index 200）之上时，Tab 焦点陷阱与 Esc 先作用于浮层
  *  2 闹钟稍后提醒再次响铃：大时钟显示实际再响时刻、标签标注「稍后提醒」，快照刷新后仍保留
  *  3 时钟四子页标签页 ARIA 关联 + 左右方向键 / Home / End 切换并保持焦点
  *  4 设置：每日目标步进按 15 分钟档位对齐；「提示音与环境音」文案与实际行为一致；离线缓存 pending 状态文案
- *  5 版本 2.6.9.14.8 与资源清单一致
+ *  5 版本 2.6.9.14.9 与资源清单一致
  * 运行：NODE_PATH=/tmp/flowin_test/node_modules node tests/hourly9.test.js
  */
 const fs = require('fs');
@@ -177,17 +177,17 @@ async function run() {
     eq(c.pageErrors.length, 0, '4 无页面错误 ' + c.pageErrors.join('|'));
   }
 
-  /* 5. 版本 2.6.9.14.8 与资源清单一致 */
+  /* 5. 版本 2.6.9.14.9 与资源清单一致 */
   {
     const c = createApp(null, '#/settings');
-    eq(c.F.VERSION, '2.6.9.14.8', '5 F.VERSION = 2.6.9.14.8');
-    ok(HTML.indexOf('?v=2.6.9.14.8') >= 0 && HTML.indexOf('?v=2.6.9.2') < 0, '5 index.html 全部资源 ?v=2.6.9.14.8');
-    ok(SW.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14.8'") >= 0, '5 sw.js 缓存版本 flowin-v2.6.9.14.8');
-    eq(MANIFEST.version, '2.6.9.14.8', '5 offline-manifest 版本 2.6.9.14.8');
+    eq(c.F.VERSION, '2.6.9.14.9', '5 F.VERSION = 2.6.9.14.9');
+    ok(HTML.indexOf('?v=2.6.9.14.9') >= 0 && HTML.indexOf('?v=2.6.9.2') < 0, '5 index.html 全部资源 ?v=2.6.9.14.9');
+    ok(SW.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14.9'") >= 0, '5 sw.js 缓存版本 flowin-v2.6.9.14.9');
+    eq(MANIFEST.version, '2.6.9.14.9', '5 offline-manifest 版本 2.6.9.14.9');
     eq(c.pageErrors.length, 0, '5 无页面错误 ' + c.pageErrors.join('|'));
   }
 
-  console.log('\n每小时吐槽整改 #9（网页端 v2.6.9.14.8）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
+  console.log('\n每小时吐槽整改 #9（网页端 v2.6.9.14.9）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
   if (fail) process.exit(1);
 }
 run().catch((e) => { console.error(e); process.exit(1); });

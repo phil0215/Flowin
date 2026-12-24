@@ -1,5 +1,5 @@
 'use strict';
-/* 随心流 Flowin v2 · 后勤本地第十五轮（合流云主机 v2.6.8 后增量 v2.6.9.14.8）
+/* 随心流 Flowin v2 · 后勤本地第十五轮（合流云主机 v2.6.8 后增量 v2.6.9.14.9）
  * 说明：本套与云主机 round12_logistics / round14 并存；云主机代码与测试在合并前存在「分析页跨日检查 15s vs 30s」冲突，
  *      合并时统一为 15s，并修正 round14 的 30000ms 断言；本套另加 stats 归一 / setMode 拦截 / 6 小时边界心跳 / 5 条排队上限。
  * 本轮只修功能地基与电脑 / 平板适配，不改颜色 / 模板：
@@ -10,7 +10,7 @@
  *  5 timerRing 6 小时 TTL + 30 秒心跳续期 + id 正整数 / totalSec 夹 1..86400 / pending 去重上限 5 / pending-only 提升队首
  *  6 清空 / 导入数据时 resetRuntime 兜底 releaseAll 常亮锁
  *  7 平板心流侧栏最后一张环境音卡整行全宽（消灭孤卡空洞、滑杆更好拖）
- *  8 版本 2.6.9.14.8 与资源清单 / 断点口径一致
+ *  8 版本 2.6.9.14.9 与资源清单 / 断点口径一致
  */
 const fs = require('fs');
 const path = require('path');
@@ -262,23 +262,23 @@ async function run() {
     ok(comp.indexOf('max-width: 860px') < 0, '7 800–860 误抬 toast 的旧规则不存在');
   }
 
-  /* 8. 版本 2.6.9.14.8 与资源清单一致 */
+  /* 8. 版本 2.6.9.14.9 与资源清单一致 */
   {
     const c = createApp();
     const F = c.F;
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(F.VERSION, '2.6.9.14.8', '8 F.VERSION = 2.6.9.14.8');
-    ok(HTML.indexOf('?v=2.6.9.14.8') >= 0 && HTML.indexOf('?v=2.6.8') < 0, '8 index.html 全部资源 ?v=2.6.9.14.8');
-    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14.8'") >= 0, '8 sw.js 缓存版本 flowin-v2.6.9.14.8');
-    eq(manifest.version, '2.6.9.14.8', '8 offline-manifest 版本 2.6.9.14.8');
+    eq(F.VERSION, '2.6.9.14.9', '8 F.VERSION = 2.6.9.14.9');
+    ok(HTML.indexOf('?v=2.6.9.14.9') >= 0 && HTML.indexOf('?v=2.6.8') < 0, '8 index.html 全部资源 ?v=2.6.9.14.9');
+    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14.9'") >= 0, '8 sw.js 缓存版本 flowin-v2.6.9.14.9');
+    eq(manifest.version, '2.6.9.14.9', '8 offline-manifest 版本 2.6.9.14.9');
     ok(Array.isArray(manifest.assets) && manifest.assets.length >= 40, '8 offline-manifest 资源数量 >= 40');
     const scripts = (HTML.match(/<script\s+src=/g) || []).length;
     eq(scripts, 30, '8 index.html 外部脚本数量保持 30');
     ok(c.pageErrors.length === 0, '8 无页面错误 ' + c.pageErrors.join('|'));
   }
 
-  console.log('\n后勤本地第十五轮（网页端 v2.6.9.14.8）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
+  console.log('\n后勤本地第十五轮（网页端 v2.6.9.14.9）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
   if (fail) process.exitCode = 1;
 }
 run().catch((e) => { console.error(e); process.exit(1); });
