@@ -32,13 +32,18 @@
   var TAB_ID = 'timer-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
   var lastOwnerRenewAt = 0;
 
+  /* 可见页优先：隐藏页可以先响（用户只开了它），但一旦有可见的随心流标签页，响铃浮层/声音必须回到用户眼前；
+   * 租约记录 vis，可见页可抢占隐藏页租约并接手共享快照，隐藏页收到 storage 事件立即停声不复活。 */
+  function pageVisible() {
+    try { return !global.document || global.document.visibilityState !== 'hidden'; } catch (e) { return true; }
+  }
   function readRingOwner() {
     try {
       var o = F.storage ? F.storage.get(RING_OWNER_KEY, null) : null;
       if (!o || typeof o !== 'object') return null;
       var id = String(o.id || ''), at = Number(o.at);
       if (!id || !isFinite(at) || at <= 0) return null;
-      return { id: id, at: at };
+      return { id: id, at: at, vis: o.vis !== false };
     } catch (e) { return null; }
   }
   function foreignRingOwner(now) {
@@ -47,6 +52,7 @@
     var n = now == null ? nowFn() : now;
     if (o.at - n > RING_OWNER_FUTURE_TOL_MS) return null;
     if (n - o.at >= RING_OWNER_TTL_MS) return null;
+    if (!o.vis && pageVisible()) return null;
     return o;
   }
   function claimRingOwner(now, force) {
@@ -55,11 +61,11 @@
     var o = readRingOwner();
     if (o && o.id === TAB_ID) {
       if (!force && n >= lastOwnerRenewAt && n - lastOwnerRenewAt < RING_OWNER_RENEW_MS) return true;
-      try { lastOwnerRenewAt = n; F.storage.set(RING_OWNER_KEY, { id: TAB_ID, at: n }); } catch (e) {}
+      try { lastOwnerRenewAt = n; F.storage.set(RING_OWNER_KEY, { id: TAB_ID, at: n, vis: pageVisible() }); } catch (e) {}
       return true;
     }
-    if (o && o.at - n <= RING_OWNER_FUTURE_TOL_MS && n - o.at < RING_OWNER_TTL_MS) return false;
-    try { lastOwnerRenewAt = n; F.storage.set(RING_OWNER_KEY, { id: TAB_ID, at: n }); } catch (e) { return true; }
+    if (o && o.vis && o.at - n <= RING_OWNER_FUTURE_TOL_MS && n - o.at < RING_OWNER_TTL_MS) return false;
+    try { lastOwnerRenewAt = n; F.storage.set(RING_OWNER_KEY, { id: TAB_ID, at: n, vis: pageVisible() }); } catch (e) { return true; }
     var back = readRingOwner();
     return !!back && back.id === TAB_ID;
   }
@@ -83,8 +89,7 @@
   function enforceRingOwnership(now) {
     if (!ringing && !pending.length) return true;
     var n = now == null ? nowFn() : now;
-    var o = readRingOwner();
-    if (o && o.id !== TAB_ID && o.at - n <= RING_OWNER_FUTURE_TOL_MS && n - o.at < RING_OWNER_TTL_MS) {
+    if (foreignRingOwner(n)) {
       demoteLocalRing();
       return false;
     }
