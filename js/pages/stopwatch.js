@@ -89,7 +89,14 @@
    * 读取-改-写避免旧标签页用过期内存覆盖另一页刚记的计次/暂停态 */
   function pullLatest() {
     if (!F.storage) return false;
-    return applySnapshot(F.storage.get(SW_KEY, null), false);
+    var disk = F.storage.get(SW_KEY, null);
+    if (!disk || typeof disk !== 'object') {
+      // 未收到 storage 事件时发现磁盘会话已被外部清空：本页立刻复位并上锁，
+      // 避免下一次计次/暂停把过期内存状态写回存储复活秒表。
+      if (lastKnownSig) { resetForDataReset(); return true; }
+      return false;
+    }
+    return applySnapshot(disk, false);
   }
 
   /* 关页/切后台兜底落盘：先吸收另一页更新的快照再写；磁盘键已被删（另一页清空/导入）则不复活旧秒表 */
@@ -120,6 +127,7 @@
     if (!e || !F.storage) return;
     try { if (e.storageArea && global.localStorage && e.storageArea !== global.localStorage) return; } catch (err) {}
     var prefix = F.storage.prefix || 'flowin.v2.';
+    if (e.key === null) { resetForDataReset(); return; }
     if (typeof e.key !== 'string' || e.key.indexOf(prefix) !== 0) return;
     if (e.key.slice(prefix.length) !== SW_KEY) return;
     var s = F.storage.get(SW_KEY, null);
@@ -147,10 +155,10 @@
       sw.running = true;
     }
     saveSession(true);
-    syncButtons();
+    refreshView();
   }
   function lap() {
-    pullLatest();
+    if (pullLatest()) refreshView();
     if (!sw.running) return;
     dataResetGuard = false;
     if (sw.laps.length >= MAX_LAPS) {
@@ -179,6 +187,7 @@
     }
   }
   function requestReset() {
+    if (pullLatest()) refreshView();
     if (!sw.running && sw.elapsedMs === 0 && sw.laps.length === 0) return;
     F.ui.confirm({
       title: '重置秒表',
@@ -216,10 +225,41 @@
     }
     return lines.join('\n');
   }
+  function lapsExportText() {
+    var nowMs = Date.now();
+    var d = new Date(nowMs);
+    var lines = [
+      '随心流 Flowin · 秒表计次',
+      '导出时间：' + d.getFullYear() + '-' + U.pad(d.getMonth() + 1) + '-' + U.pad(d.getDate()) + ' ' + U.pad(d.getHours()) + ':' + U.pad(d.getMinutes()) + ':' + U.pad(d.getSeconds()),
+      '已计时长：' + U.fmt.stopwatch(elapsed(nowMs)),
+      '计次数量：' + sw.laps.length + ' 条',
+      ''
+    ];
+    for (var i = 0; i < sw.laps.length; i++) {
+      var l = sw.laps[i];
+      lines.push('计次 ' + l.n + '\t单段 ' + U.fmt.stopwatch(l.lapMs) + '\t总计 ' + U.fmt.stopwatch(l.totalMs));
+    }
+    return lines.join('\r\n') + '\r\n';
+  }
   function copyLaps() {
+    if (pullLatest()) refreshView();
     if (!sw.laps.length) return;
     U.copyText(lapsText()).then(function (ok) {
       F.ui.toast(ok ? '已复制 ' + sw.laps.length + ' 条计次' : '复制失败，请手动选择计次文本', { type: ok ? 'ok' : 'warn' });
+    });
+  }
+  function exportLaps() {
+    if (pullLatest()) refreshView();
+    if (!sw.laps.length) return;
+    var d = new Date(Date.now());
+    var stamp = '' + d.getFullYear() + U.pad(d.getMonth() + 1) + U.pad(d.getDate()) + '-' + U.pad(d.getHours()) + U.pad(d.getMinutes()) + U.pad(d.getSeconds());
+    var ok = U.download('flowin-stopwatch-' + stamp + '.txt', lapsExportText(), 'text/plain;charset=utf-8');
+    if (ok) {
+      F.ui.toast('已导出 ' + sw.laps.length + ' 条计次', { type: 'ok' });
+      return;
+    }
+    U.copyText(lapsText()).then(function (copied) {
+      F.ui.toast(copied ? '当前环境不支持下载，已复制计次文本' : '导出失败，请手动选择计次文本', { type: copied ? 'ok' : 'warn' });
     });
   }
 
@@ -234,6 +274,8 @@
     q('swLapCount').textContent = sw.laps.length ? '共 ' + sw.laps.length + ' 次' : '';
     var cp = q('swCopyLaps');
     if (cp) cp.disabled = !sw.laps.length;
+    var ex = q('swExportLaps');
+    if (ex) ex.disabled = !sw.laps.length;
   }
 
   function renderLaps() {
@@ -269,7 +311,7 @@
           '</div>' +
         '</section>' +
         '<div class="sw-side">' +
-          '<div class="section-bar"><h2 class="section-title">计次</h2><span class="lap-head-right"><span id="swLapCount" class="section-meta" aria-live="polite" aria-atomic="true"></span><button type="button" id="swCopyLaps" class="link-btn" aria-label="复制全部计次" disabled>复制</button></span></div>' +
+          '<div class="section-bar"><h2 class="section-title">计次</h2><span class="lap-head-right"><span id="swLapCount" class="section-meta" aria-live="polite" aria-atomic="true"></span><button type="button" id="swCopyLaps" class="link-btn" aria-label="复制全部计次" disabled>复制</button><button type="button" id="swExportLaps" class="link-btn" aria-label="导出全部计次为文本文件" disabled>导出</button></span></div>' +
           '<div id="swLaps" class="lap-list"></div>' +
         '</div>' +
       '</div>';
@@ -287,6 +329,7 @@
     });
     q('swReset').addEventListener('click', requestReset);
     q('swCopyLaps').addEventListener('click', copyLaps);
+    q('swExportLaps').addEventListener('click', exportLaps);
     var unKey = F.keys.page('Space', function () { toggle(); return true; });
     syncButtons();
     renderLaps();
@@ -316,6 +359,7 @@
   F.pages.stopwatch = {
     mount: mount, _state: sw, _elapsed: elapsed, _toggle: toggle, _lap: lap, _reset: reset,
     resetForDataReset: resetForDataReset, _requestReset: requestReset, _lapsText: lapsText,
+    _lapsExportText: lapsExportText, _exportLaps: exportLaps,
     _maxLaps: MAX_LAPS, _saveSession: saveSession, _flushSession: flushSession, _restoreSession: restoreSession, _pullLatest: pullLatest
   };
 })(window);

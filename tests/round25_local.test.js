@@ -1,11 +1,11 @@
 'use strict';
-/* 随心流 Flowin v2 · 本地深度复查第二十五轮（网页端 v2.6.9.14.9.1）
+/* 随心流 Flowin v2 · 本地深度复查第二十五轮（网页端 v2.6.9.14.9.1.1）
  * 1 闹钟：storage 事件即时交接/停声，不再等后台被节流的 1 秒 tick。
  * 2 闹钟：外部拥有者接管或共享响铃快照被跨页清除时，旧页立刻停声关层且不写回。
  * 3 计时器：storage 事件即时交接/停声/清快照不复活。
  * 4 计时器铃声设置即时生效：本页与另一标签页修改 timerRingtone 后，正在响铃的页面立刻静音/恢复铃声；
  *   修改无关设置或未响铃时不误触发音频。
- * 5 版本与离线清单一致（2.6.9.14.9.1）。
+ * 5 版本与离线清单一致（2.6.9.14.9.1.1）。
  */
 const fs = require('fs');
 const path = require('path');
@@ -271,18 +271,18 @@ async function run() {
   /* 7. 版本与离线清单一致 */
   {
     const c = createApp('#/alarm');
-    eq(c.F.VERSION, '2.6.9.14.9.1', '7 F.VERSION=2.6.9.14.9.1');
+    eq(c.F.VERSION, '2.6.9.14.9.1.1', '7 F.VERSION=2.6.9.14.9.1.1');
     const m = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(m.version, '2.6.9.14.9.1', '7 manifest.version=2.6.9.14.9.1');
+    eq(m.version, '2.6.9.14.9.1.1', '7 manifest.version=2.6.9.14.9.1.1');
     ok(Array.isArray(m.assets) && m.assets.length === 40, '7 manifest 资源 40 项');
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    ok(/CACHE_VERSION\s*=\s*'flowin-v2\.6\.9\.14\.9\.1'/.test(sw), '7 sw CACHE_VERSION=2.6.9.14.9.1');
-    ok(/<script[^>]+src="[^"]+\?v=2\.6\.9\.14\.9\.1"/.test(HTML), '7 index.html 引用 2.6.9.14.9.1');
+    ok(/CACHE_VERSION\s*=\s*'flowin-v2\.6\.9\.14\.9\.1\.1'/.test(sw), '7 sw CACHE_VERSION=2.6.9.14.9.1.1');
+    ok(/<script[^>]+src="[^"]+\?v=2\.6\.9\.14\.9\.1\.1"/.test(HTML), '7 index.html 引用 2.6.9.14.9.1.1');
     ok(HTML.indexOf('?v=2.6.9.14.7') < 0, '7 index.html 无旧版本引用');
     eq(c.pageErrors.length, 0, '7 无页面错误');
   }
 
-  console.log((fail ? '  ' : '') + '本地深度复查第二十五轮（网页端 v2.6.9.14.9.1）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
+  console.log((fail ? '  ' : '') + '本地深度复查第二十五轮（网页端 v2.6.9.14.9.1.1）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
   if (fail) process.exit(1);
 }
 run().catch((e) => { console.error(e); process.exit(1); });

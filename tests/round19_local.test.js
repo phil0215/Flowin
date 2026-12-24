@@ -1,11 +1,11 @@
 'use strict';
-/* 随心流 Flowin v2 · 本地深度复查第十九轮（网页端 v2.6.9.14.9.1）
+/* 随心流 Flowin v2 · 本地深度复查第十九轮（网页端 v2.6.9.14.9.1.1）
  * 1 环境音滑杆：连续 input 只在内存即时更新并试听，localStorage 合并防抖写一次；松手 change 立即兜底
  * 2 连续拖动停手后由 store 防抖定时器落盘一次，值正确且不再每次 input 整库/分片写入
  * 3 页面离开 saveNow() 兜底把未落盘的 deferFlush 分片写掉，不丢用户最后一次拖动
  * 4 普通 store.update('settings') 仍保持立即落盘契约，不被滑杆防抖拖慢
  * 5 计时器排队浮层列出后续计时器数量与时长，停止当前后自动更新队列与读屏描述
- * 6 版本 2.6.9.14.9.1 与资源清单一致
+ * 6 版本 2.6.9.14.9.1.1 与资源清单一致
  */
 const fs = require('fs');
 const path = require('path');
@@ -161,19 +161,19 @@ async function run() {
   /* 6. 版本与资源清单一致 */
   {
     const c = createApp('#/focus');
-    eq(c.F.VERSION, '2.6.9.14.9.1', '6 F.VERSION 为 2.6.9.14.9.1');
+    eq(c.F.VERSION, '2.6.9.14.9.1.1', '6 F.VERSION 为 2.6.9.14.9.1.1');
     const idx = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-    eq((idx.match(/\?v=2\.6\.9\.14\.9\.1/g) || []).length, 35, '6 index.html 35 处引用 2.6.9.14.9.1');
+    eq((idx.match(/\?v=2\.6\.9\.14\.9\.1\.1/g) || []).length, 35, '6 index.html 35 处引用 2.6.9.14.9.1.1');
     eq(idx.indexOf('?v=2.6.9.14"') >= 0, false, '6 index.html 无 2.6.9.14 旧引用');
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14.9.1'") >= 0 || sw.indexOf("CACHE_VERSION='flowin-v2.6.9.14.9.1'") >= 0, '6 sw.js 缓存版本 flowin-v2.6.9.14.9.1');
+    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14.9.1.1'") >= 0 || sw.indexOf("CACHE_VERSION='flowin-v2.6.9.14.9.1.1'") >= 0, '6 sw.js 缓存版本 flowin-v2.6.9.14.9.1.1');
     const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(man.version, '2.6.9.14.9.1', '6 offline-manifest 版本 2.6.9.14.9.1');
+    eq(man.version, '2.6.9.14.9.1.1', '6 offline-manifest 版本 2.6.9.14.9.1.1');
     eq(man.assets.length, 40, '6 离线清单 40 个资源');
     eq(c.pageErrors.length, 0, '6 无页面错误 ' + c.pageErrors.join('|'));
   }
 
-  console.log('本地深度复查第十九轮（网页端 v2.6.9.14.9.1）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
+  console.log('本地深度复查第十九轮（网页端 v2.6.9.14.9.1.1）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
   if (fail) process.exitCode = 1;
 }
 run().catch(function (e) { console.error(e); process.exitCode = 1; });

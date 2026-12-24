@@ -1,10 +1,10 @@
 'use strict';
-/* 随心流 Flowin v2 · 每小时整改 #20（网页端 v2.6.9.14.9.1）
+/* 随心流 Flowin v2 · 每小时整改 #20（网页端 v2.6.9.14.9.1.1）
  * 1 隐藏标签页可先响；可见标签页看到隐藏租约会立即接管共享响铃并弹层，隐藏旧主经 storage 事件立即停声。
  * 2 只有隐藏标签页时仍能正常响铃，不被“可见优先”误静音。
  * 3 两个可见标签页仍只由先到者独占响铃，后者不抢租约、不重复响铃；旧版无 vis 字段租约兼容为可见。
  * 4 计时器同样：隐藏到点先响 -> 可见页接手；隐藏旧主立即停声；停止后共享快照/租约清除。
- * 5 外部清空响铃快照后，隐藏拥有者经 storage 事件立即停声；专注分析热力图/柱状图小字提升到 0.75rem，版本 2.6.9.14.9.1。
+ * 5 外部清空响铃快照后，隐藏拥有者经 storage 事件立即停声；专注分析热力图/柱状图小字提升到 0.75rem，版本 2.6.9.14.9.1.1。
  */
 const fs = require('fs');
 const path = require('path');
@@ -241,13 +241,13 @@ async function run() {
     ok(/font-size:\s*0\.75rem/.test(rule('.bar-val')), '6 柱状图数值使用 0.75rem');
     ok(!/font-size:\s*0\.6875rem/.test(rule('.heat-legend') + rule('.bar-val')), '6 图例与柱值不再使用 11px');
     const c1 = createApp('#/analytics', null, false);
-    eq(c1.F.VERSION, '2.6.9.14.9.1', '6 版本号 2.6.9.14.9.1');
-    ok(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').indexOf("flowin-v2.6.9.14.9.1") >= 0, '6 Service Worker 缓存版本同步');
-    ok(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').indexOf('?v=2.6.9.14.9.1') >= 0, '6 index.html 资源版本同步');
+    eq(c1.F.VERSION, '2.6.9.14.9.1.1', '6 版本号 2.6.9.14.9.1.1');
+    ok(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').indexOf("flowin-v2.6.9.14.9.1.1") >= 0, '6 Service Worker 缓存版本同步');
+    ok(fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8').indexOf('?v=2.6.9.14.9.1.1') >= 0, '6 index.html 资源版本同步');
     eq(c1.pageErrors.length, 0, '6 无页面错误 ' + c1.pageErrors.join('|'));
   }
 
-  console.log('\n每小时整改 #20（网页端 v2.6.9.14.9.1）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
+  console.log('\n每小时整改 #20（网页端 v2.6.9.14.9.1.1）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
   if (fail) process.exitCode = 1;
 }
 run();

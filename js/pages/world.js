@@ -305,6 +305,11 @@
     var card = t.closest ? t.closest('.city-card[data-cid]') : null;
     if (card) setMain(Number(card.getAttribute('data-cid')));
   }
+  /* 隐藏标签页/设备休眠期间 500ms 定时器会被浏览器节流，回到前台立刻按当前时刻校准一次 */
+  function onWorldVisible() {
+    try { if (global.document && global.document.visibilityState === 'hidden') return; } catch (e) {}
+    updateClocks();
+  }
   function onKeyDown(e) {
     if (e.key !== 'Enter' && e.key !== ' ') return;
     var card = e.target && e.target.closest ? e.target.closest('.city-card[data-cid]') : null;
@@ -323,10 +328,20 @@
     view.unsubs.push(store.subscribe('settings', function () { updateClocks(); }));
     render();
     view.timer = setInterval(updateClocks, 500);
+    if (global.document && global.document.addEventListener) global.document.addEventListener('visibilitychange', onWorldVisible);
+    if (global.addEventListener) {
+      global.addEventListener('focus', onWorldVisible);
+      global.addEventListener('pageshow', onWorldVisible);
+    }
     return function cleanup() {
       if (!view) return;
       view.mounted = false;
       clearInterval(view.timer);
+      if (global.document && global.document.removeEventListener) global.document.removeEventListener('visibilitychange', onWorldVisible);
+      if (global.removeEventListener) {
+        global.removeEventListener('focus', onWorldVisible);
+        global.removeEventListener('pageshow', onWorldVisible);
+      }
       el.removeEventListener('click', onClick);
       el.removeEventListener('keydown', onKeyDown);
       view.unsubs.forEach(function (fn) { try { fn(); } catch (e) {} });

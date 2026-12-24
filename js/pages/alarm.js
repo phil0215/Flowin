@@ -56,8 +56,11 @@
     var n = now == null ? nowFn() : now;
     var o = readRingOwner();
     if (o && o.id === TAB_ID) {
-      if (!force && n >= lastOwnerRenewAt && n - lastOwnerRenewAt < RING_OWNER_RENEW_MS) return true;
-      try { lastOwnerRenewAt = n; F.storage.set(RING_OWNER_KEY, { id: TAB_ID, at: n, vis: pageVisible() }); } catch (e) {}
+      var visNow = pageVisible();
+      // 第二十八轮（H20-2）：即使还没到 2 秒续期点，只要本页可见性变了就立刻写回租约 vis，
+      // 让另一可见标签页在下一个 storage 事件就不必等 8 秒 TTL 直接接手。
+      if (!force && n >= lastOwnerRenewAt && n - lastOwnerRenewAt < RING_OWNER_RENEW_MS && o.vis === visNow) return true;
+      try { lastOwnerRenewAt = n; F.storage.set(RING_OWNER_KEY, { id: TAB_ID, at: n, vis: visNow }); } catch (e) {}
       return true;
     }
     if (o && o.vis && o.at - n <= RING_OWNER_FUTURE_TOL_MS && n - o.at < RING_OWNER_TTL_MS) return false;
@@ -973,7 +976,15 @@
     // 不再干等下一次被节流的 setInterval；已经错过的分钟仍按 checkAlarms 的 ≤2 分钟补响口径处理。
     if (document.addEventListener) {
       document.addEventListener('visibilitychange', function () {
-        if (document.visibilityState !== 'hidden') { try { tick(); } catch (e) {} }
+        if (document.visibilityState === 'hidden') {
+          // 第二十八轮（H20-2）：响铃拥有页切到后台立刻把租约标成 vis=false，不必等下次续期或 8 秒 TTL。
+          if (ringing || pending.length) {
+            var o = readRingOwner();
+            if (o && o.id === TAB_ID && o.vis) { try { claimRingOwner(nowFn(), true); } catch (e) {} }
+          }
+          return;
+        }
+        try { tick(); } catch (e) {}
       });
     }
     if (global.addEventListener) {
