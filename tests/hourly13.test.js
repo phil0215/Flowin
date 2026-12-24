@@ -1,5 +1,5 @@
 'use strict';
-/* 随心流 Flowin v2 · 每小时吐槽整改 #13（网页端 v2.6.9.14.4）
+/* 随心流 Flowin v2 · 每小时吐槽整改 #13（网页端 v2.6.9.14.5）
  * 1 世界时钟：关闭「显示秒」后模拟表盘秒针同步隐藏且不再空转属性；表针只在角度变化时写 transform
  * 2 计时器：超界输入（如 75 分）change / 开始计时时回填真实夹取值；暂停后 250ms tick 不再空写文本/进度条/按钮
  * 3 心流：时长档位补「N 分钟」读屏名称；「查看分析」整页切换后焦点落新页标题；命令面板键盘跳转给新页明确焦点落点
@@ -8,7 +8,7 @@
  * 6 专注分析：7 天柱状图 / 84 天热力图保持原 aria-label，并通过 aria-describedby + 读屏摘要把数据念出来
  * 7 触屏热区：pages.css 末尾统一收口 pointer: coarse ≥44px，不再被后加载的 28/32/36px 规则覆盖；底部导航改统一线性 SVG 图标
  * 8 离线 PWA：导航请求遇到网络 503/4xx 非 ok 响应时回退离线缓存，而不是把 503 错误页直接甩给用户
- * 9 版本 2.6.9.14.4 与资源清单一致
+ * 9 版本 2.6.9.14.5 与资源清单一致
  */
 const fs = require('fs');
 const path = require('path');
@@ -93,7 +93,7 @@ function makeSW() {
   };
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), sandbox);
-  const cacheName = 'flowin-v2.6.9.14.4';
+  const cacheName = 'flowin-v2.6.9.14.5';
   stores.set(cacheName, new Map());
   const seed = (rel, body) => stores.get(cacheName).set(scope + rel, new Response(body, { status: 200 }));
   seed('index.html', '<html>cached-index</html>');
@@ -331,17 +331,17 @@ async function run() {
     eq([r.status, r.body], [200, '<html>network-ok</html>'], '8 未精确命中的导航也回落缓存 index.html');
   }
 
-  /* 9. 版本 2.6.9.14.4 与资源清单一致 */
+  /* 9. 版本 2.6.9.14.5 与资源清单一致 */
   {
     const config = fs.readFileSync(path.join(ROOT, 'js/data/config.js'), 'utf8');
-    ok(/F\.VERSION\s*=\s*'2\.6\.9\.14\.4'/.test(config), '9 config 版本 2.6.9.14.4');
+    ok(/F\.VERSION\s*=\s*'2\.6\.9\.14\.4'/.test(config), '9 config 版本 2.6.9.14.5');
     const refs = (HTML.match(/\?v=2\.6\.9\.14\.4/g) || []).length;
-    eq(refs, 35, '9 index.html 35 处资源版本均为 2.6.9.14.4');
+    eq(refs, 35, '9 index.html 35 处资源版本均为 2.6.9.14.5');
     ok(!/\?v=2\.6\.9\.9/.test(HTML), '9 index 无旧版本 2.6.9.9 引用');
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    ok(/flowin-v2\.6\.9\.14\.4/.test(sw), '9 sw 缓存版本 2.6.9.14.4');
+    ok(/flowin-v2\.6\.9\.14\.4/.test(sw), '9 sw 缓存版本 2.6.9.14.5');
     const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(man.version, '2.6.9.14.4', '9 离线清单版本 2.6.9.14.4');
+    eq(man.version, '2.6.9.14.5', '9 离线清单版本 2.6.9.14.5');
     eq(man.assets.length, 40, '9 离线清单 40 个资源');
     const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
     ok(/2\.6\.9\.14\.4/.test(readme), '9 README 同步版本号');

@@ -245,8 +245,10 @@
   }
 
   function dropSnoozeForAlarm(id) {
-    var q = (store.get('snooze') || []).filter(function (x) { return x.alarmId !== id; });
-    store.set('snooze', q);
+    // 第二十二轮（H19-3）：稍后提醒队列全部走 store.update 读最新分片，只删/改目标闹钟条目，不覆盖另一标签页的稍后提醒
+    store.update('snooze', function (q) {
+      return (q || []).filter(function (x) { return x.alarmId !== id; });
+    });
     pending = pending.filter(function (p) { return p.alarm.id !== id; });
     saveRingState();
   }
@@ -255,12 +257,15 @@
     if (!ringing || ringing.left <= 0) return;
     var r = ringing;
     var fireAt = nowFn() + Math.max(1, r.alarm.snoozeMinutes) * 60000;
-    var q = (store.get('snooze') || []).slice();
     // createdAt 记录「点击稍后提醒」的时刻：响铃浮层可能挂了很久（比如睡过头 40 分钟才点稍后），
     // 过期清理按点击时刻而不是原目标时刻起算合理窗口，见 expireOnceAlarms。
-    q.push({ fireAt: fireAt, alarmId: r.alarm.id, left: r.left - 1, createdAt: nowFn() });
-    q.sort(function (a, b) { return a.fireAt - b.fireAt; });
-    store.set('snooze', q);
+    var entry = { fireAt: fireAt, alarmId: r.alarm.id, left: r.left - 1, createdAt: nowFn() };
+    store.update('snooze', function (cur) {
+      var q = (cur || []).slice();
+      q.push(entry);
+      q.sort(function (a, b) { return a.fireAt - b.fireAt; });
+      return q;
+    });
     F.audio.stopAlarmLoop('alarm');
     F.ui.overlayClose('alarmRingOverlay');
     ringing = null;
@@ -306,8 +311,9 @@
     store.update('alarms', function (arr) {
       return (arr || []).map(function (x) { return expired.indexOf(x.id) >= 0 ? Object.assign({}, x, { enabled: false, missed: true }) : x; });
     });
-    var q = (store.get('snooze') || []).filter(function (x) { return expired.indexOf(x.alarmId) < 0; });
-    store.set('snooze', q);
+    store.update('snooze', function (cur) {
+      return (cur || []).filter(function (x) { return expired.indexOf(x.alarmId) < 0; });
+    });
   }
 
   function stopRing() {
@@ -316,8 +322,9 @@
     F.audio.stopAlarmLoop('alarm');
     F.ui.overlayClose('alarmRingOverlay');
     ringing = null;
-    var q = (store.get('snooze') || []).filter(function (x) { return x.alarmId !== r.alarm.id; });
-    store.set('snooze', q);
+    store.update('snooze', function (cur) {
+      return (cur || []).filter(function (x) { return x.alarmId !== r.alarm.id; });
+    });
     pending = pending.filter(function (p) { return p.alarm.id !== r.alarm.id; });
     if (r.alarm.repeatMode === 0) setAlarmEnabled(r.alarm.id, false);
     drainRings(nowFn());
@@ -346,10 +353,16 @@
       startRinging(alive, p.left);
       return;
     }
-    var q = (store.get('snooze') || []).slice();
+    var q = store.get('snooze') || [];
     if (q.length && q[0].fireAt <= nowTs) {
-      var entry = q[0];
-      store.set('snooze', q.slice(1));
+      var entry = null;
+      // 第二十二轮（H19-3）：只弹出最新分片里已到点的一条，保留另一标签页同时写入的其他稍后提醒
+      store.update('snooze', function (cur) {
+        var list = (cur || []).slice();
+        if (list.length && list[0].fireAt <= nowTs) entry = list.shift();
+        return list;
+      });
+      if (!entry) return;
       var alarm = findAlarm(entry.alarmId);
       if (alarm && alarm.enabled) startRinging(alarm, entry.left, entry.fireAt);
       else drainRings(nowTs);
@@ -424,22 +437,33 @@
   function toggleAlarm(id, enabled) {
     var a = findAlarm(id);
     if (!a) return false;
-    if (!enabled) { setAlarmEnabled(id, false); return true; }
     // 第九轮：自定义重复一天都没选，开启后永远不会响；明确拦住并告知，而不是显示“已开启”装能用。
-    if (a.repeatMode === 4 && (!Array.isArray(a.repeatDays) || !a.repeatDays.length)) {
+    if (enabled && a.repeatMode === 4 && (!Array.isArray(a.repeatDays) || !a.repeatDays.length)) {
       F.ui.toast('请先编辑闹钟选择每周重复日', { type: 'warn' });
       return false;
     }
-    var next = Object.assign({}, a, { enabled: true, missed: false });
-    if (a.repeatMode === 0) {
-      var at = nextRingAt(next, nowFn());
-      // 已过期的单次闹钟重新打开：按「今天未过用今天，否则明天」重新排期
-      if (at === null) at = nextRingAt(Object.assign({}, next, { date: '' }), nowFn());
-      next.date = at ? dayKey(new Date(at)) : dayKey(new Date(nowFn() + 86400000));
-    }
+    var rejected = false, missing = false;
+    // 第二十二轮（H19-3）：开关基于最新分片里的目标闹钟重算（单次重排期也以最新日期为准），不覆盖另一标签页对其它闹钟的增删改
     store.update('alarms', function (list) {
-      return (list || []).map(function (x) { return x.id === id ? next : x; });
+      var arr = (list || []).slice(), idx = -1;
+      for (var i = 0; i < arr.length; i++) if (arr[i].id === id) { idx = i; break; }
+      if (idx < 0) { missing = true; return arr; }
+      var cur = arr[idx];
+      if (!enabled) { arr[idx] = Object.assign({}, cur, { enabled: false, missed: false }); return arr; }
+      if (cur.repeatMode === 4 && (!Array.isArray(cur.repeatDays) || !cur.repeatDays.length)) { rejected = true; return arr; }
+      var next = Object.assign({}, cur, { enabled: true, missed: false });
+      if (cur.repeatMode === 0) {
+        var at = nextRingAt(next, nowFn());
+        // 已过期的单次闹钟重新打开：按「今天未过用今天，否则明天」重新排期
+        if (at === null) at = nextRingAt(Object.assign({}, next, { date: '' }), nowFn());
+        next.date = at ? dayKey(new Date(at)) : dayKey(new Date(nowFn() + 86400000));
+      }
+      arr[idx] = next;
+      return arr;
     });
+    if (rejected) { F.ui.toast('请先编辑闹钟选择每周重复日', { type: 'warn' }); return false; }
+    if (missing) return false;
+    if (!enabled) dropSnoozeForAlarm(id);
     return true;
   }
 
@@ -637,11 +661,11 @@
             if (!days.length) { F.ui.toast('请至少选择一天', { type: 'warn' }); return; }
           }
           var date = '';
+          var now = new Date(nowFn());
+          var today = dayKey(now);
           if (repeatMode === 0) {
             date = String(box.querySelector('#aeDate').value || '');
             if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !U.isValidDateStr(date)) { F.ui.toast('请选择有效日期', { type: 'warn' }); return; }
-            var now = new Date(nowFn());
-            var today = dayKey(now);
             if (date < today) { F.ui.toast('请选择今天或之后的日期', { type: 'warn' }); return; }
             if (date === today && hour * 60 + minute <= now.getHours() * 60 + now.getMinutes()) {
               var tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
@@ -654,16 +678,24 @@
           var snoozeTimes = U.clampInt(box.querySelector('#aeSnoozeTimes').value, 0, 10);
           var base = { hour: hour, minute: minute, repeatMode: repeatMode, repeatDays: days, label: label, ringtone: ringtone, snoozeMinutes: snoozeMinutes, snoozeTimes: snoozeTimes, date: date, missed: false };
           if (editing) {
-            var existing = findAlarm(alarm.id);
-            if (!existing) { close(); return; }
-            var updated = Object.assign({}, existing, base);
-            // 已错过的单次闹钟（被自动关闭）重新编辑保存：新日期已在未来，顺手恢复开启，免得用户以为改好了却不响
-            // 含当天错过的（existing.date === today 但 missed === true，例如 07:00 没听见、10:00 改成 20:00 保存）
-            if (repeatMode === 0 && (existing.missed === true || (existing.date && existing.date < today))) updated.enabled = true;
-            if (repeatMode !== 0) updated.date = '';
+            var missing = false;
+            // 第二十二轮（H19-3）：编辑保存以磁盘最新分片里的同一闹钟为基底合并，保留其它闹钟刚被另一标签页做的修改
+            store.update('alarms', function (list) {
+              var arr = (list || []).slice(), idx = -1;
+              for (var i = 0; i < arr.length; i++) if (arr[i].id === alarm.id) { idx = i; break; }
+              if (idx < 0) { missing = true; return arr; }
+              var existing = arr[idx];
+              var updated = Object.assign({}, existing, base);
+              // 已错过的单次闹钟（被自动关闭）重新编辑保存：新日期已在未来，顺手恢复开启，免得用户以为改好了却不响
+              // 含当天错过的（existing.date === today 但 missed === true，例如 07:00 没听见、10:00 改成 20:00 保存）
+              if (repeatMode === 0 && (existing.missed === true || (existing.date && existing.date < today))) updated.enabled = true;
+              if (repeatMode !== 0) updated.date = '';
+              arr[idx] = updated;
+              return arr;
+            });
+            if (missing) { close(); return; }
             // 改时间/日期/重复规则后，旧的稍后提醒队列不再对应当前设置，一并清掉，避免按旧时刻多响一次
             dropSnoozeForAlarm(alarm.id);
-            store.update('alarms', function (list) { return (list || []).map(function (x) { return x.id === alarm.id ? updated : x; }); });
             F.ui.toast('已保存', { type: 'ok' });
           } else {
             // 第二十一轮（H18-3）：走 store.update 的「读最新分片再追加」，与另一标签页同时添加闹钟时

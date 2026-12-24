@@ -1,5 +1,5 @@
 'use strict';
-/* 随心流 Flowin v2 · 后勤第八轮（网页端 v2.6.9.14.4，基于 v2.6.0 基线）
+/* 随心流 Flowin v2 · 后勤第八轮（网页端 v2.6.9.14.5，基于 v2.6.0 基线）
  * 覆盖：
  *  1 响铃浮层停留很久（如 40 分钟）后才点「稍后提醒」：snooze 的 createdAt 作锚点，
  *    下一秒不被过期清理误关，到点仍再次响铃（v2.6.0 会被 expireOnceAlarms 当过期清掉，toast 说会响实际不响）
@@ -7,7 +7,7 @@
  *    保存后自动恢复开启（含改时间保存 / 不改直接保存）；手动关闭的闹钟编辑保存仍保持关闭
  *  3 snooze 队列持久化清洗（store.set('snooze', ...)）保留 createdAt；旧数据无 createdAt 照常工作，
  *    无 createdAt 且超出原目标尾巴的陈旧 snooze 仍判过期（不破坏 v2.5.0 的过期语义）
- *  4 版本 2.6.9.14.4 与资源清单一致
+ *  4 版本 2.6.9.14.5 与资源清单一致
  * 运行：NODE_PATH=/tmp/flowin_test/node_modules node tests/round8.test.js
  */
 const fs = require('fs');
@@ -186,20 +186,20 @@ async function run() {
     ok(c.pageErrors.length === 0, '3 无页面错误 ' + c.pageErrors.join('|'));
   }
 
-  /* 4. 版本 2.6.9.14.4 与资源清单一致 */
+  /* 4. 版本 2.6.9.14.5 与资源清单一致 */
   {
     const c = createApp();
     const F = c.F;
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(F.VERSION, '2.6.9.14.4', '4 F.VERSION = 2.6.9.14.4');
-    ok(HTML.indexOf('?v=2.6.9.14.4') >= 0 && HTML.indexOf('?v=2.6.0') < 0, '4 index.html 全部资源 ?v=2.6.9.14.4');
-    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14.4'") >= 0, '4 sw.js 缓存版本 flowin-v2.6.9.14.4');
-    eq(manifest.version, '2.6.9.14.4', '4 offline-manifest 版本 2.6.9.14.4');
+    eq(F.VERSION, '2.6.9.14.5', '4 F.VERSION = 2.6.9.14.5');
+    ok(HTML.indexOf('?v=2.6.9.14.5') >= 0 && HTML.indexOf('?v=2.6.0') < 0, '4 index.html 全部资源 ?v=2.6.9.14.5');
+    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14.5'") >= 0, '4 sw.js 缓存版本 flowin-v2.6.9.14.5');
+    eq(manifest.version, '2.6.9.14.5', '4 offline-manifest 版本 2.6.9.14.5');
     ok(c.pageErrors.length === 0, '4 无页面错误 ' + c.pageErrors.join('|'));
   }
 
-  console.log('\n后勤第八轮（网页端 v2.6.9.14.4）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
+  console.log('\n后勤第八轮（网页端 v2.6.9.14.5）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
   if (fail) process.exit(1);
 }
 run().catch((e) => { console.error(e); process.exit(1); });

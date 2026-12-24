@@ -198,13 +198,22 @@
   /* ---------------- 计时推进 ---------------- */
   function tick() {
     var now = nowFn();
-    var arr = list(), keep = [], finished = [], changed = false;
-    for (var i = 0; i < arr.length; i++) {
-      var t = arr[i];
-      if (t.running && t.endAt <= now) { finished.push(t); changed = true; }
-      else keep.push(t);
+    var local = list(), anyDue = false, i;
+    for (i = 0; i < local.length; i++) {
+      if (local[i].running && local[i].endAt <= now) { anyDue = true; break; }
     }
-    if (changed) store.set('timers', keep);
+    var finished = [];
+    // 第二十二轮（H19-1）：到点清理走 store.update 读回最新分片再移除，避免另一标签页刚新增/修改的计时器被旧数组覆盖
+    if (anyDue) {
+      store.update('timers', function (cur) {
+        var keep = [];
+        (cur || []).forEach(function (t) {
+          if (t.running && t.endAt <= now) finished.push(t);
+          else keep.push(t);
+        });
+        return keep;
+      });
+    }
     for (var j = 0; j < finished.length; j++) {
       var done = sanitizeRingTimer(finished[j]);
       if (!done) continue;
@@ -310,37 +319,47 @@
     var p = normalizePicker();
     if (!p) return null;
     if (p.total <= 0) { F.ui.toast('请设置计时时长', { type: 'warn' }); return null; }
-    var arr = list().slice();
-    if (arr.length >= DATA.timerMax) { F.ui.toast('最多同时运行 ' + DATA.timerMax + ' 个计时器', { type: 'warn' }); return null; }
-    var maxId = 0; arr.forEach(function (t) { if (t.id > maxId) maxId = t.id; });
-    if (ringing && ringing.id > maxId) maxId = ringing.id;
-    for (var pi = 0; pi < pending.length; pi++) if (pending[pi].id > maxId) maxId = pending[pi].id;
-    var now = nowFn();
-    var timer = { id: maxId + 1, totalSec: p.total, remainMs: p.total * 1000, endAt: now + p.total * 1000, running: true };
-    arr.push(timer);
+    var now = nowFn(), timer = null, full = false;
+    // 第二十二轮（H19-1）：基于磁盘最新 timers 分配 id 并检查 5 个上限，另一标签页刚启动的计时器不会被覆盖
+    store.update('timers', function (cur) {
+      var arr = (cur || []).slice();
+      if (arr.length >= DATA.timerMax) { full = true; return arr; }
+      var maxId = 0; arr.forEach(function (t) { if (t.id > maxId) maxId = t.id; });
+      if (ringing && ringing.id > maxId) maxId = ringing.id;
+      for (var pi = 0; pi < pending.length; pi++) if (pending[pi].id > maxId) maxId = pending[pi].id;
+      timer = { id: maxId + 1, totalSec: p.total, remainMs: p.total * 1000, endAt: now + p.total * 1000, running: true };
+      arr.push(timer);
+      return arr;
+    });
+    if (full) { F.ui.toast('最多同时运行 ' + DATA.timerMax + ' 个计时器', { type: 'warn' }); return null; }
     rememberPicker(p);
-    store.set('timers', arr);
     F.audio.unlock();
     return timer;
   }
 
   function toggleTimer(id) {
-    var arr = list().slice(), now = nowFn(), finished = null;
-    for (var i = 0; i < arr.length; i++) {
-      var t = arr[i];
-      if (t.id !== id) continue;
-      if (t.running) {
-        var remain = Math.max(0, t.endAt - now);
-        // 倒计时恰好归零时点「暂停」：旧实现存成 remain=0 的暂停态，永不响；直接按结束处理
-        if (remain <= 0) { finished = t; arr.splice(i, 1); break; }
-        arr[i] = Object.assign({}, t, { running: false, remainMs: remain, endAt: 0 });
-      } else {
-        if (!(t.remainMs > 0)) { finished = t; arr.splice(i, 1); break; }
-        arr[i] = Object.assign({}, t, { running: true, endAt: now + t.remainMs });
+    var now = nowFn(), finished = null, found = false;
+    // 第二十二轮（H19-1）：暂停/继续同样读最新分片再改目标 id，不覆盖另一标签页的计时器变更
+    store.update('timers', function (cur) {
+      var arr = (cur || []).slice();
+      for (var i = 0; i < arr.length; i++) {
+        var t = arr[i];
+        if (t.id !== id) continue;
+        found = true;
+        if (t.running) {
+          var remain = Math.max(0, t.endAt - now);
+          // 倒计时恰好归零时点「暂停」：旧实现存成 remain=0 的暂停态，永不响；直接按结束处理
+          if (remain <= 0) { finished = t; arr.splice(i, 1); break; }
+          arr[i] = Object.assign({}, t, { running: false, remainMs: remain, endAt: 0 });
+        } else {
+          if (!(t.remainMs > 0)) { finished = t; arr.splice(i, 1); break; }
+          arr[i] = Object.assign({}, t, { running: true, endAt: now + t.remainMs });
+        }
+        break;
       }
-      break;
-    }
-    store.set('timers', arr);
+      return arr;
+    });
+    if (!found) return false;
     if (finished) {
       var done = sanitizeRingTimer(finished);
       if (done) {
@@ -349,13 +368,16 @@
         } else startRinging(done);
       }
     }
+    return true;
   }
 
   function cancelTimer(id) {
-    var arr = list().filter(function (t) { return t.id !== id; });
     var beforePending = pending.length;
     pending = pending.filter(function (t) { return t.id !== id; });
-    store.set('timers', arr);
+    // 第二十二轮（H19-1）：只移除目标计时器，保留另一标签页新写入的计时器
+    store.update('timers', function (cur) {
+      return (cur || []).filter(function (t) { return t.id !== id; });
+    });
     if (ringing && ringing.id === id) stopRinging();
     else {
       if (ringing && pending.length !== beforePending) refreshRingQueue();

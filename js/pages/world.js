@@ -111,29 +111,33 @@
   }
 
   function addCityByName(name, close) {
-    var cities = (store.get('cities') || []).slice();
-    if (cities.some(function (c) { return c.name === name; })) {
-      F.ui.toast('已添加过 ' + name, { type: 'warn' });
-      return false;
-    }
-    if (cities.length >= DATA.cityLimit) {
-      F.ui.toast('最多添加 ' + DATA.cityLimit + ' 个城市', { type: 'warn' });
-      return false;
-    }
+    // 第二十二轮（H19-2）：添加城市走 store.update 读最新分片，另一标签页刚添加的城市不会丢；id 也按最新列表取最大 +1。
+    // 重复/上限也在最新分片上判定，避免本页内存还没收到 storage 事件就误判或放过边界。
+    var newId = 0, setAsMain = false, reason = '';
     var all = global.FLOWIN_CITIES || [], seed = null;
     for (var i = 0; i < all.length; i++) if (all[i].name === name) { seed = all[i]; break; }
     if (!seed) return false;
-    var maxId = 0;
-    cities.forEach(function (c) { if (c.id > maxId) maxId = c.id; });
-    var wasEmpty = cities.length === 0;
-    var newId = maxId + 1;
-    cities.push({
-      id: newId, name: seed.name, region: seed.region || '', offset: seed.offset,
-      tzName: seed.tzName || '', pinyin: seed.pinyin || ''
+    store.update('cities', function (cur) {
+      var cities = (cur || []).slice();
+      if (cities.some(function (c) { return c.name === name; })) { reason = 'dup'; return cities; }
+      if (cities.length >= DATA.cityLimit) { reason = 'full'; return cities; }
+      var maxId = 0;
+      cities.forEach(function (c) { if (c.id > maxId) maxId = c.id; });
+      setAsMain = cities.length === 0;
+      newId = maxId + 1;
+      cities.push({
+        id: newId, name: seed.name, region: seed.region || '', offset: seed.offset,
+        tzName: seed.tzName || '', pinyin: seed.pinyin || ''
+      });
+      return cities;
     });
-    store.set('cities', cities);
-    var setAsMain = wasEmpty || !store.get('mainCityId');
-    if (setAsMain) store.set('mainCityId', newId);
+    if (reason === 'dup') { F.ui.toast('已添加过 ' + name, { type: 'warn' }); return false; }
+    if (reason === 'full') { F.ui.toast('最多添加 ' + DATA.cityLimit + ' 个城市', { type: 'warn' }); return false; }
+    if (!newId) return false;
+    if (setAsMain) {
+      // 空列表首城设为主城；基于最新 mainCityId 合并，不覆盖另一标签页刚设的主城
+      store.update('mainCityId', function (cur) { return cur || newId; });
+    }
     F.ui.toast('已添加 ' + name, { type: 'ok' });
     if (typeof close === 'function') close();
     // 新城市渲染后，弹层关闭时原「添加城市」按钮可能已被重绘移除：焦点明确落到新城市（或新主城卡）
@@ -224,24 +228,35 @@
   }
 
   function deleteCity(id) {
-    var cities = (store.get('cities') || []).slice();
-    var target = null, idx = -1;
-    for (var ci = 0; ci < cities.length; ci++) if (cities[ci].id === id) { target = cities[ci]; idx = ci; break; }
+    var out = { target: null, next: [], wasMain: false, delPos: -1 };
+    // 第二十二轮（H19-2）：删除城市同样基于磁盘最新列表计算删除位置/新主城，另一标签页刚添加/设置的主城不被旧数组覆盖
+    store.update('cities', function (cur) {
+      var cities = (cur || []).slice();
+      var target = null;
+      for (var ci = 0; ci < cities.length; ci++) if (cities[ci].id === id) { target = cities[ci]; break; }
+      if (!target) return cities;
+      // 记录删除前谁是主城（兼容 mainCityId 失效时页面按首城显示主城的兜底）
+      var mainId = store.get('mainCityId');
+      var mainCity = null;
+      for (var mi = 0; mi < cities.length; mi++) if (cities[mi].id === mainId) { mainCity = cities[mi]; break; }
+      if (!mainCity && cities.length) mainCity = cities[0];
+      var wasMain = !!(mainCity && mainCity.id === id);
+      // 删除前在「其他城市」里的位置（不把主城算进去），删除后按同一槽位接住下一张卡，
+      // 不能直接拿完整 cities 下标去索引 others，否则删第一张副城市会跳过紧跟的那张。
+      var othersBefore = cities.filter(function (c) { return !mainCity || c.id !== mainCity.id; });
+      var delPos = -1;
+      for (var oi = 0; oi < othersBefore.length; oi++) if (othersBefore[oi].id === id) { delPos = oi; break; }
+      out.target = target;
+      out.wasMain = wasMain;
+      out.delPos = delPos;
+      out.next = cities.filter(function (c) { return c.id !== id; });
+      return out.next;
+    });
+    var target = out.target, next = out.next, wasMain = out.wasMain, delPos = out.delPos;
     if (!target) return;
-    // 记录删除前谁是主城（兼容 mainCityId 失效时页面按首城显示主城的兜底）
-    var mainId = store.get('mainCityId');
-    var mainCity = null;
-    for (var mi = 0; mi < cities.length; mi++) if (cities[mi].id === mainId) { mainCity = cities[mi]; break; }
-    if (!mainCity && cities.length) mainCity = cities[0];
-    var wasMain = !!(mainCity && mainCity.id === id);
-    // 删除前在「其他城市」里的位置（不把主城算进去），删除后按同一槽位接住下一张卡，
-    // 不能直接拿完整 cities 下标去索引 others，否则删第一张副城市会跳过紧跟的那张。
-    var othersBefore = cities.filter(function (c) { return !mainCity || c.id !== mainCity.id; });
-    var delPos = -1;
-    for (var oi = 0; oi < othersBefore.length; oi++) if (othersBefore[oi].id === id) { delPos = oi; break; }
-    var next = cities.filter(function (c) { return c.id !== id; });
-    store.set('cities', next);
-    if (wasMain || mainId === id) store.set('mainCityId', next.length ? next[0].id : 0);
+    // 每次删除都按最新 cities 重算并校正 mainCityId（store.update 会先清洗：失效主城自动落到剩余首城），
+    // 即使另一标签页刚好改过主城也不会留下悬空 id；主城未变时值保持不变。
+    store.update('mainCityId', function (cur) { return cur; });
     // 删除后原按钮已从 DOM 移除，焦点不能掉回 body，也不能把删除副城市的用户强行拽去主城卡：
     // 删主城 → 新主城卡；删副城市 → 邻近城市卡的主城按钮；只剩空列表 → 添加城市按钮。
     if (wasMain) {
