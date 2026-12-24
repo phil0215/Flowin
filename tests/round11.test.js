@@ -1,5 +1,5 @@
 'use strict';
-/* 随心流 Flowin v2 · 后勤第十一轮（云主机网页端全量复查，网页端 v2.6.9.14.9.1.1.1，基于 v2.6.4 / 记录 011-H 之上）
+/* 随心流 Flowin v2 · 后勤第十一轮（云主机网页端全量复查，网页端 v2.6.9.14.9.1.1.1.2，基于 v2.6.4 / 记录 011-H 之上）
  * 覆盖（每条都先用探针在 v2.6.3/2.6.4 代码上复现「修复前必败」，再修）：
  *  1 直开非心流/非秒表路由：启动即恢复会话并写回快照；切后台 / 关页后 focusSession、swSession 仍不被空态覆盖
  *  1b 直开设置页同样启动即恢复并写回，恢复后正常落盘
@@ -8,7 +8,7 @@
  *  4 未来 / 非正时间戳脏记录：store 拒收（≥ 次日 0 点、≤ 0）+ stats 全口径 scoped（ts∈(0, now]）兜底（清 O14）
  *  5 计时器脏 endAt 按总时长夹取并重锚（与 011-H 同口径：过期运行态 remain=0、endAt=now 待收口）
  *  6 响铃浮层显示期间命令面板不打开（不再把弹层压在浮层底下）；死代码清理断言
- *  7 版本 2.6.9.14.9.1.1.1 与资源清单一致；电脑/平板适配补丁（--topbar-h≥900 同步 62px、620–999 档主城卡右侧留出 ✕ 空间）
+ *  7 版本 2.6.9.14.9.1.1.1.2 与资源清单一致；电脑/平板适配补丁（--topbar-h≥900 同步 62px、620–999 档主城卡右侧留出 ✕ 空间）
  * 运行：NODE_PATH=/home/user/flowin_web/node_modules node tests/round11.test.js
  */
 const fs = require('fs');
@@ -313,16 +313,16 @@ async function run() {
     ok(c.pageErrors.length === 0, '6 无页面错误 ' + c.pageErrors.join('|'));
   }
 
-  /* 7. 版本 2.6.9.14.9.1.1.1 与资源清单一致；电脑 / 平板适配补丁在位 */
+  /* 7. 版本 2.6.9.14.9.1.1.1.2 与资源清单一致；电脑 / 平板适配补丁在位 */
   {
     const c = createApp();
     const F = c.F;
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(F.VERSION, '2.6.9.14.9.1.1.1', '7 F.VERSION = 2.6.9.14.9.1.1.1');
-    ok(HTML.indexOf('?v=2.6.9.14.9.1.1.1') >= 0 && HTML.indexOf('?v=2.6.4') < 0, '7 index.html 全部资源 ?v=2.6.9.14.9.1.1.1');
-    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14.9.1.1.1'") >= 0, '7 sw.js 缓存版本 flowin-v2.6.9.14.9.1.1.1');
-    eq(manifest.version, '2.6.9.14.9.1.1.1', '7 offline-manifest 版本 2.6.9.14.9.1.1.1');
+    eq(F.VERSION, '2.6.9.14.9.1.1.1.2', '7 F.VERSION = 2.6.9.14.9.1.1.1.2');
+    ok(HTML.indexOf('?v=2.6.9.14.9.1.1.1.2') >= 0 && HTML.indexOf('?v=2.6.4') < 0, '7 index.html 全部资源 ?v=2.6.9.14.9.1.1.1.2');
+    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14.9.1.1.1.2'") >= 0, '7 sw.js 缓存版本 flowin-v2.6.9.14.9.1.1.1.2');
+    eq(manifest.version, '2.6.9.14.9.1.1.1.2', '7 offline-manifest 版本 2.6.9.14.9.1.1.1.2');
     ok(Array.isArray(manifest.assets) && manifest.assets.length >= 40, '7 offline-manifest 资源数量 >= 40');
     const layout = fs.readFileSync(path.join(ROOT, 'css/layout.css'), 'utf8');
     ok(/@media \(min-width: 900px\) \{[\s\S]*?:root \{ --topbar-h: 62px; \}/.test(layout), '7 ≥900 档 --topbar-h 同步为实际顶栏高 62px');
@@ -337,7 +337,7 @@ async function run() {
     ok(c.pageErrors.length === 0, '7 无页面错误 ' + c.pageErrors.join('|'));
   }
 
-  console.log('\n后勤第十一轮（网页端 v2.6.9.14.9.1.1.1）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
+  console.log('\n后勤第十一轮（网页端 v2.6.9.14.9.1.1.1.2）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
   process.exit(fail ? 1 : 0);
 }
 

@@ -1,11 +1,11 @@
 'use strict';
-/* 随心流 Flowin v2 · 本地深度复查第二十四轮（网页端 v2.6.9.14.9.1.1.1）
+/* 随心流 Flowin v2 · 本地深度复查第二十四轮（网页端 v2.6.9.14.9.1.1.1.2）
  * 1 闹钟多标签页：同一分钟到点只有一个标签页取得响铃租约（alarmRingOwner），独占音频/震动/通知/浮层；
  *   跟随页不重复响铃、不抹掉共享快照、不误判单次闹钟过期。
  * 2 闹钟交接：拥有者关页释放租约后其他标签页立即恢复共享快照接手；拥有者失联租约过期后自动接管并让旧页停声；稍后提醒只由拥有者弹出、过期后由接手页响一次。
  * 3 跨标签页重置：清空/导入调用 resetRuntime 后旧拥有者停声且不把空响铃快照写回复活。
  * 4 计时器多标签页：到点只有一个标签页领取响铃租约（timerRingOwner），不双响；关页/失联交接；重置不复活。
- * 5 版本与离线清单一致（2.6.9.14.9.1.1.1）。
+ * 5 版本与离线清单一致（2.6.9.14.9.1.1.1.2）。
  */
 const fs = require('fs');
 const path = require('path');
@@ -422,18 +422,18 @@ async function run() {
   /* 10. 版本与离线清单一致 */
   {
     const c = createApp('#/alarm');
-    eq(c.F.VERSION, '2.6.9.14.9.1.1.1', '10 F.VERSION=2.6.9.14.9.1.1.1');
+    eq(c.F.VERSION, '2.6.9.14.9.1.1.1.2', '10 F.VERSION=2.6.9.14.9.1.1.1.2');
     const m = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(m.version, '2.6.9.14.9.1.1.1', '10 manifest.version=2.6.9.14.9.1.1.1');
+    eq(m.version, '2.6.9.14.9.1.1.1.2', '10 manifest.version=2.6.9.14.9.1.1.1.2');
     ok(Array.isArray(m.assets) && m.assets.length === 40, '10 manifest 资源 40 项');
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    ok(/CACHE_VERSION\s*=\s*'flowin-v2\.6\.9\.14\.9\.1\.1\.1'/.test(sw), '10 sw CACHE_VERSION=2.6.9.14.9.1.1.1');
-    ok(/<script[^>]+src="[^"]+\?v=2\.6\.9\.14\.9\.1\.1\.1"/.test(HTML), '10 index.html 引用 2.6.9.14.9.1.1.1');
+    ok(/CACHE_VERSION\s*=\s*'flowin-v2\.6\.9\.14\.9\.1\.1\.1\.2'/.test(sw), '10 sw CACHE_VERSION=2.6.9.14.9.1.1.1.2');
+    ok(/<script[^>]+src="[^"]+\?v=2\.6\.9\.14\.9\.1\.1\.1\.2"/.test(HTML), '10 index.html 引用 2.6.9.14.9.1.1.1.2');
     ok(HTML.indexOf('?v=2.6.9.14.6') < 0, '10 index.html 无旧版本引用');
     eq(c.pageErrors.length, 0, '10 无页面错误');
   }
 
-  console.log((fail ? '  ' : '') + '本地深度复查第二十四轮（网页端 v2.6.9.14.9.1.1.1）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
+  console.log((fail ? '  ' : '') + '本地深度复查第二十四轮（网页端 v2.6.9.14.9.1.1.1.2）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
   if (fail) process.exit(1);
 }
 run().catch((e) => { console.error(e); process.exit(1); });

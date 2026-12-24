@@ -6,6 +6,7 @@
   var F = (global.FLOWIN = global.FLOWIN || {});
   var DATA = F.DATA, U = F.util, store = F.store;
   var NUM_KEYS = { colorMode: 1, progressMode: 1, fontScale: 1, rhythm: 1 };
+  var MAX_IMPORT_BYTES = 8 * 1024 * 1024; // 备份文件读取上限：先挡在 FileReader 之前，避免超大/误选文件把标签页读卡死
 
   function setSetting(key, val) {
     store.update('settings', function (s) { var o = Object.assign({}, s); o[key] = val; return o; });
@@ -64,7 +65,7 @@
             '<button type="button" class="btn danger-text sm" id="btnClearAll">清空全部数据</button>' +
           '</div>' +
           '<input type="file" id="importFile" accept=".json,application/json" class="hidden" aria-label="选择备份文件">' +
-          '<p class="set-desc">备份格式为 JSON（schema ' + DATA.schema + '，v2），包含设置、心流记录、城市、主城、闹钟、稍后提醒与计时器；导入只替换备份中包含的分片，未包含的分片保持当前数据。</p>' +
+          '<p class="set-desc">备份格式为 JSON（schema ' + DATA.schema + '，v2），包含设置、心流记录、城市、主城、闹钟、稍后提醒与计时器；导入只替换备份中包含的分片，未包含的分片保持当前数据；单个备份文件上限 8 MB。</p>' +
         '</section>' +
 
         '<section class="card set-card">' +
@@ -308,6 +309,11 @@
       if (t.id === 'importFile') {
         var f = t.files && t.files[0];
         if (!f) return;
+        if (typeof f.size === 'number' && f.size > MAX_IMPORT_BYTES) {
+          F.ui.toast('备份文件过大（上限 8 MB）', { type: 'warn' });
+          try { t.value = ''; } catch (err) {}
+          return;
+        }
         if (typeof global.FileReader === 'function') {
           var reader = new global.FileReader();
           reader.onload = function () { handleImportText(String(reader.result || '')); };

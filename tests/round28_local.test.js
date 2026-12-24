@@ -1,12 +1,12 @@
 'use strict';
-/* 随心流 Flowin v2 · 本地深度复查第二十八轮（网页端 v2.6.9.14.9.1.1.1）
+/* 随心流 Flowin v2 · 本地深度复查第二十八轮（网页端 v2.6.9.14.9.1.1.1.2）
  * 1 秒表外部清空（localStorage.clear 的 key=null storage 事件）立即复位并上锁，关页不复活旧会话。
  * 2 没收到 storage 事件也识别磁盘会话已被删除：点计次/重置不把过期内存写回，点开始则从零重新开始。
  * 3 秒表操作前读取最新快照后同步刷新界面：另一页新增计次/暂停后，本页点暂停、计次、复制、重置立即反映真实状态。
  * 4 秒表计次导出 .txt 文件（含导出时间、已计时长、逐条单段/总计），下载不支持时自动降级为复制文本。
  * 5 世界时钟隐藏/休眠回前台（visibilitychange/focus/pageshow）立即校准，不再等被节流的 500ms 定时器。
  * 6 H20-2：闹钟/计时器响铃拥有页切后台瞬间把租约 vis 改 false，可见页立即接手/隐藏页单独仍响，回前台租约立即恢复。
- * 7 版本与离线清单一致（2.6.9.14.9.1.1.1）。
+ * 7 版本与离线清单一致（2.6.9.14.9.1.1.1.2）。
  */
 const fs = require('fs');
 const path = require('path');
@@ -372,17 +372,17 @@ async function run() {
   /* 7. 版本与离线清单一致 */
   {
     const c = createApp('#/focus');
-    eq(c.F.VERSION, '2.6.9.14.9.1.1.1', '7 F.VERSION=2.6.9.14.9.1.1.1');
+    eq(c.F.VERSION, '2.6.9.14.9.1.1.1.2', '7 F.VERSION=2.6.9.14.9.1.1.1.2');
     const m = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(m.version, '2.6.9.14.9.1.1.1', '7 manifest.version=2.6.9.14.9.1.1.1');
+    eq(m.version, '2.6.9.14.9.1.1.1.2', '7 manifest.version=2.6.9.14.9.1.1.1.2');
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    ok(/CACHE_VERSION\s*=\s*'flowin-v2\.6\.9\.14\.9\.1\.1\.1'/.test(sw), '7 sw CACHE_VERSION=flowin-v2.6.9.14.9.1.1.1');
-    ok(/<script[^>]+src="[^"]+\?v=2\.6\.9\.14\.9\.1\.1\.1"/.test(HTML), '7 index.html 引用 2.6.9.14.9.1.1.1');
+    ok(/CACHE_VERSION\s*=\s*'flowin-v2\.6\.9\.14\.9\.1\.1\.1\.2'/.test(sw), '7 sw CACHE_VERSION=flowin-v2.6.9.14.9.1.1.1.2');
+    ok(/<script[^>]+src="[^"]+\?v=2\.6\.9\.14\.9\.1\.1\.1\.2"/.test(HTML), '7 index.html 引用 2.6.9.14.9.1.1.1.2');
     ok(HTML.indexOf('?v=2.6.9.14.9.1"') < 0, '7 index.html 无旧 .14.9.1 查询串');
     eq(c.pageErrors.length, 0, '7 无页面错误 ' + c.pageErrors.join('|'));
   }
 
-  console.log((fail ? '  ' : '') + '本地深度复查第二十八轮（网页端 v2.6.9.14.9.1.1.1）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
+  console.log((fail ? '  ' : '') + '本地深度复查第二十八轮（网页端 v2.6.9.14.9.1.1.1.2）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
   process.exit(fail ? 1 : 0);
 }
 run().catch((e) => { console.error(e); process.exit(1); });

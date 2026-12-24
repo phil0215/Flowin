@@ -1,12 +1,12 @@
 'use strict';
-/* 随心流 Flowin v2 · 本地深度复查第二十九轮（网页端 v2.6.9.14.9.1.1.1）
+/* 随心流 Flowin v2 · 本地深度复查第二十九轮（网页端 v2.6.9.14.9.1.1.1.2）
  * 1 秒表重置撤销（O11）：确认重置后 8 秒内可恢复时长与计次（恢复为暂停），继续计时/计次无缝衔接；
  *   撤销前先吸收磁盘最新快照，另一页改动/清空/启动或离开页面会使撤销失效；过期自动收起并把焦点交给开始按钮。
  * 2 秒表重置确认框打开期间另一页清空全部数据：确认后不再把空会话写回复活存储。
  * 3 心流完成/重置后先落盘结束态再释放 focusOwner 租约：另一标签页观察者立刻解除只读跟随，不等 8 秒 TTL。
  * 4 心流重置确认框打开期间另一页清空数据：确认后不写回空会话；空闲停在别的模式时收到清空事件也复位回专注并上锁。
  * 5 专注分析页跨午夜且标签页隐藏/平板休眠后回前台（visibilitychange/focus/pageshow）立即按新的一天重算今日/本周/近7天/热力图。
- * 6 版本与离线清单一致（2.6.9.14.9.1.1.1）。
+ * 6 版本与离线清单一致（2.6.9.14.9.1.1.1.2）。
  */
 const fs = require('fs');
 const path = require('path');
@@ -361,7 +361,7 @@ async function run() {
 
   /* 7. 版本与离线清单一致 */
   {
-    const V = '2.6.9.14.9.1.1.1';
+    const V = '2.6.9.14.9.1.1.1.2';
     const c = createApp('#/focus');
     eq(c.F.VERSION, V, '7 F.VERSION=' + V);
     const m = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
@@ -373,7 +373,7 @@ async function run() {
     eq(c.pageErrors.length, 0, '7 无页面错误 ' + c.pageErrors.join('|'));
   }
 
-  console.log((fail ? '  ' : '') + '本地深度复查第二十九轮（网页端 v2.6.9.14.9.1.1.1）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
+  console.log((fail ? '  ' : '') + '本地深度复查第二十九轮（网页端 v2.6.9.14.9.1.1.1.2）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
   process.exit(fail ? 1 : 0);
 }
 run().catch((e) => { console.error(e); process.exit(1); });
