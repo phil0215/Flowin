@@ -88,11 +88,26 @@
     function flushAll() {
       try { store.saveNow(); } catch (e) {}
       // 心流 / 秒表的运行会话也立刻落盘（刷新/关页不丢进度）
-      try { if (F.pages && F.pages.focus && F.pages.focus._saveSession) F.pages.focus._saveSession(true); } catch (e) {}
-      try { if (F.pages && F.pages.stopwatch && F.pages.stopwatch._saveSession) F.pages.stopwatch._saveSession(true); } catch (e) {}
+      // 第二十三轮：走 _flushSession——磁盘键已被别的标签页清空/导入时不把旧会话复活，秒表先吸收另一页最新快照再写
+      try {
+        if (F.pages && F.pages.focus) {
+          if (F.pages.focus._flushSession) F.pages.focus._flushSession();
+          else if (F.pages.focus._saveSession) F.pages.focus._saveSession(true);
+        }
+      } catch (e) {}
+      try {
+        if (F.pages && F.pages.stopwatch) {
+          if (F.pages.stopwatch._flushSession) F.pages.stopwatch._flushSession();
+          else if (F.pages.stopwatch._saveSession) F.pages.stopwatch._saveSession(true);
+        }
+      } catch (e) {}
     }
     F.bus.on('theme:change', function () { syncChrome(); });
-    global.addEventListener('pagehide', flushAll);
+    global.addEventListener('pagehide', function () {
+      flushAll();
+      // 第二十三轮：真正关页/刷新时在写完会话快照之后再释放心流拥有权，另一标签页可无缝接手继续跑
+      try { if (F.pages && F.pages.focus && F.pages.focus._releaseOwner) F.pages.focus._releaseOwner(); } catch (e) {}
+    });
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden') flushAll();
     });

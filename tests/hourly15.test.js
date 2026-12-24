@@ -1,5 +1,5 @@
 'use strict';
-/* 随心流 Flowin v2 · 每小时吐槽整改 #15（网页端 v2.6.9.14.5）
+/* 随心流 Flowin v2 · 每小时吐槽整改 #15（网页端 v2.6.9.14.6）
  * 1 计时器：数字输入框按 Enter 直接开始，并把焦点交给新计时器的暂停按钮；输入法组合中的 Enter 不抢
  * 2 闹钟：标签输入框按 Enter 保存；重复选项「法定工作日」改名「周一至周五」，与仅周一至周五的实际逻辑一致
  * 3 闹钟：单次闹钟停止后列表重绘，焦点接回该闹钟卡片，不再掉回 body
@@ -7,7 +7,7 @@
  * 5 专注分析：超过 20 条记录明确提示只显示最近 20 条且清空全部会删除全部；跨年记录显示年份
  * 6 秒表：复制按钮有明确可访问名称「复制全部计次」，计次数量 aria-live=polite 报读
  * 7 步进器：禁用外观与 :hover 修正；心流时长到 1/120 边界、设置步进器到边界真正禁用按钮
- * 8 版本 2.6.9.14.5 与资源清单一致
+ * 8 版本 2.6.9.14.6 与资源清单一致
  */
 const fs = require('fs');
 const path = require('path');
@@ -184,16 +184,16 @@ async function run() {
   /* 8. 版本与资源清单一致 */
   {
     const config = fs.readFileSync(path.join(ROOT, 'js/data/config.js'), 'utf8');
-    ok(/F\.VERSION\s*=\s*'2\.6\.9\.14\.4'/.test(config), '8 config 版本 2.6.9.14.5');
-    ok(!/\?v=2\.6\.9\.11/.test(HTML) && HTML.indexOf('?v=2.6.9.14.5') >= 0, '8 index 无旧版引用且为新版 2.6.9.14.5');
-    eq((HTML.match(/\?v=2\.6\.9\.14\.4/g) || []).length, 35, '8 index 35 处资源均带 2.6.9.14.5');
+    ok(/F\.VERSION\s*=\s*'2\.6\.9\.14\.6'/.test(config), '8 config 版本 2.6.9.14.6');
+    ok(!/\?v=2\.6\.9\.11/.test(HTML) && HTML.indexOf('?v=2.6.9.14.6') >= 0, '8 index 无旧版引用且为新版 2.6.9.14.6');
+    eq((HTML.match(/\?v=2\.6\.9\.14\.6/g) || []).length, 35, '8 index 35 处资源均带 2.6.9.14.6');
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    ok(/flowin-v2\.6\.9\.14\.4/.test(sw), '8 sw 缓存版本 2.6.9.14.5');
+    ok(/flowin-v2\.6\.9\.14\.6/.test(sw), '8 sw 缓存版本 2.6.9.14.6');
     const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(man.version, '2.6.9.14.5', '8 离线清单版本 2.6.9.14.5');
+    eq(man.version, '2.6.9.14.6', '8 离线清单版本 2.6.9.14.6');
     eq(man.assets.length, 40, '8 离线清单 40 个资源');
     const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-    ok(/2\.6\.9\.14\.4/.test(readme), '8 README 同步版本号');
+    ok(/2\.6\.9\.14\.6/.test(readme), '8 README 同步版本号');
   }
 
   console.log('\n================================================');

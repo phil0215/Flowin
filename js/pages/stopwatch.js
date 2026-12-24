@@ -15,26 +15,38 @@
   var MAX_SAVED_MS = 999 * 3600 * 1000; // 存档上限约 41 天：坏 JSON 的 1e308 不能把秒表撑成不可读天文数字
   var lastSaveAt = 0;
   var restored = false;
+  // 清空全部数据 / 导入备份后置真：在用户下一次真实操作前，pagehide/cleanup 不得把空秒表写回存储
+  var dataResetGuard = false;
+  // 最近一次已同步的磁盘快照签名：pullLatest 只应用「磁盘确实被另一页改过」的快照，避免浪费写入或无谓重建
+  var lastKnownSig = '';
+
+  function snapSig(s) {
+    if (!s || typeof s !== 'object') return '';
+    var laps = Array.isArray(s.laps) ? s.laps.map(function (l) { return (l && l.lapMs) + ':' + (l && l.totalMs); }).join(',') : '';
+    return [s.savedAt, s.running ? '1' : '0', s.startedAt, s.elapsedMs, s.lapStart, Array.isArray(s.laps) ? s.laps.length : 0, laps].join('|');
+  }
 
   function saveSession(force) {
     if (!F.storage) return;
+    if (dataResetGuard) return;
     // 平行第十一轮：未恢复过不得把默认空态写回 swSession，避免在别的页面切后台时冲掉运行中的秒表
     if (!restored) return;
     var now = Date.now();
     if (!force && now - lastSaveAt < 1000) return;
     lastSaveAt = now;
-    F.storage.set(SW_KEY, {
+    var snap = {
       running: sw.running, startedAt: sw.startedAt, elapsedMs: sw.elapsedMs,
       laps: sw.laps, lapStart: sw.lapStart, savedAt: now
-    });
+    };
+    F.storage.set(SW_KEY, snap);
+    lastKnownSig = snapSig(snap);
   }
 
-  function restoreSession() {
-    if (restored) return;
-    restored = true;
-    if (!F.storage) return;
-    var s = F.storage.get(SW_KEY, null);
-    if (!s || typeof s !== 'object') return;
+  /* 把一份存档快照校验后应用到内存：restoreSession、跨标签页 storage 同步、操作前刷新都走这里，口径一致 */
+  function applySnapshot(s, force) {
+    if (!s || typeof s !== 'object') return false;
+    var sig = snapSig(s);
+    if (!force && sig && sig === lastKnownSig) return false;
     var now = Date.now();
     var elapsedSaved = Number(s.elapsedMs);
     sw.elapsedMs = (isFinite(elapsedSaved) && elapsedSaved >= 0) ? Math.min(elapsedSaved, MAX_SAVED_MS) : 0;
@@ -62,7 +74,60 @@
       });
     }
     sw.laps = laps;
+    lastKnownSig = sig;
+    return true;
   }
+
+  function restoreSession() {
+    if (restored) return;
+    restored = true;
+    if (!F.storage) return;
+    applySnapshot(F.storage.get(SW_KEY, null), true);
+  }
+
+  /* 多标签页：每次改秒表前先取磁盘最新快照；只有磁盘确实被另一页改过（签名变化）才覆盖本地，
+   * 读取-改-写避免旧标签页用过期内存覆盖另一页刚记的计次/暂停态 */
+  function pullLatest() {
+    if (!F.storage) return false;
+    return applySnapshot(F.storage.get(SW_KEY, null), false);
+  }
+
+  /* 关页/切后台兜底落盘：先吸收另一页更新的快照再写；磁盘键已被删（另一页清空/导入）则不复活旧秒表 */
+  function flushSession() {
+    if (!F.storage || dataResetGuard || !restored) return;
+    var disk = F.storage.get(SW_KEY, null);
+    if (disk && typeof disk === 'object') {
+      applySnapshot(disk, false); // 磁盘确实被另一页改过才覆盖，避免抹掉本页刚做的操作
+    } else if (lastKnownSig) {
+      resetForDataReset();
+      return;
+    }
+    saveSession(true);
+  }
+
+  function refreshView() {
+    if (!view || !view.mounted) return;
+    var t = view.el.querySelector('#swTime');
+    if (t) {
+      var text = U.fmt.stopwatch(elapsed());
+      if (t.textContent !== text) t.textContent = text;
+    }
+    renderLaps();
+    syncButtons();
+  }
+
+  function onSwStorage(e) {
+    if (!e || !F.storage) return;
+    try { if (e.storageArea && global.localStorage && e.storageArea !== global.localStorage) return; } catch (err) {}
+    var prefix = F.storage.prefix || 'flowin.v2.';
+    if (typeof e.key !== 'string' || e.key.indexOf(prefix) !== 0) return;
+    if (e.key.slice(prefix.length) !== SW_KEY) return;
+    var s = F.storage.get(SW_KEY, null);
+    // 另一标签页「清空全部数据 / 导入备份」删掉了会话键：本页必须复位，且不能再用旧内存把它写回去
+    if (!s || typeof s !== 'object') { resetForDataReset(); return; }
+    if (applySnapshot(s, true)) refreshView();
+  }
+  if (global.addEventListener) global.addEventListener('storage', onSwStorage);
 
   function elapsed(now) {
     now = now || Date.now();
@@ -71,6 +136,8 @@
   }
 
   function toggle() {
+    pullLatest();
+    dataResetGuard = false;
     if (sw.running) {
       sw.elapsedMs = elapsed();
       sw.running = false;
@@ -83,7 +150,9 @@
     syncButtons();
   }
   function lap() {
+    pullLatest();
     if (!sw.running) return;
+    dataResetGuard = false;
     if (sw.laps.length >= MAX_LAPS) {
       F.ui.toast('计次已达上限 ' + MAX_LAPS + ' 次', { type: 'warn' });
       return;
@@ -96,6 +165,7 @@
     saveSession(true);
   }
   function reset() {
+    dataResetGuard = false;
     sw.running = false;
     sw.startedAt = 0;
     sw.elapsedMs = 0;
@@ -124,12 +194,14 @@
   }
   /* 清空全部数据 / 导入备份后：复位运行态，不把旧会话写回存储 */
   function resetForDataReset() {
+    dataResetGuard = true;
     sw.running = false;
     sw.startedAt = 0;
     sw.elapsedMs = 0;
     sw.laps = [];
     sw.lapStart = 0;
     lastSaveAt = 0;
+    lastKnownSig = '';
     if (view && view.mounted) {
       view.el.querySelector('#swTime').textContent = U.fmt.stopwatch(0);
       renderLaps();
@@ -224,7 +296,8 @@
       var t = q('swTime');
       var text = U.fmt.stopwatch(elapsed());
       if (t && t.textContent !== text) t.textContent = text;
-      if (sw.running) saveSession(false);
+      // 第二十三轮：运行态使用绝对 startedAt，刷新/重开即可按真实时间续走；不再每秒写盘，
+      // 否则两个标签页会各写各的 elapsedMs 快照互相覆盖计次（开始/暂停/计次/重置/关页都会立即落盘）。
       view.raf = raf(frame);
     }
     view.raf = raf(frame);
@@ -234,7 +307,7 @@
       view.mounted = false;
       try { caf(view.raf); } catch (e) {}
       try { unKey(); } catch (e) {}
-      saveSession(true);
+      flushSession();
       view = null;
     };
   }
@@ -243,6 +316,6 @@
   F.pages.stopwatch = {
     mount: mount, _state: sw, _elapsed: elapsed, _toggle: toggle, _lap: lap, _reset: reset,
     resetForDataReset: resetForDataReset, _requestReset: requestReset, _lapsText: lapsText,
-    _maxLaps: MAX_LAPS, _saveSession: saveSession, _restoreSession: restoreSession
+    _maxLaps: MAX_LAPS, _saveSession: saveSession, _flushSession: flushSession, _restoreSession: restoreSession, _pullLatest: pullLatest
   };
 })(window);

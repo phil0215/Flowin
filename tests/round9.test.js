@@ -1,11 +1,11 @@
 'use strict';
-/* 随心流 Flowin v2 · 后勤第九轮（网页端 v2.6.9.14.5，基于 v2.6.1 基线）
+/* 随心流 Flowin v2 · 后勤第九轮（网页端 v2.6.9.14.6，基于 v2.6.1 基线）
  * 覆盖：
  *  1 非计时模式换呼吸节奏保留已走时间（暂停/运行都不再清零），相位按新节奏立即重算
  *  2 计时型运行会话恢复：离开期间立刻计入 elapsed 并写回快照；首帧前切路由 cleanup 也不会抹掉离开时间
  *  3 自定义重复但未选任何重复日：数据清洗不得保留 enabled=true；toggleAlarm 明确拦截并 toast
  *  4 导入备份失败不掐掉当前运行中的专注/秒表；成功后清会话键并 resetRuntime
- *  5 版本 2.6.9.14.5 与资源清单一致
+ *  5 版本 2.6.9.14.6 与资源清单一致
  * 运行：NODE_PATH=/tmp/flowin_test/node_modules node tests/round9.test.js
  */
 const fs = require('fs');
@@ -160,20 +160,20 @@ async function run() {
     eq(c.pageErrors.length, 0, '4 无页面错误 ' + c.pageErrors.join('|'));
   }
 
-  /* 5. 版本 2.6.9.14.5 与资源清单一致 */
+  /* 5. 版本 2.6.9.14.6 与资源清单一致 */
   {
     const c = createApp();
     const F = c.F;
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(F.VERSION, '2.6.9.14.5', '5 F.VERSION = 2.6.9.14.5');
-    ok(HTML.indexOf('?v=2.6.9.14.5') >= 0 && HTML.indexOf('?v=2.6.1') < 0, '5 index.html 全部资源 ?v=2.6.9.14.5');
-    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14.5'") >= 0, '5 sw.js 缓存版本 flowin-v2.6.9.14.5');
-    eq(manifest.version, '2.6.9.14.5', '5 offline-manifest 版本 2.6.9.14.5');
+    eq(F.VERSION, '2.6.9.14.6', '5 F.VERSION = 2.6.9.14.6');
+    ok(HTML.indexOf('?v=2.6.9.14.6') >= 0 && HTML.indexOf('?v=2.6.1') < 0, '5 index.html 全部资源 ?v=2.6.9.14.6');
+    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14.6'") >= 0, '5 sw.js 缓存版本 flowin-v2.6.9.14.6');
+    eq(manifest.version, '2.6.9.14.6', '5 offline-manifest 版本 2.6.9.14.6');
     ok(Array.isArray(manifest.assets) && manifest.assets.length >= 40, '5 offline-manifest 资源数量 >= 40');
   }
 
-  console.log('\n后勤第九轮（网页端 v2.6.9.14.5）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
+  console.log('\n后勤第九轮（网页端 v2.6.9.14.6）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
   if (fail) process.exit(1);
 }
 run().catch((e) => { console.error(e); process.exit(1); });

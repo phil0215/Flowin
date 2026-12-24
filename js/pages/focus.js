@@ -20,6 +20,21 @@
   var lastSaveAt = 0;
   var restored = false;
   var hbTimer = 0;
+  /* 第二十三轮：同一浏览器多标签页只允许一个「会话拥有者」推进心流并结算/响铃/写记录。
+   * 旧实现每个标签页各自恢复运行会话、各自 tick 到点 complete()，两个标签页会同时响铃并把同一次专注写成两条记录。
+   * 拥有者用 flowin.v2.focusOwner 短租约（每 2 秒续期，8 秒过期）；其他标签页降级为观察者：
+   * 只按 owner 落盘的 focusSession 镜像界面、不落盘不结算；任何操作会先接管拥有权，关闭/刷新页面后另一页可无缝接手。 */
+  var OWNER_KEY = 'focusOwner';
+  var OWNER_TTL_MS = 8000;
+  var OWNER_RENEW_MS = 2000;
+  var OWNER_FUTURE_TOL_MS = 60000;
+  var TAB_ID = 'tab-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+  var spectator = false;
+  var lastOwnerRenewAt = 0;
+  var lastForeignOwnerId = '';
+  var lastOwnershipCheckAt = 0;
+  // 清空/导入后置真：在用户下一次真实操作前，pagehide/cleanup/订阅回调都不得把空会话重新写回存储
+  var dataResetGuard = false;
 
   /* 后台心跳：心流计数不能只靠 rAF（切路由 / 后台标签 rAF 会被暂停），
    * 只要在运行就由 250ms 定时器按 Date.now 推进，跨路由与后台照样到点完成。 */
@@ -32,6 +47,271 @@
   function stopHeartbeat() {
     if (hbTimer) { clearInterval(hbTimer); hbTimer = 0; }
   }
+
+  /* ---------------- 跨标签页会话拥有权 ---------------- */
+  function readOwner() {
+    if (!F.storage) return null;
+    var o = F.storage.get(OWNER_KEY, null);
+    if (!o || typeof o !== 'object' || typeof o.id !== 'string' || !o.id) return null;
+    var at = Number(o.at);
+    if (!isFinite(at) || at <= 0) return null;
+    return { id: o.id, at: at };
+  }
+  function isForeignOwner(o, now) {
+    if (!o || o.id === TAB_ID) return false;
+    if (o.at > now + OWNER_FUTURE_TOL_MS) return false;
+    return now - o.at <= OWNER_TTL_MS;
+  }
+  function foreignOwnerActive(now) {
+    var o = readOwner();
+    return isForeignOwner(o, now) ? o : null;
+  }
+  function enforceOwnership(now) {
+    var o = foreignOwnerActive(now);
+    if (o) { demoteToFollower(now, o); return false; }
+    claimOwnership(now, false);
+    return true;
+  }
+  function claimOwnership(now, force) {
+    if (!F.storage) return;
+    now = now || Date.now();
+    spectator = false;
+    var cur = readOwner();
+    var mine = !!(cur && cur.id === TAB_ID);
+    if (!force && mine && now >= lastOwnerRenewAt && now - lastOwnerRenewAt < OWNER_RENEW_MS) return;
+    lastOwnerRenewAt = now;
+    F.storage.set(OWNER_KEY, { id: TAB_ID, at: now });
+  }
+  function releaseOwnership() {
+    if (!F.storage) return;
+    var o = readOwner();
+    if (o && o.id === TAB_ID) F.storage.remove(OWNER_KEY);
+    lastOwnerRenewAt = 0;
+  }
+  function stopFocusSideEffects() {
+    try { if (F.audio && F.audio.stopAmbient) F.audio.stopAmbient(); } catch (e) {}
+    try { if (F.wake && F.wake.release) F.wake.release('focus'); } catch (e) {}
+  }
+  function readSessionRaw() {
+    if (!F.storage) return null;
+    var s = F.storage.get(SESSION_KEY, null);
+    return (s && typeof s === 'object') ? s : null;
+  }
+
+  /* 把另一标签页落盘的会话镜像到本页：按 savedAt 外推运行中已用时间，只更新界面，不写记录、不响铃、不写盘 */
+  function applyRemoteSession(s, now) {
+    if (!s) return false;
+    var mode = Number(s.mode);
+    if (!(mode >= 0 && mode < DATA.modes.length) || Math.floor(mode) !== mode) return false;
+    var dur = Number(s.durationMs);
+    var dflt = defaultMinutesFor(mode);
+    if (!isFinite(dflt) || dflt < 1 || dflt > 120) dflt = 25;
+    if (!(dur >= 60000 && dur <= 120 * 60000)) dur = dflt * 60000;
+    var MAX_SAVED_MS = 999 * 3600 * 1000;
+    var rawElapsed = Number(s.elapsedMs);
+    var elapsedSaved = (isFinite(rawElapsed) && rawElapsed >= 0) ? Math.min(rawElapsed, MAX_SAVED_MS) : 0;
+    var savedAt = Number(s.savedAt);
+    if (!isFinite(savedAt) || savedAt <= 0) savedAt = 0;
+    if (savedAt > now) savedAt = now;
+    var away = savedAt > 0 ? Math.min(MAX_SAVED_MS, Math.max(0, now - savedAt)) : 0;
+    var beforeSig = [rt.mode, rt.durationMs, rt.rhythmIndex, rt.moodIndex, rt.tag].join('|');
+    rt.mode = mode;
+    rt.rhythmIndex = U.clampInt(Number(s.rhythmIndex) || 0, 0, DATA.rhythms.length - 1);
+    rt.moodIndex = U.clampInt(Number(s.moodIndex) || 0, 0, DATA.moods.length - 1);
+    var defTag = mode === 0 ? '专注' : modeName(mode);
+    var savedTag = typeof s.tag === 'string' ? s.tag : '';
+    if (mode !== 0 && savedTag === '专注') savedTag = '';
+    rt.tag = (savedTag && (DATA.tags.indexOf(savedTag) >= 0 || savedTag === defTag)) ? savedTag : defTag;
+    rt.durationMs = dur;
+    var runningNow = s.running === true;
+    var el = Math.min(MAX_SAVED_MS, elapsedSaved + (runningNow ? away : 0));
+    rt.lastTickAt = 0;
+    if (F.timed(mode)) {
+      if (el >= dur) {
+        rt.elapsedMs = dur;
+        rt.remainMs = 0;
+        rt.running = false;
+        rt.breathText = '完 成';
+        rt.breathScale = 1;
+        rt.cycleProgress = 0;
+      } else {
+        rt.elapsedMs = el;
+        rt.remainMs = dur - el;
+        rt.running = runningNow;
+        rt.breathText = '准备';
+      }
+    } else {
+      rt.elapsedMs = el;
+      rt.running = runningNow;
+      rt.remainMs = dur;
+      var b = computeBreath(el);
+      rt.breathScale = b.breathScale;
+      rt.breathText = b.breathText;
+      rt.cycleProgress = b.cycleProgress;
+    }
+    return beforeSig !== [rt.mode, rt.durationMs, rt.rhythmIndex, rt.moodIndex, rt.tag].join('|');
+  }
+  function refreshFocusUI(panelsChanged) {
+    if (!view || !view.mounted) return;
+    if (panelsChanged) syncPanels();
+    updateFrameUI();
+  }
+  function syncFollower(now) {
+    if (!F.storage) return false;
+    var changed = applyRemoteSession(readSessionRaw(), now || Date.now());
+    refreshFocusUI(changed);
+    return changed;
+  }
+  function demoteToFollower(now, owner) {
+    stopHeartbeat();
+    spectator = true;
+    lastOwnerRenewAt = 0;
+    lastOwnershipCheckAt = now;
+    lastForeignOwnerId = owner ? owner.id : lastForeignOwnerId;
+    stopFocusSideEffects();
+    syncFollower(now);
+  }
+  /* 观察者本地推进显示（不落盘、不结算）：拥有者每 2 秒落盘快照，中间靠这里让读秒/呼吸动画保持连续 */
+  function advanceFollower(now) {
+    if (!spectator || !rt.running) return;
+    if (!rt.lastTickAt) { rt.lastTickAt = now; return; }
+    var delta = now - rt.lastTickAt;
+    rt.lastTickAt = now;
+    if (delta <= 0) return;
+    rt.elapsedMs += delta;
+    var b = computeBreath(rt.elapsedMs);
+    rt.breathScale = b.breathScale;
+    rt.breathText = b.breathText;
+    rt.cycleProgress = b.cycleProgress;
+    if (F.timed(rt.mode)) {
+      rt.remainMs = rt.durationMs - rt.elapsedMs;
+      if (rt.remainMs <= 0) {
+        rt.remainMs = 0;
+        rt.running = false;
+        rt.lastTickAt = 0;
+        rt.breathText = '完 成';
+        rt.breathScale = 1;
+      }
+    }
+  }
+  /* 观察者接管：拥有者标签页关闭/失联（租约过期）时，由仍在心流页的观察者继续推进，不重开一轮也不丢进度 */
+  function maybeTakeOverFromFollower(now) {
+    if (!spectator) return false;
+    if (foreignOwnerActive(now)) return false;
+    var s = readSessionRaw();
+    if (!s) { resetForDataReset(); return false; } // 会话键消失 = 另一页清空/导入数据，不能借 watchdog 复活
+    if (s.running !== true) { spectator = false; lastForeignOwnerId = ''; return false; }
+    var rawSavedAt = Number(s.savedAt);
+    var savedAt = (isFinite(rawSavedAt) && rawSavedAt > 0) ? Math.min(rawSavedAt, now) : now;
+    if (now - savedAt > OWNER_TTL_MS + 4000) { spectator = false; return false; }
+    // 先把磁盘最新快照（含离开期间）补算进 rt，再接管拥有权
+    var changed = applyRemoteSession(s, now);
+    var dur = rt.durationMs;
+    spectator = false;
+    lastForeignOwnerId = '';
+    if (F.timed(rt.mode) && rt.elapsedMs >= dur) {
+      rt.elapsedMs = dur;
+      rt.remainMs = 0;
+      rt.running = true;
+      var doneAt = savedAt + Math.max(0, dur - Math.min(Number(s.elapsedMs) || 0, dur));
+      // 已到点时按真实完成时刻收口一次（此时才写记录、响铃一次）
+      claimOwnership(now, true);
+      rt.lastTickAt = 0;
+      complete(doneAt);
+      refreshFocusUI(changed);
+      return true;
+    }
+    claimOwnership(now, true);
+    if (rt.running) {
+      rt.lastTickAt = now;
+      startHeartbeat();
+      try { if (F.wake && F.wake.request) F.wake.request('focus'); } catch (e) {}
+      syncAmbient();
+    }
+    refreshFocusUI(changed);
+    return true;
+  }
+  /* 本页要执行任何会改会话的操作前先接管；若原来是观察者，先把最新快照与本地外推对齐 */
+  function takeOverForMutation(now) {
+    now = now || Date.now();
+    dataResetGuard = false;
+    if (spectator) {
+      advanceFollower(now);
+      spectator = false;
+      lastForeignOwnerId = '';
+    }
+    claimOwnership(now, true);
+    if (rt.running) {
+      if (!rt.lastTickAt) rt.lastTickAt = now;
+      startHeartbeat();
+      try { if (F.wake && F.wake.request) F.wake.request('focus'); } catch (e) {}
+      syncAmbient();
+    } else stopHeartbeat();
+  }
+  function onFocusStorage(e) {
+    if (!e || !F.storage) return;
+    try { if (e.storageArea && global.localStorage && e.storageArea !== global.localStorage) return; } catch (err) {}
+    var prefix = F.storage.prefix || (DATA.storagePrefix || 'flowin.v2.');
+    var key = e.key;
+    if (key === null) {
+      // localStorage.clear()：别的标签页清空全部数据，本页必须停掉运行态且不再写回
+      if (rt.running || rt.elapsedMs > 0 || spectator) resetForDataReset();
+      return;
+    }
+    if (typeof key !== 'string' || key.indexOf(prefix) !== 0) return;
+    var name = key.slice(prefix.length);
+    if (name !== OWNER_KEY && name !== SESSION_KEY) return;
+    var now = Date.now();
+    if (name === OWNER_KEY) {
+      var o = readOwner();
+      if (o && o.id !== TAB_ID) {
+        if (isForeignOwner(o, now)) {
+          if (spectator && lastForeignOwnerId === o.id) return; // 只是拥有者每 2 秒续租，无需重算
+          if (rt.running) stopHeartbeat();
+          spectator = true;
+          lastOwnerRenewAt = 0;
+          lastOwnershipCheckAt = now;
+          lastForeignOwnerId = o.id;
+          stopFocusSideEffects();
+          syncFollower(now);
+        }
+        return;
+      }
+      if (!o) {
+        lastForeignOwnerId = '';
+        if (spectator) {
+          lastOwnershipCheckAt = now;
+          if (!maybeTakeOverFromFollower(now)) { syncFollower(now); }
+        } else if (rt.running) {
+          // 本页正持有运行会话，拥有权却被另一页移除：只可能是那页清空/导入了数据，立刻停表复位
+          resetForDataReset();
+        }
+      }
+      return;
+    }
+    // SESSION_KEY 变化：会话键被删 = 另一页清空/导入数据，本页复位不复活；否则观察者镜像、空闲页发现外页开跑则降级跟随
+    var diskSession = readSessionRaw();
+    if (!diskSession) {
+      if (rt.running || rt.elapsedMs > 0 || spectator) resetForDataReset();
+      return;
+    }
+    if (spectator) {
+      syncFollower(now);
+      return;
+    }
+    if (!rt.running) {
+      var fo = foreignOwnerActive(now);
+      if (fo) {
+        spectator = true;
+        lastForeignOwnerId = fo.id;
+        lastOwnershipCheckAt = now;
+        stopHeartbeat();
+        stopFocusSideEffects();
+        syncFollower(now);
+      }
+    }
+  }
+  if (global.addEventListener) global.addEventListener('storage', onFocusStorage);
 
   function settings() { return store.get('settings'); }
   function modeOf(mode) { return DATA.modes[mode] || DATA.modes[0]; }
@@ -125,6 +405,10 @@
   /* ---------------- 会话持久化 ---------------- */
   function saveSession(force) {
     if (!F.storage) return;
+    // 观察者只读跟随拥有者，任何情况下都不能回写会话（否则会用旧进度覆盖正在运行的那一页）
+    if (spectator) return;
+    // 清空全部数据 / 导入备份之后，空闲快照不得被 pagehide/cleanup 写回存储
+    if (dataResetGuard) return;
     // 平行第十一轮：还没恢复过（直接落在别的页面）时 rt 只是默认空态，绝不能写回 focusSession
     if (!restored) return;
     var now = Date.now();
@@ -141,6 +425,18 @@
       mode: rt.mode, running: rt.running, elapsedMs: Math.round(elapsedOut), durationMs: rt.durationMs,
       rhythmIndex: rt.rhythmIndex, moodIndex: rt.moodIndex, tag: rt.tag, savedAt: now
     });
+  }
+
+  /* 关页/切后台兜底落盘：磁盘里已没有会话键（另一页清空/导入数据）时绝不把本页旧状态复活；
+   * 空闲态也不额外制造空会话键，保持存储干净。 */
+  function flushSession() {
+    if (!F.storage || spectator || dataResetGuard || !restored) return;
+    var disk = readSessionRaw();
+    if (!disk) {
+      if (rt.running || rt.elapsedMs > 0) resetForDataReset();
+      return;
+    }
+    saveSession(true);
   }
 
   /* 刷新/重开浏览器后恢复上次会话：运行中的按真实离开时间补算；离开期间已到点则按完成时刻补记一条 */
@@ -165,6 +461,12 @@
     if (!isFinite(savedAt) || savedAt <= 0) savedAt = 0;
     if (savedAt > nowTs) savedAt = nowTs; // 时钟回拨/未来 savedAt：夹到当前，不能让完成记录落到未来或把离开时长算成 0 锁死
     var away = savedAt > 0 ? Math.min(MAX_SAVED_MS, Math.max(0, nowTs - savedAt)) : 0;
+    /* 第二十三轮：另一个标签页持有运行中的会话时，本页只做观察者——绝不重复挂心跳、到点重复 complete() */
+    var followOwner = foreignOwnerActive(nowTs);
+    spectator = !!(followOwner && s.running === true);
+    lastForeignOwnerId = followOwner ? followOwner.id : '';
+    lastOwnershipCheckAt = nowTs;
+    lastOwnerRenewAt = 0;
     rt.mode = mode;
     rt.rhythmIndex = U.clampInt(Number(s.rhythmIndex) || 0, 0, DATA.rhythms.length - 1);
     rt.moodIndex = U.clampInt(Number(s.moodIndex) || 0, 0, DATA.moods.length - 1);
@@ -185,9 +487,12 @@
           rt.running = false;
           rt.lastTickAt = 0;
           rt.breathText = '完 成';
-          var doneAt = savedAt > 0 ? savedAt + Math.max(0, dur - Math.min(elapsedSaved, dur)) : Date.now();
-          var rec = { ts: doneAt, mode: mode, minutes: Math.max(1, Math.round(dur / 60000)), tag: recordTag(mode, rt.tag) };
-          store.update('records', function (list) { return [rec].concat(list || []).slice(0, 10000); });
+          if (!spectator) {
+            // 观察者不结算：持有者会在毫秒级内完成并写记录；此刻重复写就是双记录
+            var doneAt = savedAt > 0 ? savedAt + Math.max(0, dur - Math.min(elapsedSaved, dur)) : Date.now();
+            var rec = { ts: doneAt, mode: mode, minutes: Math.max(1, Math.round(dur / 60000)), tag: recordTag(mode, rt.tag) };
+            store.update('records', function (list) { return [rec].concat(list || []).slice(0, 10000); });
+          }
         } else {
           // 第九轮：恢复即把离开期间算进 elapsedMs 并置 lastTickAt=0，随后正常 tick 只累计新时间；
           // 旧实现先保留旧 elapsed 并把 lastTickAt 设为 savedAt，若在首帧前切路由 cleanup 强行
@@ -219,8 +524,12 @@
     }
     // 恢复为运行态时立刻挂上后台心跳（即使还没挂载 / 已切到别的路由也照常走）；
     // 并立刻写回补算后的 elapsed，避免下次刷新拿旧 savedAt 重复补算离开时间（与鸿蒙端一致）。
-    if (rt.running) startHeartbeat();
-    saveSession(true);
+    // 观察者（另一标签页正在运行）不挂心跳、不写盘、不占音响/常亮。
+    if (rt.running && !spectator) {
+      claimOwnership(Date.now(), true);
+      startHeartbeat();
+    }
+    if (!spectator) saveSession(true);
   }
 
   /* ---------------- 运行 ---------------- */
@@ -231,7 +540,10 @@
   }
 
   function tick(now) {
-    if (!rt.running) return;
+    if (!rt.running || spectator) return;
+    // 另一个标签页抢先接管（用户在那页点了暂停/重置/继续）时，本页在下一个 250ms 心跳就让位：
+    // 停掉心跳/环境音/常亮，转为只读镜像，避免两页同时结算或同时响铃。
+    if (!enforceOwnership(now)) return;
     if (!rt.lastTickAt) { rt.lastTickAt = now; return; }
     var delta = now - rt.lastTickAt;
     rt.lastTickAt = now;
@@ -285,6 +597,10 @@
       rt.elapsedMs = 0; rt.remainMs = rt.durationMs;
       rt.breathText = '准备'; rt.breathScale = 1; rt.cycleProgress = 0;
     }
+    // 可能是观察者在本页点「开始/继续」：先接管会话拥有权，另一页会在下个心跳自动让位
+    dataResetGuard = false;
+    if (spectator) { spectator = false; lastForeignOwnerId = ''; }
+    claimOwnership(Date.now(), true);
     rt.running = true;
     // 第十三轮：开始/继续即以此刻为结算锚点（不再等首个 tick 才锚定）——
     // 刚点开始就切后台/关页时，saveSession 也能按 now - lastTickAt 把这段时间如实落盘。
@@ -299,10 +615,14 @@
   }
   function pauseFlow() {
     if (!rt.running) return;
+    // 观察者在本页点暂停：先接管拥有权，再按本页已外推的进度结算并落盘，原拥有者随心跳自动降级
+    if (spectator) takeOverForMutation(Date.now());
     // 第十三轮：先把「上次 tick → 点击暂停」之间的真实时间结算掉（后台节流回来立刻点暂停 / rAF 还没跑到时也不能丢）；
     // 若这一步正好到点，tick 内 complete() 已把运行态收口并刷新界面，这里直接返回即可。
     if (rt.lastTickAt > 0) tick(Date.now());
     if (!rt.running) return;
+    // tick 内若发现另一页已抢先接管，本页已被降级；用户此刻的暂停意图仍然有效，接管后继续收口
+    if (spectator) takeOverForMutation(Date.now());
     rt.running = false;
     stopHeartbeat();
     rt.lastTickAt = 0;
@@ -317,7 +637,7 @@
    * 例如在心流运行时去设置页「恢复默认设置」（soundscape=none）或从后台/别的页面改了设置，
    * 回到心流后不能出现「界面选着无、耳边还在下雨」；刷新恢复的运行会话也要把已选环境音接上。 */
   function syncAmbient() {
-    if (!rt.running || !F.audio) return;
+    if (spectator || !rt.running || !F.audio) return;
     var s = settings();
     var want = s.soundscape || 'none';
     if (want === 'none' || s.soundEnabled === false) {
@@ -349,6 +669,9 @@
   if (store && store.subscribe) store.subscribe('settings', function () { syncAmbient(); });
 
   function resetFlow() {
+    dataResetGuard = false;
+    // 观察者在别的页面点重置也要接管，否则只是本地清空、拥有者那页仍继续运行并回写
+    if (spectator) { spectator = false; lastForeignOwnerId = ''; claimOwnership(Date.now(), true); }
     stopHeartbeat();
     rt.running = false;
     rt.lastTickAt = 0;
@@ -390,6 +713,11 @@
   /* 清空全部数据 / 导入备份后：复位内存运行态，不把旧会话写回存储 */
   function resetForDataReset() {
     stopHeartbeat();
+    releaseOwnership();
+    dataResetGuard = true;
+    spectator = false;
+    lastForeignOwnerId = '';
+    lastOwnerRenewAt = 0;
     rt.running = false;
     rt.mode = 0;
     rt.elapsedMs = 0;
@@ -413,6 +741,7 @@
   function setMode(mode) {
     mode = Number(mode);
     if (!(mode >= 0 && mode < DATA.modes.length) || Math.floor(mode) !== mode || mode === rt.mode) return;
+    if (spectator) { spectator = false; lastForeignOwnerId = ''; claimOwnership(Date.now(), true); }
     rt.running = false;
     rt.mode = mode;
     // 切模式时标签回到该模式的默认语义：专注→专注；休息/睡眠→模式名，避免把休息记成「专注」标签
@@ -424,6 +753,8 @@
     if (rt.running || !F.timed(rt.mode)) return;
     // 暂停中仍有未完成进度时不允许改时长，避免静默清空已走时间
     if (rt.elapsedMs > 0 && rt.remainMs > 0) return;
+    dataResetGuard = false;
+    if (spectator) { spectator = false; lastForeignOwnerId = ''; claimOwnership(Date.now(), true); }
     nextMinutes = U.clampInt(nextMinutes, 1, 120);
     rt.durationMs = nextMinutes * 60000;
     rt.remainMs = rt.durationMs;
@@ -444,6 +775,8 @@
   }
   function selectRhythm(i) {
     if (F.timed(rt.mode)) return;
+    dataResetGuard = false;
+    if (spectator) takeOverForMutation(Date.now());
     i = U.clampInt(i, 0, DATA.rhythms.length - 1);
     rt.rhythmIndex = i;
     // 第九轮：换节奏不再把暂停中的正计时清零。保留 elapsedMs，只按新节奏重算当前相位；
@@ -751,6 +1084,8 @@
     q('moodSeg').addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('[data-mood]') : null;
       if (!b) return;
+      dataResetGuard = false;
+      if (spectator) takeOverForMutation(Date.now());
       rt.moodIndex = U.clampInt(Number(b.getAttribute('data-mood')), 0, DATA.moods.length - 1);
       saveSession(true);
       syncPanels(); updateFrameUI();
@@ -758,6 +1093,8 @@
     q('tagSeg').addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('[data-tag]') : null;
       if (!b) return;
+      dataResetGuard = false;
+      if (spectator) takeOverForMutation(Date.now());
       rt.tag = b.getAttribute('data-tag');
       saveSession(true);
       syncPanels();
@@ -792,14 +1129,23 @@
     renderHead();
     syncAmbient();
     // 恢复运行态（刷新 / 重开浏览器）回到心流页时同样要守住屏幕常亮，不能只在 startFlow 里申请
-    if (rt.running && F.wake && F.wake.request) F.wake.request('focus');
+    // 观察者（另一标签页是拥有者）不申请，避免两页重复持有常亮/环境音
+    if (rt.running && !spectator && F.wake && F.wake.request) F.wake.request('focus');
     syncPanels();
     updateFrameUI();
 
     var headDay = U.fmt.ymd(new Date(Date.now()));
     function frame() {
       if (!view || !view.mounted) return;
-      if (rt.running) tick(Date.now());
+      var now = Date.now();
+      if (spectator) {
+        advanceFollower(now);
+        // 拥有者标签页崩溃/被强杀时不会触发 pagehide 释放租约：观察者每秒检查一次，过期即接手继续跑
+        if (now - lastOwnershipCheckAt >= 1000) {
+          lastOwnershipCheckAt = now;
+          if (!foreignOwnerActive(now)) maybeTakeOverFromFollower(now);
+        }
+      } else if (rt.running) tick(now);
       // 跨午夜自动刷新「今日心流 / 连续天数」：夜里挂着页面过了 0 点，数字不能还停在昨天
       var todayKey = U.fmt.ymd(new Date(Date.now()));
       if (todayKey !== headDay) { headDay = todayKey; renderHead(); }
@@ -838,8 +1184,15 @@
     _applyDuration: applyDuration,
     _selectRhythm: selectRhythm,
     _saveSession: saveSession,
+    _flushSession: flushSession,
     _restoreSession: restoreSession,
     resetForDataReset: resetForDataReset,
-    _heartbeatActive: function () { return !!hbTimer; }
+    _heartbeatActive: function () { return !!hbTimer; },
+    _spectator: function () { return spectator; },
+    _releaseOwner: releaseOwnership,
+    _syncFollower: syncFollower,
+    _advanceFollower: advanceFollower,
+    _maybeTakeOver: maybeTakeOverFromFollower,
+    _tabId: function () { return TAB_ID; }
   };
 })(window);

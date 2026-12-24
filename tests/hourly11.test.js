@@ -1,5 +1,5 @@
 'use strict';
-/* 随心流 Flowin v2 · 每小时吐槽整改 #11（网页端 v2.6.9.14.5）
+/* 随心流 Flowin v2 · 每小时吐槽整改 #11（网页端 v2.6.9.14.6）
  * 1 心流：点击/键盘激活模式页签后焦点跟随新页签；rAF 每帧不再无条件重写时间/状态文本
  * 2 世界时钟：删除副城市不再把焦点强行拽到主城卡；删最后一座城市落到添加按钮；添加城市后焦点落到新城市；
  *   搜索框补 aria-label；对已添加城市回车给出「已添加过」提示；500ms 刷新文本没变不写 DOM
@@ -7,7 +7,7 @@
  * 4 叶片时钟：全屏请求被拒/退出失败有 toast，不再静默吞错；全屏与常亮按钮同步 aria-pressed
  * 5 闹钟/计时器响铃 alertdialog 补 aria-describedby，读屏能读到响铃内容与时长
  * 6 闹钟保存/删除后焦点接回对应编辑区（或下一个闹钟/添加按钮），不再因列表重绘掉回 body
- * 7 版本 2.6.9.14.5 与资源清单一致
+ * 7 版本 2.6.9.14.6 与资源清单一致
  */
 const fs = require('fs');
 const path = require('path');
@@ -268,12 +268,12 @@ async function run() {
   /* 7. 版本与资源清单一致 */
   {
     const F = createApp('#/focus').F;
-    eq(F.VERSION, '2.6.9.14.5', '7 F.VERSION=2.6.9.14.5');
-    ok(HTML.indexOf('js/app.js?v=2.6.9.14.5') >= 0, '7 index 资源带 v2.6.9.14.5');
+    eq(F.VERSION, '2.6.9.14.6', '7 F.VERSION=2.6.9.14.6');
+    ok(HTML.indexOf('js/app.js?v=2.6.9.14.6') >= 0, '7 index 资源带 v2.6.9.14.6');
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    ok(sw.indexOf("'flowin-v2.6.9.14.5'") >= 0, '7 sw 缓存版本 flowin-v2.6.9.14.5');
+    ok(sw.indexOf("'flowin-v2.6.9.14.6'") >= 0, '7 sw 缓存版本 flowin-v2.6.9.14.6');
     const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(man.version, '2.6.9.14.5', '7 离线清单版本 2.6.9.14.5');
+    eq(man.version, '2.6.9.14.6', '7 离线清单版本 2.6.9.14.6');
   }
 
   console.log((fail ? 'FAIL' : 'PASS') + ' hourly11: ' + pass + ' passed, ' + fail + ' failed');
