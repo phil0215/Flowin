@@ -1,5 +1,5 @@
 'use strict';
-/* 随心流 Flowin v2 · 每小时吐槽整改 #14（网页端 v2.6.9.14.11）
+/* 随心流 Flowin v2 · 每小时吐槽整改 #14（网页端 v2.6.9.14.9.1）
  * 1 备份：只含 mainCityId / snooze 分片的合法部分备份不再被校验拒绝（与“导入只替换包含的分片”文案一致）
  * 2 世界时钟：添加城市搜索无结果按 Enter 有明确 toast，不再静默
  * 3 叶片时钟：视觉翻页卡片 aria-hidden，新增读屏专用 timer 语义（完整时分秒 + 日期 + 星期），aria-live=off 不刷屏
@@ -8,7 +8,7 @@
  * 6 文案：设置-关于快捷键改为「心流 / 秒表：开始或暂停」，不再让计时器/闹钟页误以为 Space 可用
  * 7 读屏：心流时间 / 秒表用时补 role=timer、aria-live=off、aria-label；心流按计时/正计时动态标注
  * 8 旧版单次闹钟无 date：首次响铃锚定当天日期并写回，忽略后次日不再每天重复响，过期标 missed
- * 9 版本 2.6.9.14.11 与资源清单一致
+ * 9 版本 2.6.9.14.9.1 与资源清单一致
  */
 const fs = require('fs');
 const path = require('path');
@@ -210,20 +210,20 @@ async function run() {
     eq(c2.pageErrors.length, 0, '8 day2 无页面错误 ' + c2.pageErrors.join('|'));
   }
 
-  /* 9. 版本 2.6.9.14.11 与资源清单一致 */
+  /* 9. 版本 2.6.9.14.9.1 与资源清单一致 */
   {
     const config = fs.readFileSync(path.join(ROOT, 'js/data/config.js'), 'utf8');
-    ok(/F\.VERSION\s*=\s*'2\.6\.9\.14\.11'/.test(config), '9 config 版本 2.6.9.14.11');
-    const refs = (HTML.match(/\?v=2\.6\.9\.14\.11/g) || []).length;
-    eq(refs, 35, '9 index.html 35 处资源版本均为 2.6.9.14.11');
+    ok(/F\.VERSION\s*=\s*'2\.6\.9\.14\.9\.1'/.test(config), '9 config 版本 2.6.9.14.9.1');
+    const refs = (HTML.match(/\?v=2\.6\.9\.14\.9\.1/g) || []).length;
+    eq(refs, 35, '9 index.html 35 处资源版本均为 2.6.9.14.9.1');
     ok(!/\?v=2\.6\.9\.10/.test(HTML), '9 index 无旧版本 2.6.9.10 引用');
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-    ok(/flowin-v2\.6\.9\.14\.11/.test(sw), '9 sw 缓存版本 2.6.9.14.11');
+    ok(/flowin-v2\.6\.9\.14\.9\.1/.test(sw), '9 sw 缓存版本 2.6.9.14.9.1');
     const man = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(man.version, '2.6.9.14.11', '9 离线清单版本 2.6.9.14.11');
+    eq(man.version, '2.6.9.14.9.1', '9 离线清单版本 2.6.9.14.9.1');
     eq(man.assets.length, 40, '9 离线清单 40 个资源');
     const readme = fs.readFileSync(path.join(ROOT, 'README.md'), 'utf8');
-    ok(/2\.6\.9\.14\.11/.test(readme), '9 README 同步版本号');
+    ok(/2\.6\.9\.14\.9\.1/.test(readme), '9 README 同步版本号');
   }
 
   console.log((fail === 0 ? 'PASS ' : 'FAIL ') + 'hourly14: ' + pass + ' passed, ' + fail + ' failed');

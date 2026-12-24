@@ -15,23 +15,38 @@
           '<button type="button" class="btn ghost sm" id="flipFullscreen" aria-pressed="false">全屏</button>' +
           '<button type="button" class="btn ghost sm" id="flipWake" aria-pressed="false">保持常亮</button>' +
         '</div>' +
-        '<p class="flip-hint">24 小时制 · 每秒翻页</p>' +
+        '<p class="flip-hint" id="flipHint">24 小时制 · 每秒翻页</p>' +
       '</div>';
 
     var clockEl = el.querySelector('#flipClock');
-    F.flip.build(clockEl, { time: 6, date: 8 });
+    var hintEl = el.querySelector('#flipHint');
+    var showSecond = true;
     var lastSec = '', lastDate = '';
+
+    function readShowSecond() {
+      var s = F.store ? F.store.get('settings') : null;
+      return !s || s.showSecond !== false;
+    }
+    /* 第二十七轮：设置「显示秒」此前只作用于世界时钟/闹钟，叶片时钟仍固执地摆 6 位并每秒翻页。
+     * 按同一设置重建 6 位（HHMMSS）或 4 位（HHMM）时间叶片；只改叶片数量/提示文案，不改任何视觉令牌。 */
+    function buildClock() {
+      showSecond = readShowSecond();
+      F.flip.build(clockEl, { time: showSecond ? 6 : 4, date: 8 });
+      lastSec = ''; lastDate = '';
+      if (hintEl) hintEl.textContent = showSecond ? '24 小时制 · 每秒翻页' : '24 小时制 · 每分钟翻页';
+    }
 
     function tick() {
       var now = new Date(Date.now());
-      var t = U.pad(now.getHours()) + U.pad(now.getMinutes()) + U.pad(now.getSeconds());
+      var t = U.pad(now.getHours()) + U.pad(now.getMinutes()) + (showSecond ? U.pad(now.getSeconds()) : '');
       var d = String(now.getFullYear()) + U.pad(now.getMonth() + 1) + U.pad(now.getDate());
       if (t !== lastSec) {
         F.flip.set(clockEl, 'time', t);
         lastSec = t;
         var a11y = el.querySelector('#flipA11y');
         if (a11y) {
-          var a11yText = '当前时间 ' + U.pad(now.getHours()) + ' 时 ' + U.pad(now.getMinutes()) + ' 分 ' + U.pad(now.getSeconds()) + ' 秒，' +
+          var a11yText = '当前时间 ' + U.pad(now.getHours()) + ' 时 ' + U.pad(now.getMinutes()) + ' 分' +
+            (showSecond ? ' ' + U.pad(now.getSeconds()) + ' 秒' : '') + '，' +
             U.fmt.dateCN(now) + ' ' + DATA.weekdays[now.getDay()];
           if (a11y.textContent !== a11yText) a11y.textContent = a11yText;
         }
@@ -43,8 +58,27 @@
         el.querySelector('#flipDateCN').textContent = U.fmt.dateCN(now);
       }
     }
+    buildClock();
     tick();
     var timer = setInterval(tick, 200);
+
+    // 设置即时生效：本页/另一标签页改「显示秒」后立即重建叶片；主题、字号等无关设置不改动叶片节点
+    var unsubSettings = F.store && F.store.subscribe ? F.store.subscribe('settings', function () {
+      var next = readShowSecond();
+      if (next === showSecond) return;
+      buildClock();
+      tick();
+    }) : null;
+
+    // 隐藏标签页被节流或设备休眠后，回到前台/获得焦点/从往返缓存恢复时立刻校准当前时间
+    function onVisibility() {
+      if (document.visibilityState !== 'hidden') tick();
+    }
+    if (document.addEventListener) document.addEventListener('visibilitychange', onVisibility);
+    if (global.addEventListener) {
+      global.addEventListener('focus', tick);
+      global.addEventListener('pageshow', tick);
+    }
 
     var fsBtn = el.querySelector('#flipFullscreen');
     var wakeBtn = el.querySelector('#flipWake');
@@ -96,6 +130,12 @@
 
     return function cleanup() {
       clearInterval(timer);
+      if (unsubSettings) { try { unsubSettings(); } catch (e) {} }
+      if (document.removeEventListener) document.removeEventListener('visibilitychange', onVisibility);
+      if (global.removeEventListener) {
+        global.removeEventListener('focus', tick);
+        global.removeEventListener('pageshow', tick);
+      }
       document.removeEventListener('fullscreenchange', onFsChange);
       try { unWake(); } catch (e) {}
       F.wake.release('flip');

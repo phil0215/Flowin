@@ -1,12 +1,12 @@
 'use strict';
-/* 随心流 Flowin v2 · 后勤第十轮（网页端 v2.6.9.14.11，基于 v2.6.2 基线）
+/* 随心流 Flowin v2 · 后勤第十轮（网页端 v2.6.9.14.9.1，基于 v2.6.2 基线）
  * 覆盖：
  *  1 启动即恢复心流/秒表会话：直接打开分析/设置路由后触发 pagehide，也不能把运行会话覆盖成空态
  *  2 秒表暂停会话直开其他路由 + pagehide 后仍保留 elapsed 与计次
  *  3 计时器坏 endAt 按总时长夹取；归零瞬间点暂停/继续按结束收口，不再停在 0 或重置整段
  *  4 备份校验拒绝空 data / 错类型 data，且当前数据不被清空；repeatText 自定义空白日不再显示“单次”
  *  5 闹钟 100 条上限明确拒绝并 toast，不写入后被清洗却提示“已添加”
- *  6 版本 2.6.9.14.11 与资源清单一致
+ *  6 版本 2.6.9.14.9.1 与资源清单一致
  * 运行：NODE_PATH=/tmp/flowin_test/node_modules node tests/round10.test.js
  */
 const fs = require('fs');
@@ -186,20 +186,20 @@ async function run() {
     eq(c.pageErrors.length, 0, '5 无页面错误 ' + c.pageErrors.join('|'));
   }
 
-  /* 6. 版本 2.6.9.14.11 与资源清单一致 */
+  /* 6. 版本 2.6.9.14.9.1 与资源清单一致 */
   {
     const c = createApp();
     const F = c.F;
     const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
     const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'offline-manifest.json'), 'utf8'));
-    eq(F.VERSION, '2.6.9.14.11', '6 F.VERSION = 2.6.9.14.11');
-    ok(HTML.indexOf('?v=2.6.9.14.11') >= 0 && HTML.indexOf('?v=2.6.2') < 0, '6 index.html 全部资源 ?v=2.6.9.14.11');
-    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14.11'") >= 0, '6 sw.js 缓存版本 flowin-v2.6.9.14.11');
-    eq(manifest.version, '2.6.9.14.11', '6 offline-manifest 版本 2.6.9.14.11');
+    eq(F.VERSION, '2.6.9.14.9.1', '6 F.VERSION = 2.6.9.14.9.1');
+    ok(HTML.indexOf('?v=2.6.9.14.9.1') >= 0 && HTML.indexOf('?v=2.6.2') < 0, '6 index.html 全部资源 ?v=2.6.9.14.9.1');
+    ok(sw.indexOf("CACHE_VERSION = 'flowin-v2.6.9.14.9.1'") >= 0, '6 sw.js 缓存版本 flowin-v2.6.9.14.9.1');
+    eq(manifest.version, '2.6.9.14.9.1', '6 offline-manifest 版本 2.6.9.14.9.1');
     ok(Array.isArray(manifest.assets) && manifest.assets.length >= 40, '6 offline-manifest 资源数量 >= 40');
   }
 
-  console.log('\n后勤第十轮（网页端 v2.6.9.14.11）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
+  console.log('\n后勤第十轮（网页端 v2.6.9.14.9.1）：通过 ' + pass + ' 项，失败 ' + fail + ' 项');
   if (fail) process.exit(1);
 }
 run().catch((e) => { console.error(e); process.exit(1); });
